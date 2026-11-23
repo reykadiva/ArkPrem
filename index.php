@@ -337,7 +337,7 @@ if(isset($res_api['success']) && $res_api['success']) {
             <div class="max-w-4xl mx-auto">
                 <!-- Main Headline -->
                 <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight mb-4">
-                    Aplikasi Premium <span class="text-deepTeal">Legal</span>, <br class="hidden sm:inline">
+                    Aplikasi Premium, <br class="hidden sm:inline">
                     Harga Bersahabat & <span class="text-poppyCoral">Instan</span>.
                 </h1>
 
