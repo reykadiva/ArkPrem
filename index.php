@@ -235,17 +235,15 @@ if(isset($res_api['success']) && $res_api['success']) {
                 <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 md:h-9 object-contain hidden dark:block">
             </a>
 
-            <!-- Search / Invoice Tracker (Desktop) -->
-            <form action="" method="GET" class="hidden md:flex items-center relative w-72 lg:w-80">
-                <input type="text" name="search_invoice" placeholder="Lacak Invoice / No. WhatsApp..." 
-                       class="w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2 pl-3.5 pr-10 text-xs font-medium placeholder-gray-400 dark:placeholder-gray-500 text-charcoal dark:text-white focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
-                <button type="submit" class="absolute right-1 top-1 bottom-1 px-2.5 rounded-md text-white bg-deepTeal hover:bg-deepTeal-hover transition-colors flex items-center justify-center text-xs" title="Cari Pesanan">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                </button>
-            </form>
-
-            <!-- Actions: Theme Toggle & Support -->
+            <!-- Actions: Lacak Pesanan, Theme Toggle & Support -->
             <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Lacak Pesanan Button (Opens Modal) -->
+                <button type="button" onclick="openTrackModal()" 
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal text-xs font-semibold shadow-sm transition-all focus:outline-none">
+                    <i class="fa-solid fa-receipt text-deepTeal dark:text-[#38b2ac]"></i>
+                    <span>Lacak Pesanan</span>
+                </button>
+
                 <!-- Theme Switcher (Strict 2-state: Light / Dark) -->
                 <button type="button" onclick="toggleTheme()" id="themeBtn" 
                         class="w-9 h-9 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal flex items-center justify-center transition-all shadow-sm focus:outline-none" 
@@ -326,15 +324,22 @@ if(isset($res_api['success']) && $res_api['success']) {
                     </div>
                 </div>
 
-                <!-- Mobile Invoice Tracker -->
-                <div class="mt-6 md:hidden">
-                    <form action="" method="GET" class="flex relative">
-                        <input type="text" name="search_invoice" placeholder="Cek Status Order (ID / WA)..." 
-                               class="w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2.5 pl-3.5 pr-10 text-xs font-medium placeholder-gray-400 text-charcoal dark:text-white focus:outline-none focus:border-deepTeal shadow-sm">
-                        <button type="submit" class="absolute right-1.5 top-1.5 bottom-1.5 px-3 bg-deepTeal text-white rounded-md text-xs font-bold">
+                <!-- Real-time Service Search Input -->
+                <div class="mt-8 max-w-xl mx-auto px-2">
+                    <div class="relative flex items-center">
+                        <span class="absolute left-4 text-deepTeal dark:text-[#38b2ac] text-sm pointer-events-none">
                             <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text" id="liveSearchInput" oninput="handleLiveSearch(this.value)" 
+                               placeholder="Cari layanan (cth: Spotify)..." 
+                               autocomplete="off"
+                               class="w-full h-12 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-11 pr-11 text-xs sm:text-sm font-medium placeholder-gray-400 dark:placeholder-gray-500 text-charcoal dark:text-white focus:outline-none focus:border-deepTeal focus:ring-2 focus:ring-deepTeal/20 transition-all shadow-md">
+                        <button type="button" id="clearSearchBtn" onclick="clearLiveSearch()" 
+                                class="hidden absolute right-3 w-7 h-7 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors flex items-center justify-center text-xs" 
+                                title="Reset pencarian">
+                            <i class="fa-solid fa-xmark"></i>
                         </button>
-                    </form>
+                    </div>
                 </div>
             </div>
         </section>
@@ -357,11 +362,16 @@ if(isset($res_api['success']) && $res_api['success']) {
             </div>
 
             <!-- Product Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">
+            <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">
                 <?php foreach($library as $key => $brand): 
                     $jsonItems = htmlspecialchars(json_encode($brand['products']), ENT_QUOTES, 'UTF-8');
+                    $variantNames = implode(' ', array_column($brand['products'], 'name'));
+                    $searchKeywords = htmlspecialchars(strtolower($brand['brand_name'] . ' ' . $variantNames), ENT_QUOTES, 'UTF-8');
                 ?>
-                <div class="card-item group cursor-pointer" data-cat="<?= htmlspecialchars($brand['category']) ?>" 
+                <div class="card-item group cursor-pointer" 
+                     data-cat="<?= htmlspecialchars($brand['category']) ?>" 
+                     data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
+                     data-keywords="<?= $searchKeywords ?>"
                      onclick="openProductModal('<?= htmlspecialchars($brand['brand_name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($brand['image'], ENT_QUOTES) ?>', <?= $jsonItems ?>)">
                     <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/15 dark:border-darkSlate-border rounded-xl overflow-hidden hover:border-deepTeal dark:hover:border-deepTeal/60 hover:shadow-md transition-all duration-150 flex flex-col h-full">
                         
@@ -397,8 +407,69 @@ if(isset($res_api['success']) && $res_api['success']) {
                 </div>
                 <?php endforeach; ?>
             </div>
+
+            <!-- Search Empty State -->
+            <div id="searchEmptyState" class="hidden py-16 text-center max-w-md mx-auto">
+                <div class="w-14 h-14 rounded-2xl bg-poppyCoral/10 text-poppyCoral flex items-center justify-center mx-auto mb-3.5 text-xl">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </div>
+                <h3 class="text-base sm:text-lg font-bold text-charcoal dark:text-white mb-1">Layanan Tidak Ditemukan</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
+                    Tidak ada layanan atau aplikasi yang cocok dengan kata kunci tersebut. Coba kata kunci lain atau reset filter pencarian.
+                </p>
+                <button type="button" onclick="clearLiveSearch()" 
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-all shadow-sm">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Reset Pencarian</span>
+                </button>
+            </div>
         </div>
     </main>
+
+    <!-- Invoice Tracking Modal -->
+    <div id="trackModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" id="trackModalBackdrop" onclick="closeTrackModal()"></div>
+        <div class="fixed inset-0 flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden transition-all" id="trackModalPanel">
+                <!-- Header -->
+                <div class="p-4 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-canvas/80">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-deepTeal/10 text-deepTeal dark:text-[#38b2ac] flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm sm:text-base font-bold text-charcoal dark:text-white leading-tight">Lacak Status Pesanan</h2>
+                            <span class="text-[10px] text-gray-500 dark:text-gray-400">Cek status pembayaran & data akun</span>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeTrackModal()" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-300 flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                </div>
+                <!-- Body -->
+                <div class="p-5">
+                    <form action="" method="GET">
+                        <label class="block text-xs font-bold text-charcoal dark:text-white mb-2">
+                            Order ID atau Nomor WhatsApp
+                        </label>
+                        <div class="relative mb-4">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                            </span>
+                            <input type="text" name="search_invoice" required 
+                                   placeholder="Contoh: TRX-123456789 atau 0812xxxx" 
+                                   class="w-full h-11 bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-9 pr-3.5 text-xs sm:text-sm font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
+                        </div>
+                        <button type="submit" 
+                                class="w-full h-11 rounded-xl bg-deepTeal hover:bg-deepTeal-hover active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            <span>Cari Pesanan</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Product Selection Modal -->
     <div id="productModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
@@ -567,6 +638,80 @@ if(isset($res_api['success']) && $res_api['success']) {
         }
         
         document.addEventListener('DOMContentLoaded', updateThemeIcon);
+
+        // Lacak Pesanan Modal Toggle
+        const trackModal = document.getElementById('trackModal');
+        function openTrackModal() {
+            if (trackModal) {
+                trackModal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                const input = trackModal.querySelector('input[name="search_invoice"]');
+                if (input) setTimeout(() => input.focus(), 60);
+            }
+        }
+        function closeTrackModal() {
+            if (trackModal) {
+                trackModal.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+        }
+
+        // Real-time Service Search & Catalog Filter
+        let currentSearchQuery = '';
+        let currentCategory = 'all';
+
+        function applyCatalogFilter() {
+            const cards = document.querySelectorAll('.card-item');
+            const q = currentSearchQuery.trim().toLowerCase();
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const cat = card.dataset.cat || '';
+                const name = (card.dataset.name || '').toLowerCase();
+                const keywords = (card.dataset.keywords || '').toLowerCase();
+
+                const matchesCat = (currentCategory === 'all' || cat === currentCategory);
+                const matchesQuery = (q === '' || name.includes(q) || keywords.includes(q));
+
+                if (matchesCat && matchesQuery) {
+                    card.style.display = 'block';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            const emptyState = document.getElementById('searchEmptyState');
+            if (emptyState) {
+                if (visibleCount === 0) {
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                }
+            }
+        }
+
+        function handleLiveSearch(val) {
+            currentSearchQuery = val || '';
+            const clearBtn = document.getElementById('clearSearchBtn');
+            if (clearBtn) {
+                if (currentSearchQuery.trim().length > 0) {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                }
+            }
+            applyCatalogFilter();
+        }
+
+        function clearLiveSearch() {
+            const input = document.getElementById('liveSearchInput');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+            handleLiveSearch('');
+        }
 
         // Modal and Product Purchasing Logic
         const modal = document.getElementById('productModal');
@@ -777,6 +922,7 @@ if(isset($res_api['success']) && $res_api['success']) {
         }
 
         function filterCat(cat) {
+            currentCategory = cat;
             document.querySelectorAll('.cat-btn').forEach(btn => {
                 const active = btn.dataset.cat === cat;
                 if(active) {
@@ -785,9 +931,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                     btn.className = 'cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-white dark:bg-darkSlate-card text-charcoal dark:text-gray-300 border border-deepTeal/15 dark:border-darkSlate-border hover:border-deepTeal hover:text-deepTeal shadow-sm';
                 }
             });
-            document.querySelectorAll('.card-item').forEach(card => {
-                card.style.display = (cat === 'all' || card.dataset.cat === cat) ? 'block' : 'none';
-            });
+            applyCatalogFilter();
         }
 
         document.getElementById('buyForm').addEventListener('submit', function(e) {
