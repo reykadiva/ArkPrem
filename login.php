@@ -139,13 +139,7 @@ $nomor_admin = $settings['nomor_admin'] ?? '';
         <div class="bg-[#1E1E20] border border-[#323236] rounded-2xl p-6 sm:p-8 shadow-2xl">
             <!-- Header Text -->
             <div class="text-center mb-6">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#27272A] border border-[#323236] text-[11px] font-bold text-gray-300 uppercase tracking-wider mb-2.5">
-                    <i class="fa-solid fa-lock text-xs"></i> Reseller Portal
-                </span>
-                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Akses Khusus Reseller</h1>
-                <p class="text-xs text-[#A1A1AA] mt-1.5 leading-relaxed">
-                    Masuk dengan kredensial resmi untuk mengakses katalog dan transaksi otomatis.
-                </p>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">ArkPrem Portal</h1>
             </div>
 
             <?php if($error_login): ?>
