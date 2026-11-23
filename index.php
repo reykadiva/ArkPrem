@@ -139,7 +139,7 @@ if(isset($res_api['success']) && $res_api['success']) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($web_name) ?> — Instant Digital Goods & Premium Subscriptions</title>
+    <title><?= htmlspecialchars($web_name) ?> - Instant Digital Goods & Premium Subscriptions</title>
     
     <meta name="description" content="Platform resmi <?= htmlspecialchars($web_name) ?> untuk langganan aplikasi digital premium instan, legal, bergaransi, dan termurah. Proses otomatis 24 jam nonstop!">
     <meta name="keywords" content="beli akun premium, netflix murah, spotify premium, canva pro, youtube premium, akun digital murah, arkprem">
@@ -155,7 +155,7 @@ if(isset($res_api['success']) && $res_api['success']) {
 
     <!-- Open Graph & Social Cards -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="<?= htmlspecialchars($web_name) ?> — Instant Digital Goods Delivery">
+    <meta property="og:title" content="<?= htmlspecialchars($web_name) ?> - Instant Digital Goods Delivery">
     <meta property="og:description" content="Layanan penyedia akun digital legal dan bergaransi penuh. Proses kilat otomatis 24 Jam!">
     <meta property="og:image" content="<?= $og_image ?>">
 
@@ -265,14 +265,8 @@ if(isset($res_api['success']) && $res_api['success']) {
     <!-- Main Content -->
     <main class="flex-1 pb-16">
         <!-- Hero Section -->
-        <section class="pt-10 md:pt-14 pb-8 text-center px-4 sm:px-6 lg:px-8">
+        <section class="pt-12 md:pt-16 pb-8 text-center px-4 sm:px-6 lg:px-8">
             <div class="max-w-4xl mx-auto">
-                <!-- Micro Badge -->
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white dark:bg-darkSlate-card border border-deepTeal/25 dark:border-deepTeal/40 text-deepTeal dark:text-[#38b2ac] shadow-sm mb-5">
-                    <span class="w-2 h-2 rounded-full bg-poppyCoral animate-pulse"></span>
-                    <span>Dual-Wing Automation • Pengiriman Instan 24 Jam</span>
-                </div>
-
                 <!-- Main Headline -->
                 <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-charcoal dark:text-white leading-tight mb-4">
                     Aplikasi Premium <span class="text-deepTeal">Legal</span>, <br class="hidden sm:inline">
@@ -284,48 +278,8 @@ if(isset($res_api['success']) && $res_api['success']) {
                     Solusi langganan digital favorit Anda dengan garansi penuh. Sistem otomatis memproses pesanan detik itu juga tanpa perlu menunggu lama.
                 </p>
 
-                <!-- Value Proposition Highlights -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 max-w-3xl mx-auto pt-2 text-left">
-                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
-                        <div class="w-8 h-8 rounded-lg bg-poppyCoral/10 text-poppyCoral flex items-center justify-center shrink-0 text-sm font-bold">
-                            <i class="fa-solid fa-bolt"></i>
-                        </div>
-                        <div>
-                            <div class="text-xs font-bold text-charcoal dark:text-white">Otomatis 24/7</div>
-                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Pengiriman detik ini</div>
-                        </div>
-                    </div>
-                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
-                        <div class="w-8 h-8 rounded-lg bg-deepTeal/10 text-deepTeal flex items-center justify-center shrink-0 text-sm font-bold">
-                            <i class="fa-solid fa-shield-halved"></i>
-                        </div>
-                        <div>
-                            <div class="text-xs font-bold text-charcoal dark:text-white">Garansi Penuh</div>
-                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Akun aman & legal</div>
-                        </div>
-                    </div>
-                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
-                        <div class="w-8 h-8 rounded-lg bg-deepTeal/10 text-deepTeal flex items-center justify-center shrink-0 text-sm font-bold">
-                            <i class="fa-solid fa-qrcode"></i>
-                        </div>
-                        <div>
-                            <div class="text-xs font-bold text-charcoal dark:text-white">QRIS Praktis</div>
-                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Semua bank & e-wallet</div>
-                        </div>
-                    </div>
-                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
-                        <div class="w-8 h-8 rounded-lg bg-poppyCoral/10 text-poppyCoral flex items-center justify-center shrink-0 text-sm font-bold">
-                            <i class="fa-solid fa-tags"></i>
-                        </div>
-                        <div>
-                            <div class="text-xs font-bold text-charcoal dark:text-white">Harga Hemat</div>
-                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Bikin senyum pelanggan</div>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Real-time Service Search Input -->
-                <div class="mt-8 max-w-xl mx-auto px-2">
+                <div class="mt-4 sm:mt-6 max-w-xl mx-auto px-2">
                     <div class="relative flex items-center">
                         <span class="absolute left-4 text-deepTeal dark:text-[#38b2ac] text-sm pointer-events-none">
                             <i class="fa-solid fa-magnifying-glass"></i>

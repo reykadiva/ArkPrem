@@ -92,7 +92,7 @@ if($status == 'WAITING') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice #<?= htmlspecialchars($trx) ?> — <?= htmlspecialchars($web_name) ?></title>
+    <title>Invoice #<?= htmlspecialchars($trx) ?> - <?= htmlspecialchars($web_name) ?></title>
     
     <!-- Favicon & PWA Manifest -->
     <link rel="icon" href="logo_kit/web/favicon.ico" sizes="48x48">

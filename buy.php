@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pembelian — ArkPrem</title>
+    <title>Pembelian - ArkPrem</title>
     
     <!-- Favicon & PWA Manifest -->
     <link rel="icon" href="logo_kit/web/favicon.ico" sizes="48x48">
