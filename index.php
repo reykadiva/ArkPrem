@@ -658,7 +658,7 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
                             <!-- Row: Nomor WhatsApp -->
                             <div>
                                 <label class="block text-xs font-bold text-charcoal dark:text-white mb-2">
-                                    Nomor WhatsApp <span class="text-[11px] font-normal text-gray-500 dark:text-gray-400">(Untuk konfirmasi & akun)</span>
+                                    Nomor WhatsApp
                                 </label>
                                 <div class="relative">
                                     <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 dark:text-gray-500 select-none">+62</span>
