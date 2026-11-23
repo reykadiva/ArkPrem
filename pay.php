@@ -262,6 +262,15 @@ if($status == 'WAITING') {
 
         <!-- Footer Notice with Original Attribution -->
         <div class="mt-8 text-center text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+            <div class="flex items-center justify-center gap-4 text-xs font-semibold text-charcoal dark:text-gray-300 mb-3">
+                <a href="index.php" class="hover:text-deepTeal transition-colors">Beranda</a>
+                <span class="text-gray-300 dark:text-gray-600">•</span>
+                <a href="index.php#catalog" class="hover:text-deepTeal transition-colors">Katalog Layanan</a>
+                <?php if($nomor_admin): ?>
+                <span class="text-gray-300 dark:text-gray-600">•</span>
+                <a href="https://wa.me/<?= htmlspecialchars($nomor_admin) ?>" target="_blank" class="hover:text-deepTeal transition-colors">Bantuan CS</a>
+                <?php endif; ?>
+            </div>
             <p>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?> Invoice System</p>
             <p class="mt-1">Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</p>
         </div>

@@ -43,6 +43,9 @@ while($s = mysqli_fetch_assoc($res_settings)) {
 }
 $web_name = $settings['web_name'] ?? 'ArkPrem';
 $nomor_admin = $settings['nomor_admin'] ?? '';
+$admin_wa_link = preg_replace('/\D+/', '', (string)$nomor_admin);
+if(substr($admin_wa_link, 0, 1) === '0') $admin_wa_link = '62' . substr($admin_wa_link, 1);
+elseif(substr($admin_wa_link, 0, 2) !== '62' && $admin_wa_link !== '') $admin_wa_link = '62' . $admin_wa_link;
 $markup_val = (float)($settings['profit_markup'] ?? 10);
 $markup_type = $settings['markup_type'] ?? 'percent'; 
 $web_logo = $settings['web_logo'] ?? ''; 
@@ -252,7 +255,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                 </button>
 
                 <?php if($nomor_admin): ?>
-                <a href="https://wa.me/<?= htmlspecialchars($nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
+                <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-all shadow-sm focus:outline-none">
                     <i class="fa-brands fa-whatsapp text-sm"></i>
                     <span class="hidden sm:inline">Bantuan CS</span>
@@ -526,6 +529,308 @@ if(isset($res_api['success']) && $res_api['success']) {
         </div>
     </div>
 
+    <!-- Modal Cara Order -->
+    <div id="modalCaraOrder" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col transition-colors">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-hover/50">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-deepTeal/10 dark:bg-deepTeal/20 text-deepTeal flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-cart-shopping"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-charcoal dark:text-white text-base">Cara Order Cepat</h3>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">100% otomatis lewat 4 langkah singkat & akun langsung dikirim</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeInfoModal('order')" class="w-8 h-8 rounded-lg text-gray-400 hover:text-charcoal dark:hover:text-white hover:bg-gray-100 dark:hover:bg-darkSlate-border flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-6 text-xs text-charcoal dark:text-gray-300">
+                <!-- 4 Langkah -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                        <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">1</div>
+                        <div>
+                            <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Pilih Produk</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Cari layanan yang diinginkan di halaman utama, lalu klik kartu produk untuk mengecek detail dan pilihan paket harga.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                        <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">2</div>
+                        <div>
+                            <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Input No. WhatsApp</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Ketik nomor WhatsApp yang aktif karena detail akun premium beserta invoice akan dikirim ke nomor tersebut.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                        <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">3</div>
+                        <div>
+                            <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Bayar via QRIS</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Pindai kode QRIS yang muncul di layar memakai aplikasi E-Wallet atau Mobile Banking.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                        <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">4</div>
+                        <div>
+                            <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Terima Akun</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Tunggu sekitar 1 sampai 10 detik hingga sistem memverifikasi pembayaran otomatis dan mengirimkan rincian akun.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bagian Pertanyaan Umum (FAQ) -->
+                <div class="pt-2 border-t border-gray-100 dark:border-darkSlate-border">
+                    <h4 class="font-bold text-charcoal dark:text-white text-xs uppercase tracking-wider mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-question text-deepTeal"></i>
+                        Pertanyaan Umum
+                    </h4>
+                    <div class="space-y-3">
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                            <div class="font-bold text-charcoal dark:text-white mb-1">Berapa lama proses verifikasi pembayaran?</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Verifikasi berjalan instan secara otomatis melalui QRIS dalam waktu sekitar 1 sampai 10 detik setelah Anda menyelesaikan pembayaran.</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                            <div class="font-bold text-charcoal dark:text-white mb-1">Bagaimana jika pembayaran gagal atau salah nominal transfer?</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Segera hubungi Customer Service kami via WhatsApp dengan melampirkan bukti transfer dan invoice untuk pengecekan manual.</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                            <div class="font-bold text-charcoal dark:text-white mb-1">Apa fungsi kode unik pada total pembayaran?</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Kode unik berfungsi mempercepat pencocokan otomatis transaksi di sistem perbankan. Pastikan transfer sesuai hingga 3 digit terakhir.</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                            <div class="font-bold text-charcoal dark:text-white mb-1">Bagaimana cara menggunakan kode voucher atau kupon promo?</div>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Masukkan kode voucher pada kolom kupon promo saat memilih produk, lalu klik tombol 'Terapkan' untuk mendapatkan potongan harga.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer Action -->
+            <div class="px-5 py-4 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/20 dark:bg-darkSlate-hover/30">
+                <span class="text-[11px] text-gray-500 dark:text-gray-400">Siap mencoba layanan kami?</span>
+                <button type="button" onclick="scrollToCatalog()" class="px-4 py-2 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover text-white text-xs font-bold shadow-md transition-all flex items-center gap-2">
+                    <span>Mulai Belanja Sekarang</span>
+                    <i class="fa-solid fa-arrow-right text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Klaim Garansi -->
+    <div id="modalKlaimGaransi" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col transition-colors">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-hover/50">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-deepTeal/10 dark:bg-deepTeal/20 text-deepTeal flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-charcoal dark:text-white text-base">Kebijakan Garansi & Klaim</h3>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Jaminan perlindungan purna jual untuk kenyamanan transaksi Anda</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeInfoModal('warranty')" class="w-8 h-8 rounded-lg text-gray-400 hover:text-charcoal dark:hover:text-white hover:bg-gray-100 dark:hover:bg-darkSlate-border flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-6 text-xs text-charcoal dark:text-gray-300">
+                <!-- Tabel Masa Garansi Produk -->
+                <div>
+                    <h4 class="font-bold text-charcoal dark:text-white text-xs uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                        <i class="fa-solid fa-table-list text-deepTeal"></i>
+                        Daftar Masa Garansi Produk
+                    </h4>
+                    <div class="overflow-hidden border border-deepTeal/15 dark:border-darkSlate-border rounded-xl">
+                        <table class="w-full text-left text-[11px]">
+                            <thead class="bg-gray-50 dark:bg-darkSlate-hover/60 border-b border-deepTeal/15 dark:border-darkSlate-border font-bold text-charcoal dark:text-white">
+                                <tr>
+                                    <th class="py-2.5 px-3">Nama Produk / Layanan</th>
+                                    <th class="py-2.5 px-3 text-right">Durasi Garansi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-darkSlate-border">
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">CapCut Pro 1 Bulan</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">30 Hari</td>
+                                </tr>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">CapCut Pro Mingguan / Lainnya</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">7 Hari</td>
+                                </tr>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">Alight Motion</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">3 Bulan</td>
+                                </tr>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">Viu</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">3 Bulan</td>
+                                </tr>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">Canva Pro / Edu</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">3 Bulan</td>
+                                </tr>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">Spotify</td>
+                                    <td class="py-2 px-3 text-right font-bold text-poppyCoral">Backfree (1x Penggantian)</td>
+                                </tr>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">Prime Video</td>
+                                    <td class="py-2 px-3 text-right font-bold text-poppyCoral">Backfree (1x Penggantian)</td>
+                                </tr>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
+                                    <td class="py-2 px-3 font-medium">Lainnya</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">7 Hari</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Kotak Penjelasan Backfree -->
+                <div class="p-3.5 rounded-xl bg-warmCream/40 dark:bg-darkSlate-hover/40 border border-warmCream dark:border-darkSlate-border text-[11px] leading-relaxed">
+                    <strong class="text-charcoal dark:text-white">Arti Garansi Backfree:</strong> Garansi Backfree memberikan perlindungan perbaikan atau pergantian akun sebanyak 1 kali jika terjadi kendala pada masa aktif produk terkait.
+                </div>
+
+                <!-- 5 Aturan Klaim Garansi -->
+                <div>
+                    <h4 class="font-bold text-charcoal dark:text-white text-xs uppercase tracking-wider mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-deepTeal"></i>
+                        Syarat & Ketentuan Klaim Garansi
+                    </h4>
+                    <ul class="space-y-1.5 text-[11px] text-gray-600 dark:text-gray-300 list-disc list-inside">
+                        <li>Garansi hanya berlaku untuk kendala dari pihak penyedia (seperti akun turun ke free/tier basic sebelum waktunya).</li>
+                        <li>Garansi hangus apabila pembeli melanggar aturan penggunaan (mengubah email/kata sandi tanpa izin, multi-device melebihi batas, sharing ilegal).</li>
+                        <li>Wajib menyertakan bukti kendala berupa screenshot layar atau video saat mengajukan komplain.</li>
+                        <li>Proses klaim garansi ditangani maksimal 1x24 jam pada jam operasional layanan.</li>
+                        <li>Bentuk garansi berupa perbaikan akun atau pergantian akun baru sesuai ketersediaan stok; tidak berlaku pengembalian uang tunai jika akun pengganti tersedia.</li>
+                    </ul>
+                </div>
+
+                <!-- 4 Alur Pengajuan Komplain -->
+                <div>
+                    <h4 class="font-bold text-charcoal dark:text-white text-xs uppercase tracking-wider mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-headset text-deepTeal"></i>
+                        Alur Pengajuan Komplain
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                            <strong>1. Hubungi Admin:</strong> Kirim pesan ke WhatsApp CS kami.
+                        </div>
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                            <strong>2. Data Transaksi:</strong> Lampirkan Invoice dan nomor WhatsApp order.
+                        </div>
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                            <strong>3. Bukti Kendala:</strong> Jelaskan detail kendala beserta screenshot pendukung.
+                        </div>
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                            <strong>4. Solusi:</strong> Tunggu verifikasi admin untuk perbaikan atau pergantian akun.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer Action -->
+            <div class="px-5 py-4 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/20 dark:bg-darkSlate-hover/30">
+                <span class="text-[11px] text-gray-500 dark:text-gray-400">Mengalami kendala akun?</span>
+                <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link ?: $nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
+                   class="px-4 py-2 rounded-xl bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold shadow-md transition-all flex items-center gap-2">
+                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                    <span>Hubungi Admin</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Syarat & Ketentuan -->
+    <div id="modalSyaratKetentuan" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col transition-colors">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-hover/50">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-deepTeal/10 dark:bg-deepTeal/20 text-deepTeal flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-file-contract"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-charcoal dark:text-white text-base">Syarat & Ketentuan Layanan</h3>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Ketentuan transaksi dan penggunaan layanan di ArkPrem (Terakhir diperbarui: 2026)</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeInfoModal('terms')" class="w-8 h-8 rounded-lg text-gray-400 hover:text-charcoal dark:hover:text-white hover:bg-gray-100 dark:hover:bg-darkSlate-border flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs text-charcoal dark:text-gray-300">
+                <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                    Selamat datang di ArkPrem. Mohon luangkan waktu sejenak untuk membaca syarat dan ketentuan berikut dengan teliti sebelum melakukan pembelian produk digital di platform kami. Dengan bertransaksi, Anda dianggap telah menyetujui seluruh aturan yang berlaku.
+                </p>
+
+                <!-- 5 Poin Utama -->
+                <div class="space-y-3 text-[11px]">
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                        <strong class="text-charcoal dark:text-white block mb-1">1. Penerimaan Syarat</strong>
+                        <p class="text-gray-600 dark:text-gray-400">Dengan mengakses atau melakukan pembelian di situs ini, pengguna menyetujui dan tunduk pada seluruh syarat dan ketentuan yang ditetapkan.</p>
+                    </div>
+
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                        <strong class="text-charcoal dark:text-white block mb-1">2. Perubahan Syarat</strong>
+                        <p class="text-gray-600 dark:text-gray-400">Pengelola berhak memperbarui ketentuan sewaktu-waktu tanpa pemberitahuan sebelumnya demi penyempurnaan layanan.</p>
+                    </div>
+
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                        <strong class="text-charcoal dark:text-white block mb-1">3. Pembelian Produk Digital</strong>
+                        <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400 mt-1">
+                            <li>Produk yang dijual berbentuk barang digital (akun, lisensi, atau voucher langganan).</li>
+                            <li>Semua pesanan diproses otomatis setelah pembayaran sukses dikonfirmasi oleh sistem gateway QRIS.</li>
+                            <li>Pembeli wajib mencantumkan nomor WhatsApp yang aktif dan valid untuk pengiriman detail akun.</li>
+                            <li>Pengguna bertanggung jawab penuh atas keamanan data kredensial akun yang telah diterima.</li>
+                        </ul>
+                    </div>
+
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                        <strong class="text-charcoal dark:text-white block mb-1">4. Pengembalian Dana & Garansi</strong>
+                        <p class="text-gray-600 dark:text-gray-400">Produk digital yang sudah berhasil dikirimkan tidak dapat dikembalikan dalam bentuk dana tunai (non-refundable), kecuali stok pengganti tidak lagi tersedia saat klaim garansi valid diproses.</p>
+                    </div>
+
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                        <strong class="text-charcoal dark:text-white block mb-1">5. Larangan Penggunaan</strong>
+                        <p class="text-gray-600 dark:text-gray-400">Dilarang menyalahgunakan akun yang dibeli untuk aktivitas ilegal, menjual kembali akun tanpa izin resmi, atau merusak sistem layanan kami.</p>
+                    </div>
+                </div>
+
+                <!-- Butuh Bantuan Box -->
+                <div class="p-3.5 rounded-xl bg-warmCream/30 dark:bg-darkSlate-hover/40 border border-warmCream dark:border-darkSlate-border flex items-center justify-between gap-3">
+                    <div>
+                        <div class="font-bold text-charcoal dark:text-white text-xs">Punya Pertanyaan Tambahan?</div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400">Tim kami siap membantu menjawab pertanyaan Anda terkait ketentuan layanan.</div>
+                    </div>
+                    <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link ?: $nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
+                       class="px-3 py-1.5 rounded-lg bg-deepTeal text-white text-[11px] font-bold shrink-0 hover:bg-deepTeal-hover transition-colors">
+                        Tanya Admin
+                    </a>
+                </div>
+            </div>
+
+            <!-- Modal Footer Action -->
+            <div class="px-5 py-3.5 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-end bg-warmCream/20 dark:bg-darkSlate-hover/30">
+                <button type="button" onclick="closeInfoModal('terms')" class="px-4 py-2 rounded-xl bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-darkSlate-hover text-charcoal dark:text-white text-xs font-bold transition-all">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
     <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -542,11 +847,26 @@ if(isset($res_api['success']) && $res_api['success']) {
                     </p>
                 </div>
 
+                <!-- Footer Navigation Links -->
+                <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-semibold text-charcoal dark:text-gray-200">
+                    <button type="button" onclick="openInfoModal('order')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none">
+                        Cara Order
+                    </button>
+                    <span class="text-gray-300 dark:text-gray-600">•</span>
+                    <button type="button" onclick="openInfoModal('warranty')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none">
+                        Klaim Garansi
+                    </button>
+                    <span class="text-gray-300 dark:text-gray-600">•</span>
+                    <button type="button" onclick="openInfoModal('terms')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none">
+                        Syarat & Ketentuan
+                    </button>
+                </div>
+
                 <!-- CS / Help Button -->
                 <?php if($nomor_admin): ?>
                 <div class="text-center md:text-right">
                     <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Butuh Bantuan Cepat?</div>
-                    <a href="https://wa.me/<?= htmlspecialchars($nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
+                    <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link ?: $nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold shadow-sm transition-all">
                         <i class="fa-brands fa-whatsapp text-sm"></i> Hubungi Customer Service
                     </a>
@@ -874,6 +1194,55 @@ if(isset($res_api['success']) && $res_api['success']) {
             
             totalPriceEl.innerHTML = html;
         }
+
+        function scrollToCatalog() {
+            closeInfoModal('order');
+            const searchInput = document.getElementById('liveSearchInput');
+            if(searchInput) {
+                searchInput.focus();
+                searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+                const catalog = document.getElementById('catalog');
+                if(catalog) catalog.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function openInfoModal(type) {
+            const map = { order: 'modalCaraOrder', warranty: 'modalKlaimGaransi', terms: 'modalSyaratKetentuan' };
+            const id = map[type];
+            if(id) {
+                const modal = document.getElementById(id);
+                if(modal) {
+                    modal.classList.remove('hidden');
+                    document.body.style.overflow = 'hidden';
+                }
+            }
+        }
+
+        function closeInfoModal(type) {
+            const map = { order: 'modalCaraOrder', warranty: 'modalKlaimGaransi', terms: 'modalSyaratKetentuan' };
+            const id = map[type];
+            if(id) {
+                const modal = document.getElementById(id);
+                if(modal) {
+                    modal.classList.add('hidden');
+                    document.body.style.overflow = '';
+                }
+            }
+        }
+
+        // Close info modals on backdrop click
+        ['modalCaraOrder', 'modalKlaimGaransi', 'modalSyaratKetentuan'].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) {
+                el.addEventListener('click', function(e) {
+                    if(e.target === this) {
+                        this.classList.add('hidden');
+                        document.body.style.overflow = '';
+                    }
+                });
+            }
+        });
 
         function filterCat(cat) {
             currentCategory = cat;
