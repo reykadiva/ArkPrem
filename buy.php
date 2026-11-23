@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                         butter: '#FFF4E0',
                         deepTeal: { DEFAULT: '#0E9594', hover: '#0B7B7A' },
                         poppyCoral: { DEFAULT: '#ED5535', hover: '#D44425' },
-                        darkSlate: { canvas: '#0B1919', card: '#112525', border: '#1A3636' },
+                        darkSlate: { canvas: '#121212', card: '#1E1E20', cardHover: '#27272A', border: '#323236' },
                         charcoal: '#161616',
                     }
                 }
@@ -87,23 +87,23 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 </head>
 <body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-white font-sans min-h-screen flex flex-col transition-colors">
     <div class="flex-1 flex items-center justify-center p-4">
-        <div class="max-w-md w-full bg-white dark:bg-[#112525] border border-deepTeal/20 dark:border-white/10 rounded-2xl p-8 text-center shadow-lg my-12">
+        <div class="max-w-md w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl p-8 text-center shadow-lg my-12">
             <div class="flex justify-center mb-6">
                 <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-8 object-contain dark:hidden">
                 <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 object-contain hidden dark:block">
             </div>
             <h1 class="text-xl font-bold mb-2 text-charcoal dark:text-white">Alur Pembelian Langsung</h1>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-6 leading-relaxed">
+            <p class="text-xs text-gray-500 dark:text-[#A1A1AA] mb-6 leading-relaxed">
                 Silakan pilih paket langganan dari katalog utama untuk memulai proses transaksi instan otomatis.
             </p>
-            <a href="index.php" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-all shadow-sm">
+            <a href="index.php" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
                 <i class="fa-solid fa-arrow-left"></i> Kembali ke Beranda
             </a>
         </div>
     </div>
 
     <!-- Footer -->
-    <footer class="bg-white dark:bg-[#112525] border-t border-deepTeal/15 dark:border-white/10 mt-auto transition-colors">
+    <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 md:py-16">
             <div class="grid grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
                 
@@ -113,13 +113,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                         <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain dark:hidden">
                         <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain hidden dark:block">
                     </div>
-                    <p class="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 max-w-md leading-relaxed mb-4">
+                    <p class="text-xs sm:text-[13px] text-gray-500 dark:text-[#A1A1AA] max-w-md leading-relaxed mb-4">
                         ArkPrem adalah platform penyedia layanan digital dan akun premium terpercaya dengan sistem transaksi otomatis 24 jam yang cepat, aman, dan hemat.
                     </p>
                     <?php if($admin_wa_link): ?>
                     <div>
                         <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                           class="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-deepTeal/30 dark:border-white/20 text-deepTeal hover:text-white dark:text-gray-300 dark:hover:text-white hover:bg-deepTeal dark:hover:bg-deepTeal hover:border-deepTeal flex items-center justify-center transition-all shadow-sm focus:outline-none"
+                           class="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-deepTeal/30 dark:border-white/20 text-deepTeal hover:text-white dark:text-gray-300 dark:hover:text-white hover:bg-deepTeal dark:hover:bg-white dark:hover:text-darkSlate-canvas hover:border-deepTeal dark:hover:border-white flex items-center justify-center transition-all shadow-sm focus:outline-none"
                            title="Hubungi WhatsApp Admin">
                             <i class="fa-brands fa-whatsapp text-base sm:text-lg"></i>
                         </a>
@@ -134,20 +134,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                     </h4>
                     <ul class="space-y-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
                         <li>
-                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-white transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Klaim Garansi</span>
                             </a>
                         </li>
                         <li>
-                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-white transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Syarat & Ketentuan</span>
                             </a>
                         </li>
                         <li>
-                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-white transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Cara Order</span>
                             </a>
                         </li>
@@ -161,14 +161,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                     </h4>
                     <div class="space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
                         <div class="flex items-start gap-2">
-                            <i class="fa-solid fa-location-dot text-[#0E9594] text-sm shrink-0 mt-0.5"></i>
+                            <i class="fa-solid fa-location-dot text-[#0E9594] dark:text-white text-sm shrink-0 mt-0.5"></i>
                             <span class="font-medium leading-tight">Jawa Barat, Indonesia</span>
                         </div>
                         <?php if($admin_wa_link): ?>
                         <div class="flex items-start gap-2">
-                            <i class="fa-brands fa-whatsapp text-[#0E9594] text-sm shrink-0 mt-0.5"></i>
+                            <i class="fa-brands fa-whatsapp text-[#0E9594] dark:text-white text-sm shrink-0 mt-0.5"></i>
                             <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors break-all leading-tight">
+                               class="font-medium hover:text-deepTeal dark:hover:text-white transition-colors break-all leading-tight">
                                 <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
                             </a>
                         </div>
@@ -180,7 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         </div>
 
         <!-- Copyright & Mandatory Original Author Attribution -->
-        <div class="border-t border-gray-100 dark:border-white/10 py-4 text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+        <div class="border-t border-gray-100 dark:border-darkSlate-border py-4 text-[11px] text-gray-500 dark:text-[#A1A1AA] font-medium">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-left sm:text-center">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
                 <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>

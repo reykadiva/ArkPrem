@@ -211,10 +211,10 @@ if(isset($res_api['success']) && $res_api['success']) {
                             subtle: '#FDF0ED',
                         },
                         darkSlate: {
-                            canvas: '#0B1919',
-                            card: '#112525',
-                            cardHover: '#162E2E',
-                            border: '#1A3636',
+                            canvas: '#121212',
+                            card: '#1E1E20',
+                            cardHover: '#27272A',
+                            border: '#323236',
                         },
                         charcoal: '#161616',
                     }
@@ -234,7 +234,7 @@ if(isset($res_api['success']) && $res_api['success']) {
         }
     </style>
 </head>
-<body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-[#E8F1F1] font-sans min-h-screen flex flex-col transition-colors duration-200">
+<body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-white font-sans min-h-screen flex flex-col transition-colors duration-200">
 
     <script>
         if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -349,31 +349,31 @@ if(isset($res_api['success']) && $res_api['success']) {
                      data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
                      data-keywords="<?= $searchKeywords ?>"
                      onclick="openProductModal('<?= htmlspecialchars($brand['brand_name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($brand['image'], ENT_QUOTES) ?>', <?= $jsonItems ?>)">
-                    <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/15 dark:border-darkSlate-border rounded-xl overflow-hidden hover:border-deepTeal dark:hover:border-deepTeal/60 hover:shadow-md transition-all duration-150 flex flex-col h-full">
+                    <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/15 dark:border-darkSlate-border rounded-2xl overflow-hidden hover:border-deepTeal dark:hover:border-white/30 hover:shadow-lg transition-all duration-200 flex flex-col h-full">
                         
-                        <!-- Thumbnail Area -->
-                        <div class="aspect-square p-4 flex items-center justify-center bg-butter/40 dark:bg-darkSlate-canvas/60 relative border-b border-deepTeal/10 dark:border-darkSlate-border">
+                        <!-- Thumbnail Area: No white wrapper, enlarged icon, clean padding -->
+                        <div class="py-5 sm:py-6 px-4 flex items-center justify-center relative bg-butter/30 dark:bg-darkSlate-canvas/50 border-b border-deepTeal/10 dark:border-darkSlate-border">
                             <img src="<?= htmlspecialchars($brand['image']) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" 
-                                 class="w-14 h-14 sm:w-16 sm:h-16 object-contain transform group-hover:scale-105 transition-transform duration-150">
-                            <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-deepTeal/10 text-deepTeal dark:bg-deepTeal/25 dark:text-[#5ce1e6]">
+                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover shadow-sm transform group-hover:scale-105 transition-transform duration-200">
+                            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg text-[9px] font-bold bg-deepTeal/10 text-deepTeal dark:bg-white/10 dark:text-white border border-transparent dark:border-white/10">
                                 <?= count($brand['products']) ?> Paket
                             </span>
                         </div>
                         
                         <!-- Details Area -->
-                        <div class="p-3 flex-1 flex flex-col justify-between">
-                            <div class="mb-2">
+                        <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
+                            <div class="mb-2.5">
                                 <h3 class="font-bold text-xs sm:text-sm text-charcoal dark:text-white truncate" title="<?= htmlspecialchars($brand['brand_name']) ?>">
                                     <?= htmlspecialchars($brand['brand_name']) ?>
                                 </h3>
-                                <div class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Mulai dari</div>
+                                <div class="text-[10px] text-gray-500 dark:text-[#A1A1AA] mt-0.5 font-medium">Mulai dari</div>
                             </div>
                             
-                            <div class="flex items-center justify-between gap-1 pt-1 border-t border-gray-100 dark:border-darkSlate-border">
-                                <span class="text-xs sm:text-sm font-extrabold text-poppyCoral">
+                            <div class="flex items-center justify-between gap-1 pt-2 border-t border-gray-100 dark:border-darkSlate-border">
+                                <span class="text-xs sm:text-sm font-extrabold text-poppyCoral dark:text-white font-mono">
                                     Rp <?= number_format($brand['min_price'], 0, ',', '.') ?>
                                 </span>
-                                <span class="w-6 h-6 rounded-md bg-poppyCoral/10 text-poppyCoral group-hover:bg-poppyCoral group-hover:text-white transition-colors flex items-center justify-center text-[10px]">
+                                <span class="w-7 h-7 rounded-lg bg-poppyCoral/10 text-poppyCoral dark:bg-white/10 dark:text-white group-hover:bg-poppyCoral group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-darkSlate-canvas transition-all flex items-center justify-center text-[11px]">
                                     <i class="fa-solid fa-arrow-right"></i>
                                 </span>
                             </div>
@@ -454,19 +454,19 @@ if(isset($res_api['success']) && $res_api['success']) {
             <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden transition-all" id="modalPanel">
                 
                 <!-- Modal Header -->
-                <div class="p-4 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-canvas/80">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-xl bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border p-1.5 flex items-center justify-center shadow-sm">
-                            <img id="modalImg" src="" alt="Brand Icon" class="w-full h-full object-contain">
+                <div class="p-4 sm:p-5 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-card">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shadow-sm shrink-0">
+                            <img id="modalImg" src="" alt="Brand Icon" class="w-full h-full object-cover">
                         </div>
                         <div>
                             <h2 id="modalTitle" class="text-base sm:text-lg font-bold text-charcoal dark:text-white leading-tight">Brand Name</h2>
-                            <div class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-deepTeal dark:text-[#38b2ac]">
-                                <i class="fa-solid fa-bolt text-poppyCoral"></i> Pengiriman Otomatis Real-Time
+                            <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-deepTeal dark:text-[#A1A1AA] mt-0.5">
+                                <i class="fa-solid fa-bolt text-poppyCoral dark:text-white"></i> Pengiriman Otomatis Real-Time
                             </div>
                         </div>
                     </div>
-                    <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-300 flex items-center justify-center transition-colors">
+                    <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 dark:text-gray-300 flex items-center justify-center transition-colors">
                         <i class="fa-solid fa-xmark text-sm"></i>
                     </button>
                 </div>
@@ -533,11 +533,11 @@ if(isset($res_api['success']) && $res_api['success']) {
                         <!-- 4. Total & Submit (Border-t and clean spacing) -->
                         <div class="pt-4 border-t border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between gap-4">
                             <div>
-                                <div class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Pembayaran</div>
-                                <div class="text-lg sm:text-2xl font-extrabold text-poppyCoral tracking-tight font-mono" id="totalPrice">Rp 0</div>
+                                <div class="text-[10px] font-bold text-gray-500 dark:text-[#A1A1AA] uppercase tracking-wider">Total Pembayaran</div>
+                                <div class="text-lg sm:text-2xl font-extrabold text-poppyCoral dark:text-white tracking-tight font-mono" id="totalPrice">Rp 0</div>
                             </div>
                             <button type="submit" id="btnBeli" disabled 
-                                    class="h-11 px-6 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center gap-2">
+                                    class="h-11 px-6 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover dark:bg-white dark:hover:bg-gray-100 dark:text-[#121212] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center gap-2">
                                 <span>Beli Sekarang</span>
                                 <i class="fa-solid fa-arrow-right text-xs"></i>
                             </button>
@@ -552,7 +552,7 @@ if(isset($res_api['success']) && $res_api['success']) {
     <div id="modalCaraOrder" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col transition-colors">
             <!-- Modal Header -->
-            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-hover/50">
+            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-card">
                 <div class="flex items-center gap-3">
                     <div class="w-9 h-9 rounded-xl bg-deepTeal/10 dark:bg-deepTeal/20 text-deepTeal flex items-center justify-center font-bold">
                         <i class="fa-solid fa-cart-shopping"></i>
@@ -632,9 +632,9 @@ if(isset($res_api['success']) && $res_api['success']) {
             </div>
 
             <!-- Modal Footer Action -->
-            <div class="px-5 py-4 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/20 dark:bg-darkSlate-hover/30">
-                <span class="text-[11px] text-gray-500 dark:text-gray-400">Siap mencoba layanan kami?</span>
-                <button type="button" onclick="scrollToCatalog()" class="px-4 py-2 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover text-white text-xs font-bold shadow-md transition-all flex items-center gap-2">
+            <div class="px-5 py-4 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/20 dark:bg-darkSlate-card">
+                <span class="text-[11px] text-gray-500 dark:text-[#A1A1AA]">Siap mencoba layanan kami?</span>
+                <button type="button" onclick="scrollToCatalog()" class="px-4 py-2 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover dark:bg-white dark:hover:bg-gray-100 dark:text-[#121212] text-white text-xs font-bold shadow-md transition-all flex items-center gap-2">
                     <span>Mulai Belanja Sekarang</span>
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                 </button>
@@ -646,7 +646,7 @@ if(isset($res_api['success']) && $res_api['success']) {
     <div id="modalKlaimGaransi" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col transition-colors">
             <!-- Modal Header -->
-            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-hover/50">
+            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-card">
                 <div class="flex items-center gap-3">
                     <div class="w-9 h-9 rounded-xl bg-deepTeal/10 dark:bg-deepTeal/20 text-deepTeal flex items-center justify-center font-bold">
                         <i class="fa-solid fa-shield-halved"></i>
@@ -774,7 +774,7 @@ if(isset($res_api['success']) && $res_api['success']) {
     <div id="modalSyaratKetentuan" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col transition-colors">
             <!-- Modal Header -->
-            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-hover/50">
+            <div class="px-5 py-4 border-b border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/30 dark:bg-darkSlate-card">
                 <div class="flex items-center gap-3">
                     <div class="w-9 h-9 rounded-xl bg-deepTeal/10 dark:bg-deepTeal/20 text-deepTeal flex items-center justify-center font-bold">
                         <i class="fa-solid fa-file-contract"></i>
@@ -851,7 +851,7 @@ if(isset($res_api['success']) && $res_api['success']) {
     </div>
 
     <!-- Footer -->
-    <footer class="bg-white dark:bg-[#112525] border-t border-deepTeal/15 dark:border-white/10 mt-auto transition-colors">
+    <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 md:py-16">
             <div class="grid grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
                 
@@ -931,7 +931,7 @@ if(isset($res_api['success']) && $res_api['success']) {
         </div>
 
         <!-- Copyright & Mandatory Original Author Attribution -->
-        <div class="border-t border-gray-100 dark:border-white/10 py-4 text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+        <div class="border-t border-gray-100 dark:border-darkSlate-border py-4 text-[11px] text-gray-500 dark:text-[#A1A1AA] font-medium">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-left sm:text-center">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
                 <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
@@ -1084,20 +1084,20 @@ if(isset($res_api['success']) && $res_api['success']) {
                            ${isSelected ? 'checked' : ''} 
                            ${isOutOfStock ? 'disabled' : ''} 
                            onchange="selectVariant(this)">
-                    <div class="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border peer-checked:border-deepTeal peer-checked:ring-2 peer-checked:ring-deepTeal/25 peer-checked:bg-deepTeal/[0.04] dark:peer-checked:bg-deepTeal/10 hover:border-deepTeal transition-all shadow-sm">
+                    <div class="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border peer-checked:border-deepTeal dark:peer-checked:border-white peer-checked:ring-2 peer-checked:ring-deepTeal/25 dark:peer-checked:ring-white/20 peer-checked:bg-deepTeal/[0.04] dark:peer-checked:bg-white/[0.04] hover:border-deepTeal dark:hover:border-white/50 transition-all shadow-sm">
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-2.5">
-                                    <div class="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-500 peer-checked:border-deepTeal peer-checked:bg-deepTeal flex items-center justify-center shrink-0 transition-colors">
-                                        <div class="w-1.5 h-1.5 rounded-full bg-white opacity-0 peer-checked:opacity-100 transition-opacity"></div>
+                                    <div class="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-500 peer-checked:border-deepTeal dark:peer-checked:border-white peer-checked:bg-deepTeal dark:peer-checked:bg-white flex items-center justify-center shrink-0 transition-colors">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-white dark:bg-darkSlate-canvas opacity-0 peer-checked:opacity-100 transition-opacity"></div>
                                     </div>
                                     <span class="font-bold text-xs sm:text-sm text-charcoal dark:text-white truncate">${item.name}</span>
                                 </div>
-                                <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1 pl-6 leading-relaxed">${item.description}</div>
+                                <div class="text-[11px] text-gray-500 dark:text-[#A1A1AA] mt-1 pl-6 leading-relaxed">${item.description}</div>
                             </div>
                             <div class="text-right shrink-0">
-                                <div class="text-xs sm:text-sm font-extrabold text-poppyCoral font-mono">Rp ${priceFmt}</div>
-                                <div class="text-[10px] font-semibold ${item.stock > 0 ? 'text-gray-400' : 'text-red-500'} mt-0.5">
+                                <div class="text-xs sm:text-sm font-extrabold text-poppyCoral dark:text-white font-mono">Rp ${priceFmt}</div>
+                                <div class="text-[10px] font-semibold ${item.stock > 0 ? 'text-gray-400 dark:text-[#A1A1AA]' : 'text-red-500'} mt-0.5">
                                     ${item.stock > 0 ? 'Sisa ' + item.stock : 'Stok Habis'}
                                 </div>
                             </div>
