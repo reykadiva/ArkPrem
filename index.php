@@ -277,8 +277,8 @@ if(isset($res_api['success']) && $res_api['success']) {
                 </h1>
 
                 <!-- Subtitle -->
-                <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 max-w-2xl mx-auto font-medium leading-relaxed mb-6">
-                    Solusi langganan digital favorit Anda dengan garansi penuh. Sistem otomatis memproses pesanan detik itu juga tanpa perlu menunggu lama.
+                <p class="text-xs sm:text-sm md:text-base text-gray-600 dark:text-gray-300 max-w-3xl mx-auto font-medium leading-relaxed mb-6">
+                    Platform penyedia layanan digital terpercaya yang siap menunjang kebutuhan produktivitas kerja maupun hiburan harian Anda dengan biaya yang tetap ramah di kantong. Nikmati kemudahan bertransaksi untuk berbagai pilihan akun premium dengan jaminan keamanan 100%, didukung oleh sistem otomatisasi 24 jam yang memproses serta mengirimkan pesanan Anda secara instan sesaat setelah pembayaran berhasil dengan penawaran harga spesial setiap harinya.
                 </p>
 
                 <!-- Real-time Service Search Input -->
@@ -833,51 +833,72 @@ if(isset($res_api['success']) && $res_api['success']) {
 
     <!-- Footer -->
     <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-start">
                 
-                <!-- Brand Info -->
-                <div class="text-center md:text-left">
-                    <div class="flex items-center justify-center md:justify-start gap-2 mb-2">
-                        <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 object-contain dark:hidden">
-                        <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 object-contain hidden dark:block">
+                <!-- Kolom 1 (Kiri): Logo & Deskripsi Singkat -->
+                <div class="md:col-span-5 text-center md:text-left flex flex-col items-center md:items-start">
+                    <div class="flex items-center gap-2 mb-3">
+                        <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain dark:hidden">
+                        <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain hidden dark:block">
                     </div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 max-w-md">
-                        Platform penyedia produk digital terpercaya dengan sistem otomatisasi Dual-Wing Synergy. Cepat, aman, legal, dan bergaransi penuh.
+                    <p class="text-xs text-gray-500 dark:text-gray-400 max-w-sm leading-relaxed">
+                        Platform penyedia produk digital terpercaya dengan sistem otomatisasi Dual-Wing Synergy. Transaksi instan, legal, aman, dan bergaransi penuh 24 jam non-stop.
                     </p>
                 </div>
 
-                <!-- Footer Navigation Links -->
-                <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-semibold text-charcoal dark:text-gray-200">
-                    <button type="button" onclick="openInfoModal('order')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none">
-                        Cara Order
-                    </button>
-                    <span class="text-gray-300 dark:text-gray-600">•</span>
-                    <button type="button" onclick="openInfoModal('warranty')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none">
-                        Klaim Garansi
-                    </button>
-                    <span class="text-gray-300 dark:text-gray-600">•</span>
-                    <button type="button" onclick="openInfoModal('terms')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none">
-                        Syarat & Ketentuan
-                    </button>
+                <!-- Kolom 2 (Tengah): Informasi & Bantuan Modal Links -->
+                <div class="md:col-span-4 text-center md:text-left flex flex-col items-center md:items-start">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-charcoal dark:text-gray-200 mb-3 flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-info text-deepTeal"></i>
+                        <span>Informasi & Bantuan</span>
+                    </div>
+                    <ul class="space-y-2 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                        <li>
+                            <button type="button" onclick="openInfoModal('order')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-2 group">
+                                <span class="w-1.5 h-1.5 rounded-full bg-deepTeal group-hover:scale-125 transition-transform"></span>
+                                <span>Cara Order</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" onclick="openInfoModal('warranty')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-2 group">
+                                <span class="w-1.5 h-1.5 rounded-full bg-deepTeal group-hover:scale-125 transition-transform"></span>
+                                <span>Klaim Garansi</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" onclick="openInfoModal('terms')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-2 group">
+                                <span class="w-1.5 h-1.5 rounded-full bg-deepTeal group-hover:scale-125 transition-transform"></span>
+                                <span>Syarat & Ketentuan</span>
+                            </button>
+                        </li>
+                    </ul>
                 </div>
 
-                <!-- CS / Help Button -->
-                <?php if($nomor_admin): ?>
-                <div class="text-center md:text-right">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Butuh Bantuan Cepat?</div>
+                <!-- Kolom 3 (Kanan): Butuh Bantuan Cepat & CS Button -->
+                <div class="md:col-span-3 text-center md:text-right flex flex-col items-center md:items-end justify-start">
+                    <?php if($nomor_admin): ?>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-charcoal dark:text-gray-200 mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-headset text-poppyCoral"></i>
+                        <span>Butuh Bantuan Cepat?</span>
+                    </div>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mb-3 max-w-xs">
+                        Ada kendala atau pertanyaan? Tim CS kami siap membantu Anda.
+                    </p>
                     <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link ?: $nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
-                       class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold shadow-sm transition-all">
-                        <i class="fa-brands fa-whatsapp text-sm"></i> Hubungi Customer Service
+                       class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold shadow-sm transition-all focus:outline-none">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>Hubungi Customer Service</span>
                     </a>
+                    <?php endif; ?>
                 </div>
-                <?php endif; ?>
+
             </div>
         </div>
 
         <!-- Copyright & Mandatory Original Author Attribution -->
         <div class="border-t border-gray-100 dark:border-darkSlate-border py-4 text-center text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-            <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
                 <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
             </div>
