@@ -157,7 +157,7 @@ if(isset($res_api['success']) && $res_api['success']) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
+<html lang="id" class="dark scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -237,10 +237,10 @@ if(isset($res_api['success']) && $res_api['success']) {
 <body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-white font-sans min-h-screen flex flex-col transition-colors duration-200">
 
     <script>
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        } else {
+        if (localStorage.theme === 'light') {
             document.documentElement.classList.remove('dark');
+        } else {
+            document.documentElement.classList.add('dark');
         }
     </script>
 
@@ -270,7 +270,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                 <button type="button" onclick="toggleTheme()" id="themeBtn" 
                         class="w-9 h-9 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal flex items-center justify-center transition-all shadow-sm focus:outline-none" 
                         title="Ganti Tema">
-                    <i id="themeIcon" class="fa-solid fa-moon text-xs text-deepTeal dark:text-amber-300"></i>
+                    <i id="themeIcon" class="fa-solid fa-sun text-xs text-amber-300"></i>
                 </button>
 
                 <?php if($nomor_admin): ?>
@@ -957,7 +957,7 @@ if(isset($res_api['success']) && $res_api['success']) {
             const icon = document.getElementById('themeIcon');
             if (!icon) return;
             const isDark = document.documentElement.classList.contains('dark');
-            icon.className = isDark ? 'fa-solid fa-sun text-sm text-amber-300' : 'fa-solid fa-moon text-sm text-deepTeal';
+            icon.className = isDark ? 'fa-solid fa-sun text-xs text-amber-300' : 'fa-solid fa-moon text-xs text-deepTeal';
         }
 
         function toggleTheme() {
@@ -966,6 +966,8 @@ if(isset($res_api['success']) && $res_api['success']) {
             updateThemeIcon();
         }
         
+        // Immediately run icon update
+        updateThemeIcon();
         document.addEventListener('DOMContentLoaded', updateThemeIcon);
 
         // Lacak Pesanan Modal Toggle
