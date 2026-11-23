@@ -142,6 +142,14 @@ if(isset($res_api['success']) && $res_api['success']) {
             'image' => $image,
         ];
     }
+
+    // Urutkan produk agar stok ready (> 0) berada di atas, diikuti stok kosong
+    usort($product_list, function($a, $b) {
+        if ($a['is_ready'] !== $b['is_ready']) {
+            return $b['is_ready'] <=> $a['is_ready'];
+        }
+        return strcasecmp($a['name'], $b['name']);
+    });
 }
 ?>
 <!DOCTYPE html>
@@ -285,7 +293,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                     <tbody class="divide-y divide-[#323236]" id="pricelistTableBody">
                         <?php if(!empty($product_list)): ?>
                             <?php foreach($product_list as $item): ?>
-                            <tr class="item-row hover:bg-[#27272A]/70 transition-colors" 
+                            <tr class="item-row hover:bg-[#27272A]/70 transition-colors <?= !$item['is_ready'] ? 'opacity-60' : '' ?>" 
                                 data-name="<?= htmlspecialchars(strtolower($item['name'])) ?>"
                                 data-ready="<?= $item['is_ready'] ? '1' : '0' ?>"
                                 data-price-fmt="<?= $item['price_formatted'] ?>">
@@ -294,7 +302,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                                 <td class="py-3 px-4 sm:px-6">
                                     <div class="flex items-center gap-3">
                                         <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shadow-sm shrink-0 bg-[#27272A] p-0.5">
-                                            <img src="<?= htmlspecialchars($item['image']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="w-full h-full object-cover rounded-lg">
+                                            <img src="<?= htmlspecialchars($item['image']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="w-full h-full object-cover rounded-lg <?= !$item['is_ready'] ? 'grayscale-[20%]' : '' ?>">
                                         </div>
                                         <div class="min-w-0">
                                             <div class="font-bold text-white text-xs sm:text-sm truncate max-w-xs sm:max-w-md">
@@ -314,7 +322,8 @@ if(isset($res_api['success']) && $res_api['success']) {
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-500/10 border border-red-500/30 text-red-400">
-                                            Kosong
+                                            <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                                            Stok Habis
                                         </span>
                                     <?php endif; ?>
                                 </td>

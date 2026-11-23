@@ -169,16 +169,17 @@ $brand_keywords = [
     'remini' => 'Remini', 'leonardo' => 'Leonardo', 'zoom' => 'Zoom', 'scribd' => 'Scribd'
 ];
 
-if(isset($res_api['success']) && $res_api['success']) {
+if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['products'])) {
     foreach($res_api['products'] as $row) {
-        $current_stock = (int)$row['stock'];
-        if($current_stock < 1 || $row['status'] != 'available') continue;
-
         $id = $row['id'];
+        $current_stock = (int)($row['stock'] ?? 0);
+        $status = strtolower($row['status'] ?? 'available');
+        $is_ready_item = ($current_stock > 0 && $status === 'available');
+
         $api_price = (double)$row['price'];
         
         $auto_price = ($markup_type == 'nominal') ? ($api_price + $markup_val) : ($api_price + ($api_price * ($markup_val / 100)));
-        $price_jual = isset($local_prices[$id]) ? $local_prices[$id] : $auto_price;
+        $price_jual = (isset($local_prices[$id]) && $local_prices[$id] > 0) ? $local_prices[$id] : $auto_price;
         
         $api_image = !empty($row['image']) ? $row['image'] : 'logo_kit/masters/arkprem-symbol.svg';
 
@@ -203,18 +204,64 @@ if(isset($res_api['success']) && $res_api['success']) {
         
         if(!isset($library[$brand_name])) {
             $library[$brand_name] = [
-                'brand_name' => $brand_name, 'category' => $target_cat, 'image' => $api_image, 'min_price' => $price_jual, 'products' => [] 
+                'brand_name' => $brand_name,
+                'category' => $target_cat,
+                'image' => $api_image,
+                'min_price' => $price_jual,
+                'total_stock' => 0,
+                'has_ready_stock' => false,
+                'products' => [] 
             ];
         }
         
-        if($price_jual < $library[$brand_name]['min_price']) { 
+        if($price_jual > 0 && ($library[$brand_name]['min_price'] == 0 || $price_jual < $library[$brand_name]['min_price'])) { 
             $library[$brand_name]['min_price'] = $price_jual; 
         }
 
+        $library[$brand_name]['total_stock'] += $current_stock;
+        if($is_ready_item) {
+            $library[$brand_name]['has_ready_stock'] = true;
+        }
+
         $library[$brand_name]['products'][] = [
-            'id' => $id, 'name' => $row['name'], 'description' => $row['description'] ?? 'Garansi penuh. Proses otomatis 24 Jam.', 'price_jual' => $price_jual, 'stock' => $current_stock
+            'id' => $id,
+            'name' => $row['name'],
+            'description' => $row['description'] ?? 'Garansi penuh. Proses otomatis 24 Jam.',
+            'price_jual' => $price_jual,
+            'stock' => $current_stock,
+            'status' => $status,
+            'is_ready' => $is_ready_item
         ];
     }
+
+    // Urutkan varian per brand (yang ready tampil lebih dulu) dan hitung min_price
+    foreach($library as &$brand) {
+        usort($brand['products'], function($a, $b) {
+            if ($a['is_ready'] !== $b['is_ready']) {
+                return $b['is_ready'] <=> $a['is_ready'];
+            }
+            return $a['price_jual'] <=> $b['price_jual'];
+        });
+
+        $ready_prices = array_column(array_filter($brand['products'], fn($p) => $p['is_ready']), 'price_jual');
+        if (!empty($ready_prices)) {
+            $brand['min_price'] = min($ready_prices);
+        } else {
+            $all_prices = array_column($brand['products'], 'price_jual');
+            $brand['min_price'] = !empty($all_prices) ? min($all_prices) : 0;
+        }
+    }
+    unset($brand);
+
+    // Urutkan katalog agar produk dengan stok ready (> 0) berada di atas, diikuti yang stoknya kosong
+    uasort($library, function($a, $b) {
+        $readyA = !empty($a['has_ready_stock']) ? 1 : 0;
+        $readyB = !empty($b['has_ready_stock']) ? 1 : 0;
+        if ($readyA !== $readyB) {
+            return $readyB <=> $readyA;
+        }
+        return strcasecmp($a['brand_name'], $b['brand_name']);
+    });
 }
 ?>
 <!DOCTYPE html>
@@ -409,21 +456,36 @@ if(isset($res_api['success']) && $res_api['success']) {
             <!-- Product Grid -->
             <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">
                 <?php foreach($library as $key => $brand): 
+                    $is_ready = !empty($brand['has_ready_stock']);
                     $jsonItems = htmlspecialchars(json_encode($brand['products']), ENT_QUOTES, 'UTF-8');
                     $variantNames = implode(' ', array_column($brand['products'], 'name'));
                     $searchKeywords = htmlspecialchars(strtolower($brand['brand_name'] . ' ' . $variantNames), ENT_QUOTES, 'UTF-8');
                 ?>
-                <div class="card-item group cursor-pointer" 
+                <div class="card-item group <?= $is_ready ? 'cursor-pointer' : 'cursor-not-allowed opacity-60' ?>" 
                      data-cat="<?= htmlspecialchars($brand['category']) ?>" 
                      data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
                      data-keywords="<?= $searchKeywords ?>"
-                     onclick="openProductModal('<?= htmlspecialchars($brand['brand_name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($brand['image'], ENT_QUOTES) ?>', <?= $jsonItems ?>)">
-                    <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/15 dark:border-darkSlate-border rounded-2xl overflow-hidden hover:border-deepTeal dark:hover:border-white/30 hover:shadow-lg transition-all duration-200 flex flex-col h-full">
+                     <?= $is_ready ? "onclick=\"openProductModal('".htmlspecialchars($brand['brand_name'], ENT_QUOTES)."', '".htmlspecialchars($brand['image'], ENT_QUOTES)."', {$jsonItems})\"" : "" ?>>
+                    <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/15 dark:border-darkSlate-border rounded-2xl overflow-hidden <?= $is_ready ? 'hover:border-deepTeal dark:hover:border-white/30 hover:shadow-lg' : '' ?> transition-all duration-200 flex flex-col h-full">
                         
                         <!-- Thumbnail Area: No white wrapper, enlarged icon, clean padding -->
                         <div class="py-5 sm:py-6 px-4 flex items-center justify-center relative bg-butter/30 dark:bg-darkSlate-canvas/50 border-b border-deepTeal/10 dark:border-darkSlate-border">
                             <img src="<?= htmlspecialchars($brand['image']) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" 
-                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover shadow-sm transform group-hover:scale-105 transition-transform duration-200">
+                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover shadow-sm <?= $is_ready ? 'transform group-hover:scale-105' : 'grayscale-[20%]' ?> transition-transform duration-200">
+                            
+                            <!-- Stock Status Badge -->
+                            <?php if($is_ready): ?>
+                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 shadow-sm">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                Ready
+                            </span>
+                            <?php else: ?>
+                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[9px] font-bold bg-red-500/10 text-red-400 border border-red-500/30 flex items-center gap-1 shadow-sm">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                                Stok Habis
+                            </span>
+                            <?php endif; ?>
+
                             <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg text-[9px] font-bold bg-deepTeal/10 text-deepTeal dark:bg-white/10 dark:text-white border border-transparent dark:border-white/10">
                                 <?= count($brand['products']) ?> Paket
                             </span>
@@ -435,16 +497,24 @@ if(isset($res_api['success']) && $res_api['success']) {
                                 <h3 class="font-bold text-xs sm:text-sm text-charcoal dark:text-white truncate" title="<?= htmlspecialchars($brand['brand_name']) ?>">
                                     <?= htmlspecialchars($brand['brand_name']) ?>
                                 </h3>
-                                <div class="text-[10px] text-gray-500 dark:text-[#A1A1AA] mt-0.5 font-medium">Mulai dari</div>
+                                <div class="text-[10px] text-gray-500 dark:text-[#A1A1AA] mt-0.5 font-medium"><?= $is_ready ? 'Mulai dari' : 'Harga mulai' ?></div>
                             </div>
                             
                             <div class="flex items-center justify-between gap-1 pt-2 border-t border-gray-100 dark:border-darkSlate-border">
-                                <span class="text-xs sm:text-sm font-extrabold text-poppyCoral dark:text-white font-mono">
+                                <span class="text-xs sm:text-sm font-extrabold <?= $is_ready ? 'text-poppyCoral dark:text-white' : 'text-gray-400 dark:text-gray-500' ?> font-mono">
                                     Rp <?= number_format($brand['min_price'], 0, ',', '.') ?>
                                 </span>
-                                <span class="w-7 h-7 rounded-lg bg-poppyCoral/10 text-poppyCoral dark:bg-white/10 dark:text-white group-hover:bg-poppyCoral group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-darkSlate-canvas transition-all flex items-center justify-center text-[11px]">
-                                    <i class="fa-solid fa-arrow-right"></i>
+                                <?php if($is_ready): ?>
+                                <span class="h-7 px-2.5 rounded-lg bg-poppyCoral/10 text-poppyCoral dark:bg-white/10 dark:text-white group-hover:bg-poppyCoral group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-darkSlate-canvas transition-all flex items-center gap-1 text-[11px] font-bold">
+                                    <span>Beli</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
                                 </span>
+                                <?php else: ?>
+                                <button type="button" disabled class="h-7 px-2 rounded-lg bg-[#27272A] text-gray-400 border border-[#323236] cursor-not-allowed text-[10px] font-bold flex items-center gap-1 pointer-events-none">
+                                    <i class="fa-solid fa-ban text-[9px]"></i>
+                                    <span>Stok Kosong</span>
+                                </button>
+                                <?php endif; ?>
                             </div>
                         </div>
 
@@ -1284,12 +1354,23 @@ if(isset($res_api['success']) && $res_api['success']) {
             });
 
             // Otomatis pilih varian pertama yang tersedia
-            if (firstAvail) {
+            if (firstAvail && parseInt(firstAvail.stock) > 0) {
                 const targetRadio = variantContainer.querySelector(`input[value="${firstAvail.id}"]`);
                 if (targetRadio) {
                     targetRadio.checked = true;
                     selectVariant(targetRadio);
                 }
+            } else if (firstAvail) {
+                const targetRadio = variantContainer.querySelector(`input[value="${firstAvail.id}"]`);
+                if (targetRadio) {
+                    targetRadio.checked = true;
+                    selectVariant(targetRadio);
+                }
+                btnBeli.disabled = true;
+                btnBeli.innerHTML = '<span>Stok Kosong</span>';
+            } else {
+                btnBeli.disabled = true;
+                btnBeli.innerHTML = '<span>Stok Kosong</span>';
             }
 
             modal.classList.remove('hidden');
@@ -1313,7 +1394,13 @@ if(isset($res_api['success']) && $res_api['success']) {
             }
             
             calculateTotal(); 
-            btnBeli.disabled = (maxStock < 1);
+            if(maxStock < 1) {
+                btnBeli.disabled = true;
+                btnBeli.innerHTML = '<span>Stok Kosong</span>';
+            } else {
+                btnBeli.disabled = false;
+                btnBeli.innerHTML = '<span>Beli Sekarang</span> <i class="fa-solid fa-arrow-right text-xs"></i>';
+            }
         }
 
         function updateQty(val) {
