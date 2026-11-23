@@ -263,8 +263,15 @@ if(isset($res_api['success']) && $res_api['success']) {
                 <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 md:h-9 object-contain hidden dark:block">
             </a>
 
-            <!-- Actions: Lacak Pesanan, Theme Toggle & Support -->
+            <!-- Actions: Lacak Pesanan, Pricelist, Theme Toggle & Support -->
             <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Pricelist Real-Time Link -->
+                <a href="pricelist.php" 
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal text-xs font-semibold shadow-sm transition-all focus:outline-none">
+                    <i class="fa-solid fa-tags text-deepTeal dark:text-white"></i>
+                    <span>Pricelist</span>
+                </a>
+
                 <!-- Lacak Pesanan Button (Opens Modal) -->
                 <button type="button" onclick="openTrackModal()" 
                         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal text-xs font-semibold shadow-sm transition-all focus:outline-none">
@@ -898,6 +905,12 @@ if(isset($res_api['success']) && $res_api['success']) {
                         LAYANAN
                     </h4>
                     <ul class="space-y-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                        <li>
+                            <a href="pricelist.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
+                                <span>Pricelist Real-Time</span>
+                            </a>
+                        </li>
                         <li>
                             <button type="button" onclick="openInfoModal('warranty')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
                                 <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>

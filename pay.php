@@ -319,6 +319,12 @@ if($status == 'WAITING') {
                     </h4>
                     <ul class="space-y-2 text-xs font-semibold text-gray-600 dark:text-gray-300">
                         <li>
+                            <a href="pricelist.php" class="hover:text-deepTeal dark:hover:text-white transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
+                                <span>Pricelist Real-Time</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="index.php" class="hover:text-deepTeal dark:hover:text-white transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
                                 <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Klaim Garansi</span>
