@@ -408,17 +408,17 @@ if(isset($res_api['success']) && $res_api['success']) {
         <div class="fixed inset-0 flex items-center justify-center p-4">
             <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden transition-all" id="trackModalPanel">
                 <!-- Header -->
-                <div class="p-4 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-canvas/80">
+                <div class="p-4 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-card">
                     <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl bg-deepTeal/10 text-deepTeal dark:text-[#38b2ac] flex items-center justify-center text-sm">
+                        <div class="w-9 h-9 rounded-xl bg-deepTeal/10 text-deepTeal dark:bg-white/10 dark:text-white flex items-center justify-center text-sm">
                             <i class="fa-solid fa-receipt"></i>
                         </div>
                         <div>
                             <h2 class="text-sm sm:text-base font-bold text-charcoal dark:text-white leading-tight">Lacak Status Pesanan</h2>
-                            <span class="text-[10px] text-gray-500 dark:text-gray-400">Cek status pembayaran & data akun</span>
+                            <span class="text-[10px] text-gray-500 dark:text-[#A1A1AA]">Cek status pembayaran & data akun</span>
                         </div>
                     </div>
-                    <button type="button" onclick="closeTrackModal()" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-300 flex items-center justify-center transition-colors">
+                    <button type="button" onclick="closeTrackModal()" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 dark:text-gray-300 flex items-center justify-center transition-colors">
                         <i class="fa-solid fa-xmark text-sm"></i>
                     </button>
                 </div>
@@ -437,7 +437,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                                    class="w-full h-11 bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-9 pr-3.5 text-xs sm:text-sm font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
                         </div>
                         <button type="submit" 
-                                class="w-full h-11 rounded-xl bg-deepTeal hover:bg-deepTeal-hover active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2">
+                                class="w-full h-11 rounded-xl bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] active:scale-[0.99] text-xs sm:text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2">
                             <i class="fa-solid fa-magnifying-glass text-xs"></i>
                             <span>Cari Pesanan</span>
                         </button>
@@ -571,35 +571,35 @@ if(isset($res_api['success']) && $res_api['success']) {
             <div class="p-5 sm:p-6 overflow-y-auto space-y-6 text-xs text-charcoal dark:text-gray-300">
                 <!-- 4 Langkah -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A] flex gap-3">
                         <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">1</div>
                         <div>
                             <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Pilih Produk</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Cari layanan yang diinginkan di halaman utama, lalu klik kartu produk untuk mengecek detail dan pilihan paket harga.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Cari layanan yang diinginkan di halaman utama, lalu klik kartu produk untuk mengecek detail dan pilihan paket harga.</p>
                         </div>
                     </div>
 
-                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A] flex gap-3">
                         <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">2</div>
                         <div>
                             <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Input No. WhatsApp</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Ketik nomor WhatsApp yang aktif karena detail akun premium beserta invoice akan dikirim ke nomor tersebut.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Ketik nomor WhatsApp yang aktif karena detail akun premium beserta invoice akan dikirim ke nomor tersebut.</p>
                         </div>
                     </div>
 
-                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A] flex gap-3">
                         <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">3</div>
                         <div>
                             <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Bayar via QRIS</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Pindai kode QRIS yang muncul di layar memakai aplikasi E-Wallet atau Mobile Banking.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Pindai kode QRIS yang muncul di layar memakai aplikasi E-Wallet atau Mobile Banking.</p>
                         </div>
                     </div>
 
-                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/40 flex gap-3">
+                    <div class="p-3.5 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A] flex gap-3">
                         <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">4</div>
                         <div>
                             <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Terima Akun</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">Tunggu sekitar 1 sampai 10 detik hingga sistem memverifikasi pembayaran otomatis dan mengirimkan rincian akun.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Tunggu sekitar 1 sampai 10 detik hingga sistem memverifikasi pembayaran otomatis dan mengirimkan rincian akun.</p>
                         </div>
                     </div>
                 </div>
@@ -611,21 +611,21 @@ if(isset($res_api['success']) && $res_api['success']) {
                         Pertanyaan Umum
                     </h4>
                     <div class="space-y-3">
-                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-[#27272A] border border-warmCream dark:border-[#323236]">
                             <div class="font-bold text-charcoal dark:text-white mb-1">Berapa lama proses verifikasi pembayaran?</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Verifikasi berjalan instan secara otomatis melalui QRIS dalam waktu sekitar 1 sampai 10 detik setelah Anda menyelesaikan pembayaran.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA]">Verifikasi berjalan instan secara otomatis melalui QRIS dalam waktu sekitar 1 sampai 10 detik setelah Anda menyelesaikan pembayaran.</p>
                         </div>
-                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-[#27272A] border border-warmCream dark:border-[#323236]">
                             <div class="font-bold text-charcoal dark:text-white mb-1">Bagaimana jika pembayaran gagal atau salah nominal transfer?</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Segera hubungi Customer Service kami via WhatsApp dengan melampirkan bukti transfer dan invoice untuk pengecekan manual.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA]">Segera hubungi Customer Service kami via WhatsApp dengan melampirkan bukti transfer dan invoice untuk pengecekan manual.</p>
                         </div>
-                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-[#27272A] border border-warmCream dark:border-[#323236]">
                             <div class="font-bold text-charcoal dark:text-white mb-1">Apa fungsi kode unik pada total pembayaran?</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Kode unik berfungsi mempercepat pencocokan otomatis transaksi di sistem perbankan. Pastikan transfer sesuai hingga 3 digit terakhir.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA]">Kode unik berfungsi mempercepat pencocokan otomatis transaksi di sistem perbankan. Pastikan transfer sesuai hingga 3 digit terakhir.</p>
                         </div>
-                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-darkSlate-hover/30 border border-warmCream dark:border-darkSlate-border">
+                        <div class="p-3 rounded-xl bg-warmCream/20 dark:bg-[#27272A] border border-warmCream dark:border-[#323236]">
                             <div class="font-bold text-charcoal dark:text-white mb-1">Bagaimana cara menggunakan kode voucher atau kupon promo?</div>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400">Masukkan kode voucher pada kolom kupon promo saat memilih produk, lalu klik tombol 'Terapkan' untuk mendapatkan potongan harga.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA]">Masukkan kode voucher pada kolom kupon promo saat memilih produk, lalu klik tombol 'Terapkan' untuk mendapatkan potongan harga.</p>
                         </div>
                     </div>
                 </div>
@@ -669,46 +669,46 @@ if(isset($res_api['success']) && $res_api['success']) {
                         <i class="fa-solid fa-table-list text-deepTeal"></i>
                         Daftar Masa Garansi Produk
                     </h4>
-                    <div class="overflow-hidden border border-deepTeal/15 dark:border-darkSlate-border rounded-xl">
+                    <div class="overflow-hidden border border-deepTeal/15 dark:border-[#323236] rounded-xl">
                         <table class="w-full text-left text-[11px]">
-                            <thead class="bg-gray-50 dark:bg-darkSlate-hover/60 border-b border-deepTeal/15 dark:border-darkSlate-border font-bold text-charcoal dark:text-white">
+                            <thead class="bg-gray-50 dark:bg-[#27272A] border-b border-deepTeal/15 dark:border-[#323236] font-bold text-charcoal dark:text-[#E4E4E7]">
                                 <tr>
                                     <th class="py-2.5 px-3">Nama Produk / Layanan</th>
                                     <th class="py-2.5 px-3 text-right">Durasi Garansi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100 dark:divide-darkSlate-border">
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">CapCut Pro 1 Bulan</td>
-                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">30 Hari</td>
+                            <tbody class="divide-y divide-gray-100 dark:divide-[#323236]">
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">CapCut Pro 1 Bulan</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal dark:text-white">30 Hari</td>
                                 </tr>
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">CapCut Pro Mingguan / Lainnya</td>
-                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">7 Hari</td>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">CapCut Pro Mingguan / Lainnya</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal dark:text-white">7 Hari</td>
                                 </tr>
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">Alight Motion</td>
-                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">3 Bulan</td>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">Alight Motion</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal dark:text-white">3 Bulan</td>
                                 </tr>
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">Viu</td>
-                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">3 Bulan</td>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">Viu</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal dark:text-white">3 Bulan</td>
                                 </tr>
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">Canva Pro / Edu</td>
-                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">3 Bulan</td>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">Canva Pro / Edu</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal dark:text-white">3 Bulan</td>
                                 </tr>
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">Spotify</td>
-                                    <td class="py-2 px-3 text-right font-bold text-poppyCoral">Backfree (1x Penggantian)</td>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">Spotify</td>
+                                    <td class="py-2 px-3 text-right font-bold text-poppyCoral dark:text-white">Backfree (1x Penggantian)</td>
                                 </tr>
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">Prime Video</td>
-                                    <td class="py-2 px-3 text-right font-bold text-poppyCoral">Backfree (1x Penggantian)</td>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">Prime Video</td>
+                                    <td class="py-2 px-3 text-right font-bold text-poppyCoral dark:text-white">Backfree (1x Penggantian)</td>
                                 </tr>
-                                <tr class="hover:bg-gray-50/50 dark:hover:bg-darkSlate-hover/30">
-                                    <td class="py-2 px-3 font-medium">Lainnya</td>
-                                    <td class="py-2 px-3 text-right font-bold text-deepTeal">7 Hari</td>
+                                <tr class="hover:bg-gray-50/50 dark:hover:bg-[#27272A]/50">
+                                    <td class="py-2 px-3 font-medium dark:text-[#D4D4D8]">Lainnya</td>
+                                    <td class="py-2 px-3 text-right font-bold text-deepTeal dark:text-white">7 Hari</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -716,7 +716,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                 </div>
 
                 <!-- Kotak Penjelasan Backfree -->
-                <div class="p-3.5 rounded-xl bg-warmCream/40 dark:bg-darkSlate-hover/40 border border-warmCream dark:border-darkSlate-border text-[11px] leading-relaxed">
+                <div class="p-3.5 rounded-xl bg-warmCream/40 dark:bg-[#27272A] border border-warmCream dark:border-[#323236] text-[11px] leading-relaxed dark:text-[#D4D4D8]">
                     <strong class="text-charcoal dark:text-white">Arti Garansi Backfree:</strong> Garansi Backfree memberikan perlindungan perbaikan atau pergantian akun sebanyak 1 kali jika terjadi kendala pada masa aktif produk terkait.
                 </div>
 
@@ -726,7 +726,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                         <i class="fa-solid fa-list-check text-deepTeal"></i>
                         Syarat & Ketentuan Klaim Garansi
                     </h4>
-                    <ul class="space-y-1.5 text-[11px] text-gray-600 dark:text-gray-300 list-disc list-inside">
+                    <ul class="space-y-1.5 text-[11px] text-gray-600 dark:text-[#A1A1AA] list-disc list-inside">
                         <li>Garansi hanya berlaku untuk kendala dari pihak penyedia (seperti akun turun ke free/tier basic sebelum waktunya).</li>
                         <li>Garansi hangus apabila pembeli melanggar aturan penggunaan (mengubah email/kata sandi tanpa izin, multi-device melebihi batas, sharing ilegal).</li>
                         <li>Wajib menyertakan bukti kendala berupa screenshot layar atau video saat mengajukan komplain.</li>
@@ -742,27 +742,27 @@ if(isset($res_api['success']) && $res_api['success']) {
                         Alur Pengajuan Komplain
                     </h4>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
-                            <strong>1. Hubungi Admin:</strong> Kirim pesan ke WhatsApp CS kami.
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
+                            <strong class="text-charcoal dark:text-white">1. Hubungi Admin:</strong> <span class="text-gray-600 dark:text-[#A1A1AA]">Kirim pesan ke WhatsApp CS kami.</span>
                         </div>
-                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
-                            <strong>2. Data Transaksi:</strong> Lampirkan Invoice dan nomor WhatsApp order.
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
+                            <strong class="text-charcoal dark:text-white">2. Data Transaksi:</strong> <span class="text-gray-600 dark:text-[#A1A1AA]">Lampirkan Invoice dan nomor WhatsApp order.</span>
                         </div>
-                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
-                            <strong>3. Bukti Kendala:</strong> Jelaskan detail kendala beserta screenshot pendukung.
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
+                            <strong class="text-charcoal dark:text-white">3. Bukti Kendala:</strong> <span class="text-gray-600 dark:text-[#A1A1AA]">Jelaskan detail kendala beserta screenshot pendukung.</span>
                         </div>
-                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
-                            <strong>4. Solusi:</strong> Tunggu verifikasi admin untuk perbaikan atau pergantian akun.
+                        <div class="p-2.5 rounded-lg border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
+                            <strong class="text-charcoal dark:text-white">4. Solusi:</strong> <span class="text-gray-600 dark:text-[#A1A1AA]">Tunggu verifikasi admin untuk perbaikan atau pergantian akun.</span>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Modal Footer Action -->
-            <div class="px-5 py-4 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/20 dark:bg-darkSlate-hover/30">
-                <span class="text-[11px] text-gray-500 dark:text-gray-400">Mengalami kendala akun?</span>
+            <div class="px-5 py-4 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-between bg-warmCream/20 dark:bg-darkSlate-card">
+                <span class="text-[11px] text-gray-500 dark:text-[#A1A1AA]">Mengalami kendala akun?</span>
                 <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link ?: $nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
-                   class="px-4 py-2 rounded-xl bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold shadow-md transition-all flex items-center gap-2">
+                   class="px-4 py-2 rounded-xl bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold shadow-md transition-all flex items-center gap-2">
                     <i class="fa-brands fa-whatsapp text-sm"></i>
                     <span>Hubungi Admin</span>
                 </a>
@@ -797,19 +797,19 @@ if(isset($res_api['success']) && $res_api['success']) {
 
                 <!-- 5 Poin Utama -->
                 <div class="space-y-3 text-[11px]">
-                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
                         <strong class="text-charcoal dark:text-white block mb-1">1. Penerimaan Syarat</strong>
-                        <p class="text-gray-600 dark:text-gray-400">Dengan mengakses atau melakukan pembelian di situs ini, pengguna menyetujui dan tunduk pada seluruh syarat dan ketentuan yang ditetapkan.</p>
+                        <p class="text-gray-600 dark:text-[#D4D4D8]">Dengan mengakses atau melakukan pembelian di situs ini, pengguna menyetujui dan tunduk pada seluruh syarat dan ketentuan yang ditetapkan.</p>
                     </div>
 
-                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
                         <strong class="text-charcoal dark:text-white block mb-1">2. Perubahan Syarat</strong>
-                        <p class="text-gray-600 dark:text-gray-400">Pengelola berhak memperbarui ketentuan sewaktu-waktu tanpa pemberitahuan sebelumnya demi penyempurnaan layanan.</p>
+                        <p class="text-gray-600 dark:text-[#D4D4D8]">Pengelola berhak memperbarui ketentuan sewaktu-waktu tanpa pemberitahuan sebelumnya demi penyempurnaan layanan.</p>
                     </div>
 
-                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
                         <strong class="text-charcoal dark:text-white block mb-1">3. Pembelian Produk Digital</strong>
-                        <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400 mt-1">
+                        <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-[#D4D4D8] mt-1">
                             <li>Produk yang dijual berbentuk barang digital (akun, lisensi, atau voucher langganan).</li>
                             <li>Semua pesanan diproses otomatis setelah pembayaran sukses dikonfirmasi oleh sistem gateway QRIS.</li>
                             <li>Pembeli wajib mencantumkan nomor WhatsApp yang aktif dan valid untuk pengiriman detail akun.</li>
@@ -817,33 +817,33 @@ if(isset($res_api['success']) && $res_api['success']) {
                         </ul>
                     </div>
 
-                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
                         <strong class="text-charcoal dark:text-white block mb-1">4. Pengembalian Dana & Garansi</strong>
-                        <p class="text-gray-600 dark:text-gray-400">Produk digital yang sudah berhasil dikirimkan tidak dapat dikembalikan dalam bentuk dana tunai (non-refundable), kecuali stok pengganti tidak lagi tersedia saat klaim garansi valid diproses.</p>
+                        <p class="text-gray-600 dark:text-[#D4D4D8]">Produk digital yang sudah berhasil dikirimkan tidak dapat dikembalikan dalam bentuk dana tunai (non-refundable), kecuali stok pengganti tidak lagi tersedia saat klaim garansi valid diproses.</p>
                     </div>
 
-                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-darkSlate-border bg-gray-50/50 dark:bg-darkSlate-hover/30">
+                    <div class="p-3 rounded-xl border border-deepTeal/15 dark:border-[#323236] bg-gray-50/50 dark:bg-[#27272A]">
                         <strong class="text-charcoal dark:text-white block mb-1">5. Larangan Penggunaan</strong>
-                        <p class="text-gray-600 dark:text-gray-400">Dilarang menyalahgunakan akun yang dibeli untuk aktivitas ilegal, menjual kembali akun tanpa izin resmi, atau merusak sistem layanan kami.</p>
+                        <p class="text-gray-600 dark:text-[#D4D4D8]">Dilarang menyalahgunakan akun yang dibeli untuk aktivitas ilegal, menjual kembali akun tanpa izin resmi, atau merusak sistem layanan kami.</p>
                     </div>
                 </div>
 
                 <!-- Butuh Bantuan Box -->
-                <div class="p-3.5 rounded-xl bg-warmCream/30 dark:bg-darkSlate-hover/40 border border-warmCream dark:border-darkSlate-border flex items-center justify-between gap-3">
+                <div class="p-3.5 rounded-xl bg-warmCream/30 dark:bg-[#27272A] border border-warmCream dark:border-[#323236] flex items-center justify-between gap-3">
                     <div>
                         <div class="font-bold text-charcoal dark:text-white text-xs">Punya Pertanyaan Tambahan?</div>
-                        <div class="text-[11px] text-gray-500 dark:text-gray-400">Tim kami siap membantu menjawab pertanyaan Anda terkait ketentuan layanan.</div>
+                        <div class="text-[11px] text-gray-500 dark:text-[#A1A1AA]">Tim kami siap membantu menjawab pertanyaan Anda terkait ketentuan layanan.</div>
                     </div>
                     <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link ?: $nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
-                       class="px-3 py-1.5 rounded-lg bg-deepTeal text-white text-[11px] font-bold shrink-0 hover:bg-deepTeal-hover transition-colors">
+                       class="px-3 py-1.5 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-[11px] font-bold shrink-0 transition-colors">
                         Tanya Admin
                     </a>
                 </div>
             </div>
 
             <!-- Modal Footer Action -->
-            <div class="px-5 py-3.5 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-end bg-warmCream/20 dark:bg-darkSlate-hover/30">
-                <button type="button" onclick="closeInfoModal('terms')" class="px-4 py-2 rounded-xl bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-darkSlate-hover text-charcoal dark:text-white text-xs font-bold transition-all">
+            <div class="px-5 py-3.5 border-t border-gray-100 dark:border-darkSlate-border flex items-center justify-end bg-warmCream/20 dark:bg-darkSlate-card">
+                <button type="button" onclick="closeInfoModal('terms')" class="px-4 py-2 rounded-xl bg-gray-100 dark:bg-[#27272A] hover:bg-gray-200 dark:hover:bg-[#323236] text-charcoal dark:text-white border border-transparent dark:border-[#323236] text-xs font-bold transition-all">
                     Tutup
                 </button>
             </div>
