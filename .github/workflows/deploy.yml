@@ -25,8 +25,11 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           lftp <<EOF
-          set ftp:use-epsv false
-          set ssl:verify-certificate no
+          set ftp:ssl-allow no
+          set ftp:prefer-epsv false
+          set ftp:passive-mode true
+          set net:max-retries 2
+          set net:timeout 15
           open "$FTP_SERVER"
           user "$FTP_USERNAME" "$FTP_PASSWORD"
           mirror --reverse --verbose \
