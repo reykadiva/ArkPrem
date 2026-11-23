@@ -16,6 +16,21 @@ mysqli_query($conn, "CREATE TABLE IF NOT EXISTS coupons (
     status ENUM('active', 'inactive') DEFAULT 'active'
 )");
 
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS resellers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    whatsapp VARCHAR(25) NOT NULL,
+    status ENUM('active', 'inactive') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)");
+
+$col_check = mysqli_query($conn, "SHOW COLUMNS FROM transactions LIKE 'reseller_id'");
+if (mysqli_num_rows($col_check) == 0) {
+    mysqli_query($conn, "ALTER TABLE transactions ADD COLUMN reseller_id INT NULL AFTER coupon_used");
+}
+
 // ============================================================
 // 1. CEK LOGIN 
 // ============================================================
@@ -94,6 +109,51 @@ if(isset($_POST['add_coupon'])) {
 if(isset($_POST['delete_coupon'])) {
     $id = (int)$_POST['coupon_id']; mysqli_query($conn, "DELETE FROM coupons WHERE id='$id'");
     $alert = ['type' => 'success', 'title' => 'Dihapus', 'text' => 'Kupon berhasil dihapus.'];
+}
+
+// ============================================================
+// 2.5 RESELLER CRUD & PASSWORD RESET
+// ============================================================
+if(isset($_POST['add_reseller'])) {
+    $name = trim(mysqli_real_escape_string($conn, $_POST['name']));
+    $username = trim(strtolower(mysqli_real_escape_string($conn, $_POST['username'])));
+    $pass = $_POST['password'] ?? '';
+    $wa = trim(mysqli_real_escape_string($conn, $_POST['whatsapp']));
+
+    if(!empty($name) && !empty($username) && !empty($pass)) {
+        $hash = password_hash($pass, PASSWORD_DEFAULT);
+        try {
+            $sql = "INSERT INTO resellers (name, username, password, whatsapp, status) VALUES ('$name', '$username', '$hash', '$wa', 'active')";
+            if(mysqli_query($conn, $sql)) {
+                $alert = ['type' => 'success', 'title' => 'Sukses Bro', 'text' => 'Akun reseller berhasil dibuat!'];
+            }
+        } catch(Exception $e) {
+            $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Username reseller sudah terdaftar! Gunakan username lain.'];
+        }
+    } else {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama, username, dan password wajib diisi.'];
+    }
+}
+
+if(isset($_POST['toggle_reseller_status'])) {
+    $r_id = (int)$_POST['reseller_id'];
+    $new_status = $_POST['status'] === 'active' ? 'active' : 'inactive';
+    if(mysqli_query($conn, "UPDATE resellers SET status='$new_status' WHERE id='$r_id'")) {
+        $alert = ['type' => 'success', 'title' => 'Status Berubah', 'text' => 'Status reseller berhasil diubah menjadi '.$new_status];
+    }
+}
+
+if(isset($_POST['reset_reseller_password'])) {
+    $r_id = (int)$_POST['reseller_id'];
+    $new_pass = $_POST['new_password'] ?? '';
+    if(!empty($new_pass)) {
+        $hash = password_hash($new_pass, PASSWORD_DEFAULT);
+        if(mysqli_query($conn, "UPDATE resellers SET password='$hash' WHERE id='$r_id'")) {
+            $alert = ['type' => 'success', 'title' => 'Password Direset', 'text' => 'Password reseller berhasil diperbarui!'];
+        }
+    } else {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Password baru tidak boleh kosong!'];
+    }
 }
 
 // ============================================================
@@ -182,7 +242,7 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
         </div>
         <div class="flex gap-3">
             <a href="index.php" target="_blank" class="text-xs font-black px-4 py-2 bg-yellow-300 brutal-border shadow-brutal transition-all uppercase"><i class="fa-solid fa-store"></i> <span class="hidden md:inline">Cek Web</span></a>
-            <a href="logout.php" class="text-xs font-black px-4 py-2 bg-red-400 brutal-border shadow-brutal transition-all uppercase"><i class="fa-solid fa-power-off"></i> <span class="hidden md:inline">Out</span></a>
+            <a href="logout.php?type=admin" class="text-xs font-black px-4 py-2 bg-red-400 brutal-border shadow-brutal transition-all uppercase"><i class="fa-solid fa-power-off"></i> <span class="hidden md:inline">Out</span></a>
         </div>
     </nav>
 
@@ -211,6 +271,7 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
 
         <div class="flex gap-3 mb-8 overflow-x-auto border-b-4 border-black pb-4 no-scrollbar">
             <button onclick="switchTab('orders')" id="tab-orders" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all">Orders</button>
+            <button onclick="switchTab('resellers')" id="tab-resellers" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap bg-lime-300">Reseller & Tracker</button>
             <button onclick="switchTab('products')" id="tab-products" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap">Produk Harga</button>
             <button onclick="switchTab('coupons')" id="tab-coupons" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap">Voucher Kupon</button>
             <button onclick="switchTab('settings')" id="tab-settings" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap">Setting Web</button>
@@ -233,6 +294,7 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
                     <thead class="bg-black text-white text-xs uppercase border-b-4 border-black">
                         <tr>
                             <th class="px-6 py-4">Waktu & ID Pesanan</th>
+                            <th class="px-6 py-4">Reseller</th>
                             <th class="px-6 py-4">WA Pembeli</th>
                             <th class="px-6 py-4">Produk</th>
                             <th class="px-6 py-4">Total Bayar</th>
@@ -241,7 +303,7 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
                     </thead>
                     <tbody class="divide-y-2 divide-black text-sm">
                         <?php 
-                        $q_trx = mysqli_query($conn, "SELECT t.*, s.name as local_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE 1=1 $search_query ORDER BY t.id DESC LIMIT $start, $limit");
+                        $q_trx = mysqli_query($conn, "SELECT t.*, s.name as local_name, r.username as reseller_username, r.name as reseller_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id LEFT JOIN resellers r ON t.reseller_id = r.id WHERE 1=1 $search_query ORDER BY t.id DESC LIMIT $start, $limit");
                         if(mysqli_num_rows($q_trx) > 0):
                             while($r = mysqli_fetch_assoc($q_trx)): 
                                 $st_bg = '';
@@ -258,6 +320,16 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
                                 <div class="mb-1 text-xs"><?= date('d M Y, H:i', strtotime($r['created_at'])) ?></div>
                                 <div class="text-[11px] text-gray-600 font-black">Lokal: #<?= $r['trx_local'] ?></div>
                                 <?php if(!empty($r['inv_order'])): ?><div class="text-[11px] text-blue-600 font-black mt-0.5">Provider: <?= $r['inv_order'] ?></div><?php endif; ?>
+                            </td>
+                            <td class="px-6 py-4">
+                                <?php if(!empty($r['reseller_username'])): ?>
+                                    <span class="inline-block bg-lime-300 border-2 border-black px-2 py-0.5 text-xs font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                                        👤 <?= htmlspecialchars($r['reseller_username']) ?>
+                                    </span>
+                                    <div class="text-[10px] text-gray-500 font-bold mt-1"><?= htmlspecialchars($r['reseller_name']) ?></div>
+                                <?php else: ?>
+                                    <span class="text-xs text-gray-400 font-bold">- Direct -</span>
+                                <?php endif; ?>
                             </td>
                             <td class="px-6 py-4 font-black"><i class="fa-brands fa-whatsapp text-emerald-500"></i> <?= htmlspecialchars($r['target_wa']) ?></td>
                             <td class="px-6 py-4 text-xs"><?= htmlspecialchars($r['local_name'] ?? 'ID: '.$r['service_id']) ?> (x<?= $r['qty'] ?? 1 ?>)</td>
@@ -277,7 +349,7 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
                             </td>
                         </tr>
                         <?php endwhile; else: ?>
-                        <tr><td colspan="5" class="px-6 py-8 text-center uppercase font-black text-gray-500">Pesanan ngga ketemu bro.</td></tr>
+                        <tr><td colspan="6" class="px-6 py-8 text-center uppercase font-black text-gray-500">Pesanan ngga ketemu bro.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -291,6 +363,121 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
                 <a href="?page=<?= min($total_pages, $page + 1) ?>&tab=orders<?= $search_val ? '&search_order='.$search_val : '' ?>" class="px-3 py-1 bg-white brutal-border font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">></a>
             </div>
             <?php endif; ?>
+        </div>
+
+        <div id="resellers" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Form Tambah Reseller -->
+                <div class="lg:col-span-1 bg-lime-200 brutal-border shadow-brutal-lg p-6 transform -rotate-1 self-start">
+                    <h2 class="text-xl font-black uppercase mb-4 border-b-4 border-black pb-2"><i class="fa-solid fa-user-plus"></i> Tambah Reseller</h2>
+                    <form method="POST" action="?tab=resellers" class="space-y-3">
+                        <div>
+                            <label class="text-[10px] font-black uppercase">Nama Lengkap / Konter</label>
+                            <input type="text" name="name" required placeholder="Contoh: Budi Cell" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black uppercase">Username (Huruf Kecil / Angka)</label>
+                            <input type="text" name="username" required placeholder="Contoh: budicell" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black uppercase">Password Awal</label>
+                            <input type="text" name="password" required placeholder="Password login..." class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black uppercase">Nomor WhatsApp Reseller</label>
+                            <input type="text" name="whatsapp" required placeholder="Contoh: 08123456789" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                        </div>
+                        <button type="submit" name="add_reseller" class="w-full bg-black text-white font-black py-3 mt-4 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] uppercase hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all">
+                            Buat Akun Reseller
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Tabel Reseller & Tracker Penjualan -->
+                <div class="lg:col-span-2 bg-white brutal-border shadow-brutal-lg overflow-x-auto self-start">
+                    <div class="bg-lime-300 border-b-3 border-black p-4 text-xs font-black uppercase flex items-center justify-between">
+                        <span><i class="fa-solid fa-chart-line"></i> TRACKER PENJUALAN & DATA RESELLER</span>
+                    </div>
+                    <table class="w-full text-left font-bold min-w-[700px]">
+                        <thead class="bg-black text-white text-[10px] uppercase border-b-4 border-black">
+                            <tr>
+                                <th class="px-4 py-3">RESELLER</th>
+                                <th class="px-4 py-3">KONTAK WA</th>
+                                <th class="px-4 py-3 text-center">TOTAL PESANAN</th>
+                                <th class="px-4 py-3 text-center">TRX SUKSES</th>
+                                <th class="px-4 py-3">TOTAL BELANJA</th>
+                                <th class="px-4 py-3 text-center">STATUS</th>
+                                <th class="px-4 py-3 text-center">AKSI</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y-2 divide-black text-sm">
+                            <?php 
+                            $q_res = mysqli_query($conn, "SELECT r.*, 
+                                COUNT(t.id) as total_orders,
+                                SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END) as completed_orders,
+                                SUM(CASE WHEN t.status = 'COMPLETED' THEN t.amount_pay ELSE 0 END) as total_spent
+                                FROM resellers r 
+                                LEFT JOIN transactions t ON r.id = t.reseller_id 
+                                GROUP BY r.id 
+                                ORDER BY r.id DESC");
+                            if(mysqli_num_rows($q_res) > 0):
+                                while($res = mysqli_fetch_assoc($q_res)):
+                                    $is_act = ($res['status'] === 'active');
+                            ?>
+                            <tr class="hover:bg-gray-100 <?= !$is_act ? 'bg-red-50' : '' ?>">
+                                <td class="px-4 py-3">
+                                    <div class="font-black text-black text-xs uppercase"><?= htmlspecialchars($res['name']) ?></div>
+                                    <div class="text-[11px] text-blue-600 font-bold">@<?= htmlspecialchars($res['username']) ?></div>
+                                    <div class="text-[9px] text-gray-500 font-medium">Gabung: <?= date('d M Y', strtotime($res['created_at'])) ?></div>
+                                </td>
+                                <td class="px-4 py-3 text-xs">
+                                    <a href="https://wa.me/<?= preg_replace('/\D+/', '', $res['whatsapp']) ?>" target="_blank" class="text-emerald-700 hover:underline">
+                                        <i class="fa-brands fa-whatsapp text-emerald-500"></i> <?= htmlspecialchars($res['whatsapp']) ?>
+                                    </a>
+                                </td>
+                                <td class="px-4 py-3 text-center font-black text-xs"><?= number_format($res['total_orders']) ?></td>
+                                <td class="px-4 py-3 text-center font-black text-xs text-emerald-700 bg-emerald-50 border-x-2 border-black"><?= number_format($res['completed_orders']) ?></td>
+                                <td class="px-4 py-3 font-black text-xs">Rp <?= number_format($res['total_spent'] ?? 0) ?></td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="px-2 py-0.5 text-[9px] font-black uppercase border-2 border-black <?= $is_act ? 'bg-emerald-300 text-black' : 'bg-red-400 text-black' ?>">
+                                        <?= $res['status'] ?>
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <!-- Tombol Toggle Status -->
+                                        <form method="post" action="?tab=resellers" class="m-0">
+                                            <input type="hidden" name="toggle_reseller_status" value="1">
+                                            <input type="hidden" name="reseller_id" value="<?= $res['id'] ?>">
+                                            <input type="hidden" name="status" value="<?= $is_act ? 'inactive' : 'active' ?>">
+                                            <button type="submit" title="<?= $is_act ? 'Nonaktifkan Akun' : 'Aktifkan Akun' ?>"
+                                                    class="px-2 py-1 text-[10px] font-black uppercase border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] <?= $is_act ? 'bg-yellow-300 hover:bg-yellow-400' : 'bg-emerald-300 hover:bg-emerald-400' ?>">
+                                                <?= $is_act ? 'OFF' : 'ON' ?>
+                                            </button>
+                                        </form>
+
+                                        <!-- Tombol Reset Password via Prompt -->
+                                        <button type="button" onclick="promptResetPassword(<?= $res['id'] ?>, '<?= htmlspecialchars($res['username'], ENT_QUOTES) ?>')"
+                                                class="px-2 py-1 bg-black text-white text-[10px] font-black uppercase border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-gray-800" title="Reset Password">
+                                            <i class="fa-solid fa-key"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <?php endwhile; else: ?>
+                            <tr><td colspan="7" class="px-4 py-6 text-center uppercase font-black text-gray-500">Belum ada reseller terdaftar. Silakan buat akun baru di sebelah kiri.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Modal / Form Hidden untuk Reset Password -->
+            <form id="formResetPass" method="post" action="?tab=resellers" class="hidden">
+                <input type="hidden" name="reset_reseller_password" value="1">
+                <input type="hidden" name="reseller_id" id="resetResellerId">
+                <input type="hidden" name="new_password" id="resetNewPass">
+            </form>
         </div>
 
         <div id="products" class="tab-content hidden">
@@ -443,6 +630,32 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
     <?php endif; ?>
 
     <script>
+        function promptResetPassword(resellerId, username) {
+            Swal.fire({
+                title: 'RESET PASSWORD',
+                html: `Masukkan password baru untuk reseller <strong>@${username}</strong>:`,
+                input: 'text',
+                inputPlaceholder: 'Password baru...',
+                showCancelButton: true,
+                confirmButtonText: 'RESET SEKARANG',
+                cancelButtonText: 'BATAL',
+                confirmButtonColor: '#000',
+                cancelButtonColor: '#ef4444',
+                customClass: { popup: 'brutal-border rounded-none shadow-brutal', input: 'border-2 border-black font-bold' },
+                inputValidator: (value) => {
+                    if (!value) {
+                        return 'Password baru wajib diisi bro!';
+                    }
+                }
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    document.getElementById('resetResellerId').value = resellerId;
+                    document.getElementById('resetNewPass').value = result.value;
+                    document.getElementById('formResetPass').submit();
+                }
+            });
+        }
+
         async function runCron(type) {
             let url = type === 'depo' ? 'cron_depo.php' : 'cron_ord.php?key=GANTI_DENGAN_SECRET_PANJANG_RANDOM';
             Swal.fire({ title: 'Jalanin Skrip...', allowOutsideClick: false, customClass: {popup: 'brutal-border rounded-none shadow-brutal'}, didOpen: () => { Swal.showLoading(); } });

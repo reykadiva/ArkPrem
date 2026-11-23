@@ -11,6 +11,12 @@
 require 'config.php';
 
 // ============================================================
+// STRICT RESELLER AUTHENTICATION CHECK
+// ============================================================
+$current_reseller = check_reseller_auth(isset($_POST['action']));
+$reseller_id = (int)$current_reseller['id'];
+
+// ============================================================
 // 0. EMBEDDED AJAX UNTUK CEK KUPON (TANPA PERLU FILE BARU)
 // ============================================================
 if(isset($_POST['action']) && $_POST['action'] == 'check_coupon') {
@@ -73,14 +79,14 @@ $og_image = "logo_kit/masters/arkprem-horizontal.svg";
 $error_msg = null;
 if(isset($_GET['search_invoice'])) {
     $inv = mysqli_real_escape_string($conn, $_GET['search_invoice']);
-    $q_inv = mysqli_query($conn, "SELECT trx_local FROM transactions WHERE trx_local = '$inv' OR target_wa = '$inv' ORDER BY id DESC LIMIT 1");
+    $q_inv = mysqli_query($conn, "SELECT trx_local FROM transactions WHERE (trx_local = '$inv' OR target_wa = '$inv') AND reseller_id = '$reseller_id' ORDER BY id DESC LIMIT 1");
     $data = mysqli_fetch_assoc($q_inv);
     
     if($data) {
         header("Location: pay?trx=" . $data['trx_local']);
         exit;
     } else {
-        $error_msg = "Pesanan tidak ditemukan. Mohon periksa kembali Order ID atau nomor WhatsApp Anda.";
+        $error_msg = "Pesanan tidak ditemukan pada akun Anda. Mohon periksa kembali Order ID atau nomor WhatsApp Anda.";
     }
 }
 
@@ -272,6 +278,17 @@ if(isset($res_api['success']) && $res_api['success']) {
                         title="Ganti Tema">
                     <i id="themeIcon" class="fa-solid fa-sun text-xs text-amber-300"></i>
                 </button>
+
+                <!-- Reseller Profile & Logout -->
+                <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-darkSlate-card border border-gray-200 dark:border-darkSlate-border text-[11px] font-semibold text-charcoal dark:text-gray-300">
+                    <i class="fa-solid fa-circle-user text-deepTeal dark:text-white"></i>
+                    <span class="max-w-[100px] truncate" title="<?= htmlspecialchars($current_reseller['name']) ?>"><?= htmlspecialchars($current_reseller['username']) ?></span>
+                </div>
+                <a href="logout.php" title="Keluar dari akun reseller"
+                   class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
+                    <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+                    <span class="hidden sm:inline">Logout</span>
+                </a>
 
                 <?php if($nomor_admin): ?>
                 <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"

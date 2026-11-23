@@ -10,6 +10,13 @@
  */
 require 'config.php';
 
+// ============================================================
+// STRICT RESELLER AUTHENTICATION CHECK
+// ============================================================
+$is_ajax = ($_SERVER['REQUEST_METHOD'] === 'POST');
+$current_reseller = check_reseller_auth($is_ajax);
+$reseller_id = (int)$current_reseller['id'];
+
 // ==============================================
 // 0. HANDLE NON-POST REQUEST (BROWSER VIEW)
 // ==============================================
@@ -296,8 +303,8 @@ $trx_local = "TRX-" . time() . rand(100,999);
 $wa_esc = mysqli_real_escape_string($conn, $wa);
 $coupon_esc = $final_coupon ? "'$final_coupon'" : "NULL";
 
-$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, status)
-        VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, 'WAITING')";
+$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status)
+        VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, '$reseller_id', 'WAITING')";
 
 if (mysqli_query($conn, $sql)) {
     if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");

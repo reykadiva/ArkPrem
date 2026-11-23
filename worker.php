@@ -4,6 +4,12 @@ header('Content-Type: application/json');
 error_reporting(0);
 
 // ==============================================
+// STRICT RESELLER AUTHENTICATION CHECK
+// ==============================================
+$current_reseller = check_reseller_auth(true);
+$reseller_id = (int)$current_reseller['id'];
+
+// ==============================================
 // 1. AMBIL SEMUA SETTING DARI DATABASE
 // ==============================================
 $q_set = mysqli_query($conn, "SELECT setting_key, setting_value FROM settings");
@@ -31,10 +37,10 @@ function normalizeWa($no) {
 $trx = isset($_POST['trx']) ? mysqli_real_escape_string($conn, $_POST['trx']) : '';
 if ($trx === '') { echo json_encode(['status' => 'ERROR', 'msg' => 'ID tidak valid']); exit; }
 
-$q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx'");
+$q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx' AND t.reseller_id='$reseller_id'");
 $d = mysqli_fetch_assoc($q);
 
-if(!$d) { echo json_encode(['status' => 'ERROR', 'msg' => 'ID tidak ditemukan']); exit; }
+if(!$d) { echo json_encode(['status' => 'ERROR', 'msg' => 'ID tidak ditemukan atau bukan milik akun Anda']); exit; }
 
 $cust_wa = normalizeWa($d['target_wa']);
 $qty = (int)($d['qty'] ?? 1);

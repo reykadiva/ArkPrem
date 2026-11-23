@@ -11,6 +11,13 @@
 require 'config.php';
 
 // ============================================================
+// STRICT RESELLER AUTHENTICATION CHECK
+// ============================================================
+$is_ajax = (isset($_POST['action']) && $_POST['action'] == 'manual_check');
+$current_reseller = check_reseller_auth($is_ajax);
+$reseller_id = (int)$current_reseller['id'];
+
+// ============================================================
 // Handler AJAX Cek Manual (Taruh Paling Atas Biar Mulus)
 // ============================================================
 if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
@@ -18,12 +25,12 @@ if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
     ob_start();
     
     $trx_ajax = mysqli_real_escape_string($conn, $_GET['trx']);
-    $q_now = mysqli_query($conn, "SELECT status, inv_deposit FROM transactions WHERE trx_local='$trx_ajax'");
+    $q_now = mysqli_query($conn, "SELECT status, inv_deposit FROM transactions WHERE trx_local='$trx_ajax' AND reseller_id='$reseller_id'");
     $d_now = mysqli_fetch_assoc($q_now);
     
     if(!$d_now) {
         ob_end_clean();
-        echo json_encode(['success' => false, 'msg' => 'Transaksi tidak ditemukan!']);
+        echo json_encode(['success' => false, 'msg' => 'Transaksi tidak ditemukan atau bukan milik akun Anda!']);
         exit;
     }
     
@@ -81,10 +88,10 @@ if($admin_wa_link !== '') {
 }
 
 $trx = mysqli_real_escape_string($conn, $_GET['trx']);
-$q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx'");
+$q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx' AND t.reseller_id='$reseller_id'");
 $d = mysqli_fetch_assoc($q);
 
-if(!$d) die("Transaksi tidak ditemukan.");
+if(!$d) die("Transaksi tidak ditemukan atau bukan milik akun Anda.");
 
 $status = $d['status'];
 

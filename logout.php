@@ -1,11 +1,24 @@
 <?php
 session_start();
 
-// Hapus semua session
-session_unset();
-session_destroy();
+$type = isset($_GET['type']) ? $_GET['type'] : '';
 
-// Balikin ke halaman admin (nanti bakal minta password lagi)
-header("Location: admin.php");
-exit;
+if ($type === 'admin') {
+    unset($_SESSION['admin_logged']);
+    header("Location: admin.php");
+    exit;
+} else {
+    // Default logout reseller
+    unset($_SESSION['reseller_id']);
+    unset($_SESSION['reseller_username']);
+    unset($_SESSION['reseller_name']);
+    
+    // Hapus seluruh session jika tidak ada session admin
+    if (!isset($_SESSION['admin_logged'])) {
+        session_unset();
+        session_destroy();
+    }
+    header("Location: login.php");
+    exit;
+}
 ?>
