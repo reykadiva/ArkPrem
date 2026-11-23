@@ -1,4 +1,13 @@
 <?php
+/**
+ * ====================================================================
+ * ArkPrem - AUTOMATED DIGITAL PRODUCT STORE
+ * ====================================================================
+ * @author      : MARSHEP OLLO
+ * @copyright   : 2026 [MARSHEP OLLO X PT PACIFIC PEDIA DIGITAL]
+ * @license     : STRICT ATTRIBUTION (Wajib Cantumkan Credit)
+ * ====================================================================
+ */
 require 'config.php';
 
 // ============================================================
@@ -6,7 +15,7 @@ require 'config.php';
 // ============================================================
 if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
     error_reporting(0);
-    ob_start(); // Tahan semua output biar ga ngerusak JSON
+    ob_start();
     
     $trx_ajax = mysqli_real_escape_string($conn, $_GET['trx']);
     $q_now = mysqli_query($conn, "SELECT status, inv_deposit FROM transactions WHERE trx_local='$trx_ajax'");
@@ -14,7 +23,7 @@ if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
     
     if(!$d_now) {
         ob_end_clean();
-        echo json_encode(['success' => false, 'msg' => 'Transaksi ga ketemu!']);
+        echo json_encode(['success' => false, 'msg' => 'Transaksi tidak ditemukan!']);
         exit;
     }
     
@@ -28,13 +37,13 @@ if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
     $res_api = requestAPI('pay_status', ['invoice' => $d_now['inv_deposit']]);
     $new_api_stat = $res_api['data']['status'] ?? 'waiting';
 
-    ob_end_clean(); // Bersihin output kalau ada error dari curl
+    ob_end_clean();
     
     if($new_api_stat == 'success' || $new_api_stat == 'PAID') {
         mysqli_query($conn, "UPDATE transactions SET status='PAID' WHERE trx_local='$trx_ajax'");
-        echo json_encode(['success' => true, 'status' => 'PAID', 'msg' => 'Pembayaran Terdeteksi!']);
+        echo json_encode(['success' => true, 'status' => 'PAID', 'msg' => 'Pembayaran terdeteksi!']);
     } else {
-        echo json_encode(['success' => false, 'msg' => 'Pembayaran lu belum masuk, tunggu bentar atau cek lagi nominalnya!']);
+        echo json_encode(['success' => false, 'msg' => 'Pembayaran belum terdeteksi. Silakan tunggu beberapa saat atau pastikan nominal transfer tepat.']);
     }
     exit;
 }
@@ -46,10 +55,8 @@ $res_settings = mysqli_query($conn, "SELECT * FROM settings WHERE setting_key IN
 $settings = [];
 while($s = mysqli_fetch_assoc($res_settings)) { $settings[$s['setting_key']] = $s['setting_value']; }
 
-$web_name = $settings['web_name'] ?? 'Sarang Digital';
-$web_logo = $settings['web_logo'] ?? '';
+$web_name = $settings['web_name'] ?? 'ArkPrem';
 $nomor_admin = $settings['nomor_admin'] ?? '';
-$favicon = $web_logo ? $web_logo : 'https://cdn-icons-png.flaticon.com/512/3003/3003149.png';
 
 $trx = mysqli_real_escape_string($conn, $_GET['trx']);
 $q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx'");
@@ -80,157 +87,206 @@ if($status == 'WAITING') {
     $qr_image = $res_qr['data']['qr_image'] ?? '';
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice <?= $trx ?> - <?= $web_name ?></title>
-    <link rel="icon" type="image/png" href="<?= $favicon ?>">
+    <title>Invoice #<?= htmlspecialchars($trx) ?> — <?= htmlspecialchars($web_name) ?></title>
+    
+    <!-- Favicon & PWA Manifest -->
+    <link rel="icon" href="logo_kit/web/favicon.ico" sizes="48x48">
+    <link rel="icon" href="logo_kit/web/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="logo_kit/web/apple-touch-icon.png">
+    <link rel="manifest" href="logo_kit/web/site.webmanifest">
+    <meta name="theme-color" content="#FFF4E0">
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
-        if (!('theme' in localStorage)) { localStorage.theme = 'light'; }
-        if (localStorage.theme === 'dark' || (localStorage.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
         } else {
             document.documentElement.classList.remove('dark');
         }
+        
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
-                    fontFamily: { sans: ['"Public Sans"', 'sans-serif'] },
-                    colors: { neoBg: '#f4f4f0', neoDark: '#121212', neoYellow: '#ffde59', neoBlue: '#5e92f3', neoPink: '#ff90e8', neoGreen: '#00e676' },
-                    boxShadow: { 'brutal': '4px 4px 0px 0px rgba(0,0,0,1)', 'brutal-dark': '4px 4px 0px 0px rgba(255,255,255,1)', 'brutal-lg': '8px 8px 0px 0px rgba(0,0,0,1)', 'brutal-lg-dark': '8px 8px 0px 0px rgba(255,255,255,1)' }
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        butter: '#FFF4E0',
+                        deepTeal: { DEFAULT: '#0E9594', hover: '#0B7B7A' },
+                        poppyCoral: { DEFAULT: '#ED5535', hover: '#D44425' },
+                        darkSlate: { canvas: '#0B1919', card: '#112525', border: '#1A3636' },
+                        charcoal: '#161616',
+                    }
                 }
             }
         }
     </script>
-    <style>
-        .brutal-border { border: 3px solid black; }
-        .dark .brutal-border { border: 3px solid white; }
-        .qr-card { background: white; border: 3px solid black; padding: 15px; display: inline-block; box-shadow: 6px 6px 0px 0px #000; }
-    </style>
 </head>
-<body class="bg-neoBg dark:bg-neoDark text-black dark:text-white font-sans min-h-screen transition-colors duration-300 flex flex-col items-center p-4 md:p-10">
+<body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-[#E8F1F1] font-sans min-h-screen transition-colors duration-200 flex flex-col items-center justify-between p-4 sm:p-6 lg:p-10">
 
     <div class="max-w-xl w-full">
-        <div class="flex flex-col items-center mb-8">
-            <a href="/" class="flex items-center gap-3 mb-4">
-                <?php if($web_logo): ?>
-                    <img src="<?= $web_logo ?>" class="h-10 object-contain">
-                <?php endif; ?>
-                <span class="font-black text-2xl uppercase tracking-tighter"><?= $web_name ?></span>
+        <!-- Brand Header in Invoice -->
+        <div class="flex flex-col items-center mb-6">
+            <a href="index.php" class="flex items-center gap-2 mb-3 focus:outline-none">
+                <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-8 object-contain dark:hidden">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 object-contain hidden dark:block">
             </a>
-            <div class="bg-black text-white dark:bg-white dark:text-black px-4 py-1 brutal-border shadow-brutal font-black uppercase text-xs">
-                Billing Invoice
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-deepTeal dark:text-[#38b2ac] shadow-sm">
+                <i class="fa-solid fa-receipt text-poppyCoral"></i> Tagihan Transaksi Digital
             </div>
         </div>
 
-        <div class="bg-white dark:bg-zinc-900 brutal-border shadow-brutal-lg dark:shadow-brutal-lg-dark overflow-hidden">
-            <div class="p-6 border-b-3 border-black dark:border-white flex flex-col md:flex-row justify-between items-center gap-4 bg-neoYellow dark:bg-neoBlue text-black font-black uppercase text-sm">
-                <div class="text-center md:text-left">
-                    <p class="text-[10px] opacity-70">Order ID</p>
-                    <h2 class="text-xl tracking-tighter">#<?= $trx ?></h2>
+        <!-- Main Invoice Container -->
+        <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl shadow-xl overflow-hidden">
+            
+            <!-- Invoice Meta Header -->
+            <div class="p-5 border-b border-deepTeal/15 dark:border-darkSlate-border bg-butter/40 dark:bg-darkSlate-canvas/80 flex flex-col sm:flex-row justify-between items-center gap-3">
+                <div class="text-center sm:text-left">
+                    <span class="text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Order ID Transaksi</span>
+                    <h2 class="text-lg font-extrabold text-charcoal dark:text-white font-mono">#<?= htmlspecialchars($trx) ?></h2>
                 </div>
-                <div class="text-center md:text-right">
-                    <p class="text-[10px] opacity-70">Produk</p>
-                    <h2 class="tracking-tight uppercase"><?= $d['prod_name'] ?></h2>
+                <div class="text-center sm:text-right">
+                    <span class="text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Item Produk</span>
+                    <h2 class="text-sm font-bold text-deepTeal dark:text-[#38b2ac]"><?= htmlspecialchars($d['prod_name']) ?></h2>
                 </div>
             </div>
 
-            <div class="p-6 md:p-10">
+            <!-- Invoice Card Body -->
+            <div class="p-6 sm:p-8">
                 <?php if($is_pending): ?>
                     <div id="payment-view" class="flex flex-col items-center text-center">
+                        
                         <?php if($status == 'WAITING' && !empty($qr_image)): ?>
-                            <div class="qr-card mb-8">
-                                <img src="<?= $qr_image ?>" class="w-48 h-48 md:w-56 md:h-56" alt="QRIS">
-                                <div class="mt-3 bg-black text-white font-black py-1 text-[10px] uppercase">Scan QRIS untuk Bayar</div>
+                            <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm mb-6 inline-block">
+                                <img src="<?= htmlspecialchars($qr_image) ?>" class="w-52 h-52 sm:w-60 sm:h-60 mx-auto object-contain" alt="QRIS ArkPrem">
+                                <div class="mt-2 text-center text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                                    <i class="fa-solid fa-qrcode mr-1 text-deepTeal"></i> Scan QRIS Semua Bank & E-Wallet
+                                </div>
                             </div>
                         <?php endif; ?>
 
                         <div class="mb-6">
-                            <p class="text-xs font-black uppercase mb-1 opacity-60">Total Bayar</p>
-                            <div class="flex items-center justify-center gap-2">
-                                <span class="text-2xl font-black">Rp</span>
-                                <span class="text-5xl md:text-6xl font-black tracking-tighter"><?= number_format($d['amount_pay']) ?></span>
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block mb-1">Total Pembayaran Pas</span>
+                            <div class="text-4xl sm:text-5xl font-extrabold text-poppyCoral tracking-tight font-mono">
+                                Rp <?= number_format($d['amount_pay'], 0, ',', '.') ?>
                             </div>
+                            <span class="text-[11px] text-gray-400 mt-1 block">Pastikan nominal transfer sesuai digit di atas agar terverifikasi otomatis.</span>
                         </div>
 
                         <?php if($status == 'WAITING'): ?>
-                            <button id="btnCheckManual" onclick="checkPaymentManual()" class="w-full mb-6 bg-neoGreen text-black brutal-border py-4 font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-search-dollar"></i> CEK PEMBAYARAN
+                            <button id="btnCheckManual" onclick="checkPaymentManual()" 
+                                    class="w-full mb-4 py-3.5 px-4 rounded-xl bg-deepTeal hover:bg-deepTeal-hover text-white font-bold text-xs sm:text-sm uppercase tracking-wide transition-all shadow-md flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                <span>Cek Pembayaran Manual</span>
                             </button>
                         <?php elseif($status == 'PAID' || $status == 'PROCESSING'): ?>
-                            <button id="btnCheckOrder" onclick="checkOrderStatus()" class="w-full mb-6 bg-neoBlue text-black brutal-border py-4 font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-rotate"></i> CEK STATUS PESANAN
+                            <button id="btnCheckOrder" onclick="checkOrderStatus()" 
+                                    class="w-full mb-4 py-3.5 px-4 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover text-white font-bold text-xs sm:text-sm uppercase tracking-wide transition-all shadow-md flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-gear fa-spin"></i>
+                                <span>Cek Status Pesanan Akun</span>
                             </button>
                         <?php endif; ?>
 
-                        <div class="w-full bg-gray-100 dark:bg-zinc-800 brutal-border p-4 flex items-center justify-center gap-3">
-                            <div class="relative flex h-3 w-3">
-                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-neoBlue opacity-75"></span>
-                                <span class="relative inline-flex rounded-full h-3 w-3 bg-neoBlue"></span>
-                            </div>
-                            <span class="font-black uppercase text-sm tracking-wide" id="status-text">
-                                <?= ($status == 'PAID' || $status == 'PROCESSING') ? 'Pembayaran Masuk! Memproses Akun...' : 'Menunggu Transfer...' ?>
+                        <!-- Real-time Status Banner -->
+                        <div class="w-full bg-butter/60 dark:bg-darkSlate-canvas border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3.5 flex items-center justify-center gap-3">
+                            <span class="relative flex h-2.5 w-2.5">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-poppyCoral opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-poppyCoral"></span>
+                            </span>
+                            <span class="font-bold text-xs uppercase tracking-wide text-charcoal dark:text-white" id="status-text">
+                                <?= ($status == 'PAID' || $status == 'PROCESSING') ? 'Pembayaran Diterima! Mesin Sedang Menyiapkan Akun...' : 'Menunggu Transfer Masuk (Auto Refresh)...' ?>
                             </span>
                         </div>
                     </div>
                 <?php endif; ?>
 
+                <!-- Result View (Success or Failed) -->
                 <div id="result-view" class="<?= (!$is_pending) ? '' : 'hidden' ?> text-center">
-                    <div class="w-20 h-20 brutal-border rounded-full mx-auto flex items-center justify-center text-4xl mb-6 shadow-brutal <?= $is_completed ? 'bg-neoGreen' : 'bg-red-400' ?>">
+                    <div class="w-16 h-16 rounded-full mx-auto flex items-center justify-center text-3xl mb-4 shadow-sm <?= $is_completed ? 'bg-deepTeal text-white' : 'bg-red-500 text-white' ?>">
                         <i class="fa-solid <?= $is_completed ? 'fa-check' : 'fa-xmark' ?>"></i>
                     </div>
-                    <h2 class="text-3xl font-black uppercase tracking-tighter mb-2"><?= $is_completed ? 'Pesanan Terkirim!' : 'Transaksi Gagal' ?></h2>
-                    <p class="font-bold opacity-60 mb-8"><?= $is_completed ? 'Data akun lu udah siap di bawah.' : 'Invoice expired atau order gagal diproses pusat.' ?></p>
+                    <h2 class="text-2xl font-extrabold text-charcoal dark:text-white mb-1">
+                        <?= $is_completed ? 'Pesanan Berhasil Dikirim!' : 'Transaksi Tidak Berhasil' ?>
+                    </h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-6">
+                        <?= $is_completed ? 'Data akun pesanan Anda telah siap di bawah ini dan siap digunakan.' : 'Invoice telah kedaluwarsa atau pesanan gagal diproses pusat.' ?>
+                    </p>
 
-                    <div class="bg-white dark:bg-zinc-800 brutal-border p-5 text-left relative shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] mb-8">
-                        <p class="text-[10px] font-black uppercase mb-3 opacity-50">Data Akun / Info</p>
-                        <pre id="account-data" class="font-mono text-sm md:text-base font-bold whitespace-pre-wrap break-all <?= $is_completed ? 'text-black dark:text-neoGreen' : 'text-red-500' ?>"><?= $is_completed ? $d['account_data'] : ($d['account_data'] ?? "Order gagal diproses.") ?></pre>
-                        <button onclick="copyToClipboard(document.getElementById('account-data').innerText)" class="absolute top-4 right-4 bg-black text-white dark:bg-white dark:text-black w-8 h-8 brutal-border flex items-center justify-center hover:scale-110 transition-transform"><i class="fa-solid fa-copy text-xs"></i></button>
+                    <div class="bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-xl p-4 text-left relative mb-6 shadow-inner">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center justify-between">
+                            <span>Data Akun Digital</span>
+                            <span class="text-deepTeal dark:text-[#38b2ac]"><i class="fa-solid fa-lock mr-1"></i> Terenkripsi</span>
+                        </div>
+                        <pre id="account-data" class="font-mono text-xs sm:text-sm font-semibold whitespace-pre-wrap break-all <?= $is_completed ? 'text-charcoal dark:text-white' : 'text-red-500' ?>"><?= $is_completed ? htmlspecialchars($d['account_data']) : htmlspecialchars($d['account_data'] ?? "Order gagal diproses.") ?></pre>
+                        <button type="button" onclick="copyToClipboard(document.getElementById('account-data').innerText)" 
+                                class="absolute top-3 right-3 p-2 rounded-lg bg-white dark:bg-darkSlate-card border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-deepTeal hover:border-deepTeal transition-all shadow-sm" title="Salin Data">
+                            <i class="fa-solid fa-copy text-xs"></i>
+                        </button>
                     </div>
 
-                    <div class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-2.5">
                         <?php if($is_completed): ?>
-                            <a href="/" class="bg-neoYellow brutal-border text-black font-black py-4 uppercase shadow-brutal hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all">Sikat Lagi!</a>
+                            <a href="index.php" class="w-full py-3 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-all shadow-sm">
+                                Belanja Produk Lainnya
+                            </a>
                         <?php else: ?>
-                            <a href="/" class="bg-black text-white brutal-border font-black py-4 uppercase shadow-brutal hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all">Balik Ke Menu</a>
-                            <a href="https://wa.me/<?= $nomor_admin ?>" target="_blank" class="font-black uppercase text-sm underline mt-2 text-emerald-500">Lapor Admin</a>
+                            <a href="index.php" class="w-full py-3 rounded-lg bg-gray-800 hover:bg-gray-900 text-white text-xs font-bold transition-all shadow-sm">
+                                Kembali ke Beranda
+                            </a>
+                            <?php if($nomor_admin): ?>
+                            <a href="https://wa.me/<?= htmlspecialchars($nomor_admin) ?>" target="_blank" class="text-xs font-bold text-deepTeal hover:underline mt-1">
+                                Hubungi Admin WhatsApp
+                            </a>
+                            <?php endif; ?>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
         </div>
-        <p class="mt-8 text-center text-[10px] font-black uppercase opacity-40">Invoice System &copy; <?= date('Y') ?> <?= $web_name ?></p>
+
+        <!-- Footer Notice with Original Attribution -->
+        <div class="mt-8 text-center text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+            <p>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?> Invoice System</p>
+            <p class="mt-1">Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</p>
+        </div>
     </div>
 
-    <div id="copy-toast" class="fixed bottom-10 bg-black text-white px-6 py-3 brutal-border font-black uppercase text-xs shadow-brutal transform translate-y-20 transition-transform duration-300">
-        Copied to clipboard! 📋
+    <!-- Copy Toast Notification -->
+    <div id="copy-toast" class="fixed bottom-6 bg-charcoal text-white px-4 py-2.5 rounded-lg text-xs font-bold shadow-lg transform translate-y-20 transition-transform duration-200 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-check-circle text-deepTeal"></i>
+        <span>Data akun berhasil disalin ke clipboard!</span>
     </div>
 
+    <!-- Operational Scripts -->
     <script>
         function copyToClipboard(text) {
             navigator.clipboard.writeText(text);
             const toast = document.getElementById('copy-toast');
             toast.classList.remove('translate-y-20');
-            setTimeout(() => toast.classList.add('translate-y-20'), 2000);
+            setTimeout(() => toast.classList.add('translate-y-20'), 2200);
         }
 
-        // ============================================
-        // 1. FUNGSI CEK PEMBAYARAN JQUERY AJAX SAFE
-        // ============================================
+        // 1. Manual Payment Verification AJAX
         function checkPaymentManual() {
             const btn = $('#btnCheckManual');
             const originalHtml = btn.html();
-            btn.prop('disabled', true).html('<i class="fa-solid fa-spinner animate-spin"></i> LAGI DICEK...');
+            btn.prop('disabled', true).html('<i class="fa-solid fa-spinner animate-spin"></i><span>Sedang Memeriksa...</span>');
 
             $.ajax({
                 url: window.location.href,
@@ -239,16 +295,23 @@ if($status == 'WAITING') {
                 dataType: 'json',
                 success: function(data) {
                     if(data.success && data.status === 'PAID') {
-                        $('#status-text').text('PEMBAYARAN MASUK! LAGI PROSES ORDER...');
+                        $('#status-text').text('PEMBAYARAN DITERIMA! MENYIAPKAN AKUN...');
                         
-                        // TEMBAK WORKER LANGSUNG
                         $.post('worker.php', {trx: '<?= $trx ?>'}, function(workerData) {
                             if(workerData.status === 'COMPLETED') {
-                                Swal.fire({ icon: 'success', title: 'MANTAP!', text: 'Orderan sukses, data akun muncul!', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} })
-                                .then(() => location.reload());
+                                Swal.fire({ 
+                                    icon: 'success', 
+                                    title: 'Pembayaran Sukses!', 
+                                    text: 'Akun Anda sudah selesai diproses.', 
+                                    confirmButtonColor: '#0E9594' 
+                                }).then(() => location.reload());
                             } else if(workerData.status === 'FAILED') {
-                                Swal.fire({ icon: 'error', title: 'YAH GAGAL', text: workerData.msg || 'Transaksi gagal diproses pusat.', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} })
-                                .then(() => location.reload());
+                                Swal.fire({ 
+                                    icon: 'error', 
+                                    title: 'Transaksi Gagal', 
+                                    text: workerData.msg || 'Transaksi gagal diproses pusat.', 
+                                    confirmButtonColor: '#0E9594' 
+                                }).then(() => location.reload());
                             } else {
                                 location.reload(); 
                             }
@@ -256,24 +319,32 @@ if($status == 'WAITING') {
                             location.reload();
                         });
                     } else {
-                        Swal.fire({ icon: 'error', title: 'ZONK!', text: data.msg || 'Belum dibayar.', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} });
+                        Swal.fire({ 
+                            icon: 'info', 
+                            title: 'Belum Terdeteksi', 
+                            text: data.msg || 'Pembayaran belum masuk.', 
+                            confirmButtonColor: '#0E9594' 
+                        });
                         btn.prop('disabled', false).html(originalHtml);
                     }
                 },
                 error: function(xhr) {
-                    Swal.fire({ icon: 'error', title: 'ERROR', text: 'Gagal cek ke server, coba ntar lagi.', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} });
+                    Swal.fire({ 
+                        icon: 'error', 
+                        title: 'Gangguan Server', 
+                        text: 'Gagal menghubungi server. Silakan coba kembali sesaat lagi.', 
+                        confirmButtonColor: '#0E9594' 
+                    });
                     btn.prop('disabled', false).html(originalHtml);
                 }
             });
         }
 
-        // ============================================
-        // 2. FUNGSI CEK STATUS PESANAN (WORKER TRIGGER)
-        // ============================================
+        // 2. Order Processing Status Check AJAX
         function checkOrderStatus() {
             const btn = $('#btnCheckOrder');
             const originalHtml = btn.html();
-            btn.prop('disabled', true).html('<i class="fa-solid fa-spinner animate-spin"></i> NGECEK PUSAT...');
+            btn.prop('disabled', true).html('<i class="fa-solid fa-spinner animate-spin"></i><span>Mengecek Pusat...</span>');
 
             $.ajax({
                 url: 'worker.php',
@@ -282,18 +353,36 @@ if($status == 'WAITING') {
                 dataType: 'json',
                 success: function(workerData) {
                     if(workerData.status === 'COMPLETED') {
-                        Swal.fire({ icon: 'success', title: 'AKHIRNYA!', text: 'Orderan beres, data akun langsung muncul!', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} })
-                        .then(() => location.reload());
+                        Swal.fire({ 
+                            icon: 'success', 
+                            title: 'Pesanan Selesai!', 
+                            text: 'Akun sudah siap digunakan.', 
+                            confirmButtonColor: '#0E9594' 
+                        }).then(() => location.reload());
                     } else if(workerData.status === 'FAILED') {
-                        Swal.fire({ icon: 'error', title: 'GAGAL', text: workerData.msg || 'Ada masalah dari pusat.', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} })
-                        .then(() => location.reload());
+                        Swal.fire({ 
+                            icon: 'error', 
+                            title: 'Gagal Diproses', 
+                            text: workerData.msg || 'Kendala dari server pusat.', 
+                            confirmButtonColor: '#0E9594' 
+                        }).then(() => location.reload());
                     } else {
-                        Swal.fire({ icon: 'info', title: 'MASIH DIPROSES', text: 'Pusat masih nyiapin akun lu, tungguin bentar lagi yak!', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} });
+                        Swal.fire({ 
+                            icon: 'info', 
+                            title: 'Sedang Diproses', 
+                            text: 'Sistem pusat sedang menyiapkan akun Anda, mohon tunggu sebentar.', 
+                            confirmButtonColor: '#0E9594' 
+                        });
                         btn.prop('disabled', false).html(originalHtml);
                     }
                 },
                 error: function(xhr) {
-                    Swal.fire({ icon: 'error', title: 'ERROR', text: 'Pusat error atau lagi ganti struktur.', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} });
+                    Swal.fire({ 
+                        icon: 'error', 
+                        title: 'Koneksi Terputus', 
+                        text: 'Gagal memeriksa status pesanan.', 
+                        confirmButtonColor: '#0E9594' 
+                    });
                     btn.prop('disabled', false).html(originalHtml);
                 }
             });

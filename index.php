@@ -1,4 +1,13 @@
 <?php
+/**
+ * ====================================================================
+ * ArkPrem - AUTOMATED DIGITAL PRODUCT STORE
+ * ====================================================================
+ * @author      : MARSHEP OLLO
+ * @copyright   : 2026 [MARSHEP OLLO X PT PACIFIC PEDIA DIGITAL]
+ * @license     : STRICT ATTRIBUTION (Wajib Cantumkan Credit)
+ * ====================================================================
+ */
 require 'config.php';
 
 // ============================================================
@@ -32,14 +41,12 @@ $settings = [];
 while($s = mysqli_fetch_assoc($res_settings)) {
     $settings[$s['setting_key']] = $s['setting_value'];
 }
-$web_name = $settings['web_name'] ?? 'Sarang Digital';
+$web_name = $settings['web_name'] ?? 'ArkPrem';
 $nomor_admin = $settings['nomor_admin'] ?? '';
 $markup_val = (float)($settings['profit_markup'] ?? 10);
 $markup_type = $settings['markup_type'] ?? 'percent'; 
 $web_logo = $settings['web_logo'] ?? ''; 
-$default_logo = 'https://cdn-icons-png.flaticon.com/512/3003/3003149.png';
-$favicon = $web_logo ? $web_logo : $default_logo;
-$og_image = $web_logo ? "https://".$_SERVER['HTTP_HOST']."/".$web_logo : $default_logo;
+$og_image = "logo_kit/masters/arkprem-horizontal.svg";
 
 $error_msg = null;
 if(isset($_GET['search_invoice'])) {
@@ -51,7 +58,7 @@ if(isset($_GET['search_invoice'])) {
         header("Location: pay?trx=" . $data['trx_local']);
         exit;
     } else {
-        $error_msg = "Waduh, pesanan ga ketemu. Cek lagi ID / WA lu bro!";
+        $error_msg = "Pesanan tidak ditemukan. Mohon periksa kembali Order ID atau nomor WhatsApp Anda.";
     }
 }
 
@@ -90,7 +97,7 @@ if(isset($res_api['success']) && $res_api['success']) {
         $auto_price = ($markup_type == 'nominal') ? ($api_price + $markup_val) : ($api_price + ($api_price * ($markup_val / 100)));
         $price_jual = isset($local_prices[$id]) ? $local_prices[$id] : $auto_price;
         
-        $api_image = !empty($row['image']) ? $row['image'] : 'https://via.placeholder.com/150/000000/FFFFFF?text=Produk';
+        $api_image = !empty($row['image']) ? $row['image'] : 'logo_kit/masters/arkprem-symbol.svg';
 
         $name_lower = strtolower($row['name']);
         $brand_name = 'Lainnya';
@@ -122,59 +129,43 @@ if(isset($res_api['success']) && $res_api['success']) {
         }
 
         $library[$brand_name]['products'][] = [
-            'id' => $id, 'name' => $row['name'], 'description' => $row['description'] ?? 'Garansi penuh. Proses otomatis.', 'price_jual' => $price_jual, 'stock' => $current_stock
+            'id' => $id, 'name' => $row['name'], 'description' => $row['description'] ?? 'Garansi penuh. Proses otomatis 24 Jam.', 'price_jual' => $price_jual, 'stock' => $current_stock
         ];
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $web_name ?> - Penyedia Premium Apps Termurah</title>
+    <title><?= htmlspecialchars($web_name) ?> — Instant Digital Goods & Premium Subscriptions</title>
     
-    <meta name="description" content="Beli akun premium termurah, aman, dan legal di <?= $web_name ?>. Tersedia Netflix, Canva, Spotify, YouTube Premium dll. Proses otomatis 24 jam!">
-    <meta name="keywords" content="beli akun premium, jual akun premium, netflix murah, spotify premium, canva pro legal, youtube premium, top up murah, <?= strtolower($web_name) ?>, akun premium legal, akun premium bergaransi">
-    <meta name="author" content="<?= $web_name ?>">
-    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
-    <link rel="canonical" href="https://<?= $_SERVER['HTTP_HOST'] ?>/">
+    <meta name="description" content="Platform resmi <?= htmlspecialchars($web_name) ?> untuk langganan aplikasi digital premium instan, legal, bergaransi, dan termurah. Proses otomatis 24 jam nonstop!">
+    <meta name="keywords" content="beli akun premium, netflix murah, spotify premium, canva pro, youtube premium, akun digital murah, arkprem">
+    <meta name="author" content="ArkPrem">
+    <meta name="robots" content="index, follow">
 
+    <!-- Favicon & PWA Manifest -->
+    <link rel="icon" href="logo_kit/web/favicon.ico" sizes="48x48">
+    <link rel="icon" href="logo_kit/web/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="logo_kit/web/apple-touch-icon.png">
+    <link rel="manifest" href="logo_kit/web/site.webmanifest">
+    <meta name="theme-color" content="#FFF4E0">
+
+    <!-- Open Graph & Social Cards -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://<?= $_SERVER['HTTP_HOST'] ?>/">
-    <meta property="og:title" content="<?= $web_name ?> - Solusi Akun Premium Murah & Cepat">
-    <meta property="og:description" content="Layanan penyedia akun premium legal dan bergaransi. Sikat sekarang daks, proses otomatis tanpa nunggu lama!">
+    <meta property="og:title" content="<?= htmlspecialchars($web_name) ?> — Instant Digital Goods Delivery">
+    <meta property="og:description" content="Layanan penyedia akun digital legal dan bergaransi penuh. Proses kilat otomatis 24 Jam!">
     <meta property="og:image" content="<?= $og_image ?>">
-    <meta property="og:site_name" content="<?= $web_name ?>">
 
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:url" content="https://<?= $_SERVER['HTTP_HOST'] ?>/">
-    <meta name="twitter:title" content="<?= $web_name ?> - Pusat Akun Premium">
-    <meta name="twitter:description" content="Beli akun premium favoritmu dengan harga miring. Garansi penuh & proses otomatis 24 Jam nonstop.">
-    <meta name="twitter:image" content="<?= $og_image ?>">
-
-    <meta name="theme-color" content="#ffde59">
-    <link rel="icon" type="image/png" href="<?= $favicon ?>">
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      "name": "<?= $web_name ?>",
-      "url": "https://<?= $_SERVER['HTTP_HOST'] ?>/",
-      "description": "Layanan penyedia akun premium legal, murah, dan bergaransi. Proses instan otomatis 24 Jam.",
-      "potentialAction": {
-        "@type": "SearchAction",
-        "target": "https://<?= $_SERVER['HTTP_HOST'] ?>/?search_invoice={search_term_string}",
-        "query-input": "required name=search_term_string"
-      }
-    }
-    </script>
-
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
@@ -182,117 +173,223 @@ if(isset($res_api['success']) && $res_api['success']) {
             darkMode: 'class',
             theme: {
                 extend: {
-                    fontFamily: { sans: ['"Public Sans"', 'sans-serif'] },
-                    colors: { neoBg: '#f4f4f0', neoDark: '#121212', neoYellow: '#ffde59', neoBlue: '#5e92f3', neoPink: '#ff90e8', neoGreen: '#00e676' },
-                    boxShadow: {
-                        'brutal': '4px 4px 0px 0px rgba(0,0,0,1)',
-                        'brutal-dark': '4px 4px 0px 0px rgba(255,255,255,1)',
-                        'brutal-lg': '8px 8px 0px 0px rgba(0,0,0,1)',
-                        'brutal-lg-dark': '8px 8px 0px 0px rgba(255,255,255,1)',
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        butter: '#FFF4E0',
+                        deepTeal: {
+                            DEFAULT: '#0E9594',
+                            hover: '#0B7B7A',
+                            subtle: '#E6F5F5',
+                        },
+                        poppyCoral: {
+                            DEFAULT: '#ED5535',
+                            hover: '#D44425',
+                            subtle: '#FDF0ED',
+                        },
+                        darkSlate: {
+                            canvas: '#0B1919',
+                            card: '#112525',
+                            cardHover: '#162E2E',
+                            border: '#1A3636',
+                        },
+                        charcoal: '#161616',
                     }
                 }
             }
         }
     </script>
+
     <style>
         .no-scrollbar::-webkit-scrollbar { display: none; }
-        .brutal-border { border: 2px solid black; }
-        .dark .brutal-border { border: 2px solid white; }
-        .service-radio:checked + div { background-color: #ffde59; }
-        .dark .service-radio:checked + div { background-color: #5e92f3; color: black; }
-        .service-radio:checked + div .check-icon { display: block; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Lightning micro-accent */
+        .lightning-divider {
+            height: 2px;
+            background: linear-gradient(90deg, #0E9594 0%, #ED5535 50%, #0E9594 100%);
+        }
     </style>
 </head>
-<body class="bg-neoBg dark:bg-neoDark text-black dark:text-white font-sans min-h-screen transition-colors duration-300 flex flex-col">
+<body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-[#E8F1F1] font-sans min-h-screen flex flex-col transition-colors duration-200">
 
     <script>
-        if (!('theme' in localStorage)) { localStorage.theme = 'light'; }
-        if (localStorage.theme === 'dark' || (localStorage.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
         } else {
             document.documentElement.classList.remove('dark');
         }
     </script>
 
-    <nav class="sticky top-0 z-40 bg-neoBg dark:bg-neoDark brutal-border border-x-0 border-t-0 transition-colors duration-300">
-        <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
-            <a href="index.php" class="flex items-center gap-2">
-                <?php if($web_logo): ?>
-                    <img src="<?= $web_logo ?>" alt="Logo" class="h-8 md:h-10 object-contain">
-                <?php else: ?>
-                    <div class="w-8 h-8 bg-neoYellow brutal-border flex items-center justify-center text-black font-black text-lg shadow-brutal"><i class="fa-solid fa-bolt"></i></div>
-                <?php endif; ?>
-                <span class="font-black text-lg md:text-xl tracking-tighter uppercase"><?= $web_name ?></span>
-            </a>
+    <!-- Top Lightning Stripe -->
+    <div class="lightning-divider w-full"></div>
+
+    <!-- Navigation Header -->
+    <header class="sticky top-0 z-40 bg-butter/95 dark:bg-darkSlate-canvas/95 backdrop-blur-md border-b border-deepTeal/15 dark:border-darkSlate-border transition-colors duration-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
             
-            <form action="" method="GET" class="hidden md:flex relative group">
-                <input type="text" name="search_invoice" placeholder="Lacak (ID/WA)..." 
-                       class="bg-white dark:bg-zinc-800 brutal-border shadow-brutal dark:shadow-brutal-dark py-2 pl-3 pr-12 font-bold outline-none text-xs w-64 transition-all focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-none dark:focus:shadow-none placeholder-zinc-500">
-                <button type="submit" class="absolute right-0 top-0 bottom-0 px-3 bg-neoYellow dark:bg-neoBlue brutal-border border-y-0 border-r-0 border-l-2 text-black hover:bg-black hover:text-white transition-colors focus:translate-x-[2px] focus:translate-y-[2px]">
-                    <i class="fa-solid fa-search text-xs"></i>
+            <!-- Brand Logo -->
+            <a href="index.php" class="flex items-center gap-2 shrink-0 group focus:outline-none" aria-label="ArkPrem Home">
+                <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-8 md:h-9 object-contain dark:hidden">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 md:h-9 object-contain hidden dark:block">
+            </a>
+
+            <!-- Search / Invoice Tracker (Desktop) -->
+            <form action="" method="GET" class="hidden md:flex items-center relative w-72 lg:w-80">
+                <input type="text" name="search_invoice" placeholder="Lacak Invoice / No. WhatsApp..." 
+                       class="w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2 pl-3.5 pr-10 text-xs font-medium placeholder-gray-400 dark:placeholder-gray-500 text-charcoal dark:text-white focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
+                <button type="submit" class="absolute right-1 top-1 bottom-1 px-2.5 rounded-md text-white bg-deepTeal hover:bg-deepTeal-hover transition-colors flex items-center justify-center text-xs" title="Cari Pesanan">
+                    <i class="fa-solid fa-magnifying-glass"></i>
                 </button>
             </form>
 
-            <div class="flex items-center gap-2">
-                <button onclick="toggleTheme()" id="themeBtn" class="w-8 h-8 bg-neoPink brutal-border flex items-center justify-center text-black shadow-brutal hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all">
-                    <i id="themeIcon" class="fa-solid fa-sun text-xs"></i>
+            <!-- Actions: Theme Toggle & Support -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Theme Switcher (Strict 2-state: Light / Dark) -->
+                <button type="button" onclick="toggleTheme()" id="themeBtn" 
+                        class="w-9 h-9 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal flex items-center justify-center transition-all shadow-sm focus:outline-none" 
+                        title="Ganti Tema">
+                    <i id="themeIcon" class="fa-solid fa-moon text-xs text-deepTeal dark:text-amber-300"></i>
                 </button>
+
                 <?php if($nomor_admin): ?>
-                <a href="https://wa.me/<?= $nomor_admin ?>" target="_blank" class="hidden md:flex items-center gap-1.5 bg-emerald-400 brutal-border text-black px-3 py-1.5 font-black shadow-brutal hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all uppercase text-xs">
-                    <i class="fa-brands fa-whatsapp text-sm"></i> Bantuan
+                <a href="https://wa.me/<?= htmlspecialchars($nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-all shadow-sm focus:outline-none">
+                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                    <span class="hidden sm:inline">Bantuan CS</span>
                 </a>
                 <?php endif; ?>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <main class="flex-1 pt-8 pb-16">
-        <div class="max-w-7xl mx-auto px-4 md:px-8 text-center mb-10">
-            <div class="inline-block bg-neoBlue brutal-border text-black px-3 py-1 font-black text-[10px] md:text-xs uppercase shadow-brutal mb-4 transform -rotate-2">
-                ⚡ PUSAT LAYANAN DIGITAL 24 JAM
+    <!-- Main Content -->
+    <main class="flex-1 pb-16">
+        <!-- Hero Section -->
+        <section class="pt-10 md:pt-14 pb-8 text-center px-4 sm:px-6 lg:px-8">
+            <div class="max-w-4xl mx-auto">
+                <!-- Micro Badge -->
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white dark:bg-darkSlate-card border border-deepTeal/25 dark:border-deepTeal/40 text-deepTeal dark:text-[#38b2ac] shadow-sm mb-5">
+                    <span class="w-2 h-2 rounded-full bg-poppyCoral animate-pulse"></span>
+                    <span>Dual-Wing Automation • Pengiriman Instan 24 Jam</span>
+                </div>
+
+                <!-- Main Headline -->
+                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-charcoal dark:text-white leading-tight mb-4">
+                    Aplikasi Premium <span class="text-deepTeal">Legal</span>, <br class="hidden sm:inline">
+                    Harga Bersahabat & <span class="text-poppyCoral">Instan</span>.
+                </h1>
+
+                <!-- Subtitle -->
+                <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 max-w-2xl mx-auto font-medium leading-relaxed mb-6">
+                    Solusi langganan digital favorit Anda dengan garansi penuh. Sistem otomatis memproses pesanan detik itu juga tanpa perlu menunggu lama.
+                </p>
+
+                <!-- Value Proposition Highlights -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 max-w-3xl mx-auto pt-2 text-left">
+                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
+                        <div class="w-8 h-8 rounded-lg bg-poppyCoral/10 text-poppyCoral flex items-center justify-center shrink-0 text-sm font-bold">
+                            <i class="fa-solid fa-bolt"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-charcoal dark:text-white">Otomatis 24/7</div>
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Pengiriman detik ini</div>
+                        </div>
+                    </div>
+                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
+                        <div class="w-8 h-8 rounded-lg bg-deepTeal/10 text-deepTeal flex items-center justify-center shrink-0 text-sm font-bold">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-charcoal dark:text-white">Garansi Penuh</div>
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Akun aman & legal</div>
+                        </div>
+                    </div>
+                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
+                        <div class="w-8 h-8 rounded-lg bg-deepTeal/10 text-deepTeal flex items-center justify-center shrink-0 text-sm font-bold">
+                            <i class="fa-solid fa-qrcode"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-charcoal dark:text-white">QRIS Praktis</div>
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Semua bank & e-wallet</div>
+                        </div>
+                    </div>
+                    <div class="bg-white/80 dark:bg-darkSlate-card/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3 flex items-center gap-2.5 shadow-sm">
+                        <div class="w-8 h-8 rounded-lg bg-poppyCoral/10 text-poppyCoral flex items-center justify-center shrink-0 text-sm font-bold">
+                            <i class="fa-solid fa-tags"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-charcoal dark:text-white">Harga Hemat</div>
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Bikin senyum pelanggan</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mobile Invoice Tracker -->
+                <div class="mt-6 md:hidden">
+                    <form action="" method="GET" class="flex relative">
+                        <input type="text" name="search_invoice" placeholder="Cek Status Order (ID / WA)..." 
+                               class="w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2.5 pl-3.5 pr-10 text-xs font-medium placeholder-gray-400 text-charcoal dark:text-white focus:outline-none focus:border-deepTeal shadow-sm">
+                        <button type="submit" class="absolute right-1.5 top-1.5 bottom-1.5 px-3 bg-deepTeal text-white rounded-md text-xs font-bold">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </button>
+                    </form>
+                </div>
             </div>
-            <h1 class="text-4xl md:text-6xl font-black mb-3 tracking-tighter uppercase leading-none">
-                UPGRADE AKUN <br />
-                <span class="bg-neoYellow dark:bg-neoBlue text-black px-2 mt-1 md:mt-2 inline-block brutal-border shadow-brutal transform rotate-1">JADI PREMIUM.</span>
-            </h1>
-            <p class="font-bold text-sm md:text-base max-w-2xl mx-auto opacity-80 mt-3">Akses fitur pro tanpa batas. Harga paling miring, garansi full, diproses otomatis!</p>
+        </section>
+
+        <!-- Catalog Container -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             
-            <div class="md:hidden mt-6 px-2 flex gap-2">
-                <form action="" method="GET" class="flex-1 flex relative">
-                    <input type="text" name="search_invoice" placeholder="Cek ID/WA..." class="w-full bg-white dark:bg-zinc-800 brutal-border py-2 pl-3 pr-10 font-bold text-xs outline-none shadow-brutal placeholder-zinc-500">
-                    <button type="submit" class="absolute right-0 top-0 bottom-0 px-3 bg-neoYellow dark:bg-neoBlue brutal-border border-y-0 border-r-0 border-l-2 text-black"><i class="fa-solid fa-search text-xs"></i></button>
-                </form>
-            </div>
-        </div>
-
-        <div class="max-w-7xl mx-auto px-4 md:px-8 mb-6">
-            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 px-1">
-                <button onclick="filterCat('all')" data-cat="all" class="cat-btn active bg-black text-white dark:bg-white dark:text-black brutal-border shadow-brutal dark:shadow-brutal-dark whitespace-nowrap px-4 py-1.5 font-black uppercase text-xs md:text-sm transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:hover:shadow-none">SEMUA</button>
+            <!-- Category Tabs -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-3 border-b border-deepTeal/15 dark:border-darkSlate-border mb-6">
+                <button onclick="filterCat('all')" data-cat="all" 
+                        class="cat-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white shadow-sm">
+                    SEMUA APLIKASI
+                </button>
                 <?php foreach($categories as $cat): ?>
-                <button onclick="filterCat('<?= $cat ?>')" data-cat="<?= $cat ?>" class="cat-btn bg-white dark:bg-zinc-800 brutal-border shadow-brutal dark:shadow-brutal-dark whitespace-nowrap px-4 py-1.5 font-black uppercase text-xs md:text-sm transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:hover:shadow-none"><?= strtoupper($cat) ?></button>
+                <button onclick="filterCat('<?= htmlspecialchars($cat) ?>')" data-cat="<?= htmlspecialchars($cat) ?>" 
+                        class="cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-white dark:bg-darkSlate-card text-charcoal dark:text-gray-300 border border-deepTeal/15 dark:border-darkSlate-border hover:border-deepTeal hover:text-deepTeal shadow-sm">
+                    <?= strtoupper(htmlspecialchars($cat)) ?>
+                </button>
                 <?php endforeach; ?>
             </div>
-        </div>
 
-        <div class="max-w-7xl mx-auto px-4 md:px-8 pb-10">
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4">
+            <!-- Product Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">
                 <?php foreach($library as $key => $brand): 
                     $jsonItems = htmlspecialchars(json_encode($brand['products']), ENT_QUOTES, 'UTF-8');
                 ?>
-                <div class="card-item group cursor-pointer" data-cat="<?= $brand['category'] ?>" onclick="openProductModal('<?= $brand['brand_name'] ?>', '<?= $brand['image'] ?>', <?= $jsonItems ?>)">
-                    <div class="bg-white dark:bg-zinc-900 brutal-border shadow-brutal dark:shadow-brutal-dark transition-all duration-200 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none dark:hover:shadow-none h-full flex flex-col overflow-hidden">
+                <div class="card-item group cursor-pointer" data-cat="<?= htmlspecialchars($brand['category']) ?>" 
+                     onclick="openProductModal('<?= htmlspecialchars($brand['brand_name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($brand['image'], ENT_QUOTES) ?>', <?= $jsonItems ?>)">
+                    <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/15 dark:border-darkSlate-border rounded-xl overflow-hidden hover:border-deepTeal dark:hover:border-deepTeal/60 hover:shadow-md transition-all duration-150 flex flex-col h-full">
                         
-                        <div class="aspect-[4/3] p-3 flex items-center justify-center bg-gray-100 dark:bg-zinc-800 relative">
-                            <img src="<?= $brand['image'] ?>" alt="<?= $brand['brand_name'] ?>" class="w-12 h-12 md:w-16 md:h-16 object-contain transform group-hover:scale-110 transition-transform">
+                        <!-- Thumbnail Area -->
+                        <div class="aspect-square p-4 flex items-center justify-center bg-butter/40 dark:bg-darkSlate-canvas/60 relative border-b border-deepTeal/10 dark:border-darkSlate-border">
+                            <img src="<?= htmlspecialchars($brand['image']) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" 
+                                 class="w-14 h-14 sm:w-16 sm:h-16 object-contain transform group-hover:scale-105 transition-transform duration-150">
+                            <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-deepTeal/10 text-deepTeal dark:bg-deepTeal/25 dark:text-[#5ce1e6]">
+                                <?= count($brand['products']) ?> Paket
+                            </span>
                         </div>
                         
-                        <div class="p-2 md:p-3 flex-1 flex flex-col justify-between bg-white dark:bg-zinc-900 border-t-2 border-black dark:border-white">
-                            <div>
-                                <h3 class="font-black text-xs md:text-sm uppercase truncate tracking-tight mb-0.5"><?= $brand['brand_name'] ?></h3>
-                                <div class="text-[9px] md:text-[10px] font-bold text-gray-500 mb-2"><i class="fa-solid fa-layer-group"></i> <?= count($brand['products']) ?> Paket Tersedia</div>
+                        <!-- Details Area -->
+                        <div class="p-3 flex-1 flex flex-col justify-between">
+                            <div class="mb-2">
+                                <h3 class="font-bold text-xs sm:text-sm text-charcoal dark:text-white truncate" title="<?= htmlspecialchars($brand['brand_name']) ?>">
+                                    <?= htmlspecialchars($brand['brand_name']) ?>
+                                </h3>
+                                <div class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Mulai dari</div>
                             </div>
-                            <div class="bg-neoYellow dark:bg-neoBlue text-black w-full text-center py-1 brutal-border border-2 font-black text-[9px] md:text-[11px]">
-                                Rp <?= number_format($brand['min_price']) ?>
+                            
+                            <div class="flex items-center justify-between gap-1 pt-1 border-t border-gray-100 dark:border-darkSlate-border">
+                                <span class="text-xs sm:text-sm font-extrabold text-poppyCoral">
+                                    Rp <?= number_format($brand['min_price'], 0, ',', '.') ?>
+                                </span>
+                                <span class="w-6 h-6 rounded-md bg-poppyCoral/10 text-poppyCoral group-hover:bg-poppyCoral group-hover:text-white transition-colors flex items-center justify-center text-[10px]">
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </span>
                             </div>
                         </div>
 
@@ -303,88 +400,87 @@ if(isset($res_api['success']) && $res_api['success']) {
         </div>
     </main>
 
-    <footer class="bg-white dark:bg-neoDark brutal-border border-x-0 border-b-0 mt-auto">
-        <div class="max-w-7xl mx-auto px-4 md:px-8 py-8">
-            <div class="flex flex-col md:flex-row justify-between items-center gap-6 text-black dark:text-white">
-                <div class="text-center md:text-left flex-1">
-                    <div class="flex items-center justify-center md:justify-start gap-2 mb-1">
-                        <?php if($web_logo): ?>
-                            <img src="<?= $web_logo ?>" alt="Logo" class="h-6 object-contain">
-                        <?php endif; ?>
-                        <h2 class="text-2xl md:text-3xl font-black uppercase tracking-tighter"><?= $web_name ?></h2>
-                    </div>
-                    <p class="text-xs md:text-sm font-bold opacity-80 max-w-sm mx-auto md:mx-0 mt-1">Solusi cerdas buat lo yang mau hemat tapi tetep menikmati aplikasi favorit.</p>
-                </div>
-                <?php if($nomor_admin): ?>
-                <div class="text-center md:text-right shrink-0">
-                    <p class="font-black uppercase text-[10px] md:text-xs mb-1.5 tracking-widest">Ada Laporan?</p>
-                    <a href="https://wa.me/<?= $nomor_admin ?>" target="_blank" class="inline-flex items-center gap-2 bg-emerald-400 brutal-border text-black px-4 py-2 font-black shadow-brutal hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all uppercase text-sm md:text-base">
-                        <i class="fa-brands fa-whatsapp text-lg md:text-xl"></i> HUBUNGI CS
-                    </a>
-                </div>
-                <?php endif; ?>
-            </div>
-        </div>
-        <div class="bg-black text-white py-3 text-center text-[10px] md:text-xs font-black uppercase tracking-widest">
-            &copy; <?= date('Y') ?> <?= strtoupper($web_name) ?>. ALL RIGHTS RESERVED.
-        </div>
-    </footer>
-
-    <div id="productModal" class="fixed inset-0 z-[60] hidden">
-        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" id="modalBackdrop"></div>
-        <div class="absolute inset-0 flex items-center justify-center p-3">
-            <div class="bg-white dark:bg-neoDark brutal-border shadow-brutal-lg dark:shadow-brutal-lg-dark w-full max-w-lg flex flex-col max-h-[90vh]" id="modalPanel">
+    <!-- Product Selection Modal -->
+    <div id="productModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" id="modalBackdrop" onclick="closeModal()"></div>
+        <div class="fixed inset-0 flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden transition-all" id="modalPanel">
                 
-                <div class="p-3 md:p-4 border-b-2 border-black dark:border-white flex items-center justify-between bg-neoPink dark:bg-neoPink text-black">
+                <!-- Modal Header -->
+                <div class="p-4 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-canvas/80">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 bg-white brutal-border p-1">
-                             <img id="modalImg" src="" class="w-full h-full object-contain">
+                        <div class="w-11 h-11 rounded-xl bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border p-1.5 flex items-center justify-center shadow-sm">
+                            <img id="modalImg" src="" alt="Brand Icon" class="w-full h-full object-contain">
                         </div>
                         <div>
-                            <h2 id="modalTitle" class="text-base md:text-lg font-black uppercase tracking-tighter">Brand Name</h2>
-                            <div class="text-[9px] font-bold uppercase bg-black text-white px-2 py-0.5 inline-block border border-black mt-0.5">PILIH PAKET</div>
+                            <h2 id="modalTitle" class="text-base sm:text-lg font-bold text-charcoal dark:text-white leading-tight">Brand Name</h2>
+                            <div class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-deepTeal dark:text-[#38b2ac]">
+                                <i class="fa-solid fa-bolt text-poppyCoral"></i> Pengiriman Otomatis Real-Time
+                            </div>
                         </div>
                     </div>
-                    <button onclick="closeModal()" class="w-8 h-8 bg-white brutal-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all flex items-center justify-center text-sm"><i class="fa-solid fa-times"></i></button>
+                    <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-300 flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
                 </div>
 
-                <div class="p-3 md:p-5 overflow-y-auto custom-scrollbar flex-1">
+                <!-- Modal Body (Form) -->
+                <div class="p-4 sm:p-5 overflow-y-auto no-scrollbar flex-1 space-y-4">
                     <form id="buyForm" action="buy.php" method="POST">
-                        <div class="space-y-2 md:space-y-3 mb-5" id="variantContainer"></div>
-
-                        <div class="mb-5 flex gap-2">
-                            <input type="text" id="couponInput" name="coupon_code" placeholder="Kode Kupon (Opsional)" class="w-full bg-white dark:bg-zinc-900 brutal-border py-2 px-3 font-bold outline-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] focus:translate-x-[2px] focus:translate-y-[2px] transition-all text-xs uppercase">
-                            <button type="button" onclick="applyCoupon()" class="bg-neoGreen text-black brutal-border px-3 py-2 font-black text-[10px] md:text-xs uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all whitespace-nowrap">
-                                TERAPKAN
-                            </button>
+                        
+                        <!-- Variant Radio List -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">Pilih Paket Langganan</label>
+                            <div class="space-y-2" id="variantContainer"></div>
                         </div>
 
-                        <div class="bg-gray-100 dark:bg-zinc-800 brutal-border p-3 md:p-4 mb-5">
-                            <div class="flex items-center justify-between mb-3">
-                                <label class="font-black uppercase text-[10px] md:text-xs">Jumlah Akun <span class="block text-[9px] text-gray-500 font-bold normal-case mt-0.5" id="stockLabel">Stok: -</span></label>
-                                <div class="flex items-center gap-1.5">
-                                    <button type="button" onclick="updateQty(-1)" class="w-6 h-6 bg-white dark:bg-black brutal-border font-black text-xs shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none">-</button>
-                                    <input type="number" name="qty" id="qtyInput" value="1" min="1" readonly class="w-8 bg-transparent text-center font-black outline-none text-sm">
-                                    <button type="button" onclick="updateQty(1)" class="w-6 h-6 bg-neoYellow dark:bg-neoBlue dark:text-black brutal-border font-black text-xs shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none">+</button>
+                        <!-- Coupon Code -->
+                        <div class="pt-2">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">Kupon Promo (Opsional)</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="couponInput" name="coupon_code" placeholder="Ketik kode kupon..." 
+                                       class="flex-1 bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2 px-3 text-xs font-semibold uppercase text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal">
+                                <button type="button" onclick="applyCoupon()" 
+                                        class="px-4 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-colors">
+                                    Terapkan
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Quantity and WhatsApp -->
+                        <div class="bg-butter/50 dark:bg-darkSlate-canvas/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3.5 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="block text-xs font-bold text-charcoal dark:text-white">Jumlah Pesanan</span>
+                                    <span class="text-[10px] text-gray-500 dark:text-gray-400" id="stockLabel">Stok: -</span>
+                                </div>
+                                <div class="flex items-center gap-1.5 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg p-1 shadow-sm">
+                                    <button type="button" onclick="updateQty(-1)" class="w-7 h-7 rounded bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 text-charcoal dark:text-white font-bold text-xs flex items-center justify-center">-</button>
+                                    <input type="number" name="qty" id="qtyInput" value="1" min="1" readonly class="w-8 text-center font-bold text-xs bg-transparent outline-none">
+                                    <button type="button" onclick="updateQty(1)" class="w-7 h-7 rounded bg-deepTeal text-white hover:bg-deepTeal-hover font-bold text-xs flex items-center justify-center">+</button>
                                 </div>
                             </div>
-                            
+
                             <div>
-                                <label class="font-black uppercase text-[10px] md:text-xs block mb-1.5">No. WhatsApp</label>
+                                <label class="block text-xs font-bold text-charcoal dark:text-white mb-1">Nomor WhatsApp (Untuk Bukti & Akun)</label>
                                 <div class="relative">
-                                    <span class="absolute left-3 top-2.5 font-black text-gray-500 text-xs">62</span>
-                                    <input type="number" name="wa" required placeholder="812xxxx" class="w-full bg-white dark:bg-zinc-900 brutal-border py-2 pl-8 pr-3 font-bold outline-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-none dark:focus:shadow-none transition-all text-xs md:text-sm">
+                                    <span class="absolute left-3 top-2.5 text-xs font-bold text-gray-400">62</span>
+                                    <input type="number" name="wa" required placeholder="8123456789" 
+                                           class="w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2 pl-9 pr-3 text-xs font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal">
                                 </div>
                             </div>
                         </div>
 
-                        <div class="mt-3 pt-2 flex items-center justify-between">
+                        <!-- Total & Submit -->
+                        <div class="pt-3 border-t border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between gap-3">
                             <div>
-                                <div class="text-[9px] font-black uppercase mb-0.5">TOTAL BAYAR</div>
-                                <div class="text-lg md:text-xl font-black" id="totalPrice">Rp 0</div>
+                                <div class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase">Total Pembayaran</div>
+                                <div class="text-base sm:text-xl font-extrabold text-poppyCoral" id="totalPrice">Rp 0</div>
                             </div>
-                            <button type="submit" id="btnBeli" disabled class="bg-neoBlue dark:bg-neoYellow text-black px-4 md:px-6 py-2.5 brutal-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] font-black uppercase hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none text-xs md:text-sm">
-                                CHECKOUT <i class="fa-solid fa-bolt ml-1"></i>
+                            <button type="submit" id="btnBeli" disabled 
+                                    class="px-5 py-2.5 rounded-lg bg-poppyCoral hover:bg-poppyCoral-hover disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md transition-all flex items-center gap-1.5">
+                                <span>Beli Sekarang</span>
+                                <i class="fa-solid fa-arrow-right text-xs"></i>
                             </button>
                         </div>
                     </form>
@@ -393,44 +489,74 @@ if(isset($res_api['success']) && $res_api['success']) {
         </div>
     </div>
 
+    <!-- Footer -->
+    <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                
+                <!-- Brand Info -->
+                <div class="text-center md:text-left">
+                    <div class="flex items-center justify-center md:justify-start gap-2 mb-2">
+                        <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 object-contain dark:hidden">
+                        <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 object-contain hidden dark:block">
+                    </div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 max-w-md">
+                        Platform penyedia produk digital terpercaya dengan sistem otomatisasi Dual-Wing Synergy. Cepat, aman, legal, dan bergaransi penuh.
+                    </p>
+                </div>
+
+                <!-- CS / Help Button -->
+                <?php if($nomor_admin): ?>
+                <div class="text-center md:text-right">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Butuh Bantuan Cepat?</div>
+                    <a href="https://wa.me/<?= htmlspecialchars($nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold shadow-sm transition-all">
+                        <i class="fa-brands fa-whatsapp text-sm"></i> Hubungi Customer Service
+                    </a>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Copyright & Mandatory Original Author Attribution -->
+        <div class="border-t border-gray-100 dark:border-darkSlate-border py-4 text-center text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+            <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+                <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
+                <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
+            </div>
+        </div>
+    </footer>
+
     <?php if($error_msg): ?>
     <script>
-        Swal.fire({ icon: 'error', title: 'Error!', text: '<?= $error_msg ?>', confirmButtonColor: '#000', customClass: { popup: 'brutal-border rounded-none shadow-brutal' } });
+        Swal.fire({
+            icon: 'error',
+            title: 'Pesanan Tidak Ditemukan',
+            text: '<?= htmlspecialchars($error_msg, ENT_QUOTES) ?>',
+            confirmButtonColor: '#0E9594'
+        });
     </script>
     <?php endif; ?>
 
+    <!-- Scripts: Smooth Theme Toggle, Modal & AJAX -->
     <script>
+        // Smooth 2-State Theme Toggle (Light / Dark)
         function updateThemeIcon() {
             const icon = document.getElementById('themeIcon');
             if (!icon) return;
-            if (localStorage.theme === 'dark') {
-                icon.className = 'fa-solid fa-moon text-xs';
-            } else if (localStorage.theme === 'system') {
-                icon.className = 'fa-solid fa-desktop text-xs';
-            } else {
-                icon.className = 'fa-solid fa-sun text-xs';
-            }
+            const isDark = document.documentElement.classList.contains('dark');
+            icon.className = isDark ? 'fa-solid fa-sun text-sm text-amber-300' : 'fa-solid fa-moon text-sm text-deepTeal';
         }
 
         function toggleTheme() {
-            if (localStorage.theme === 'light') {
-                localStorage.theme = 'dark';
-            } else if (localStorage.theme === 'dark') {
-                localStorage.theme = 'system';
-            } else {
-                localStorage.theme = 'light';
-            }
-            
-            if (localStorage.theme === 'dark' || (localStorage.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.theme = isDark ? 'dark' : 'light';
             updateThemeIcon();
         }
         
         document.addEventListener('DOMContentLoaded', updateThemeIcon);
 
+        // Modal and Product Purchasing Logic
         const modal = document.getElementById('productModal');
         const variantContainer = document.getElementById('variantContainer');
         const totalPriceEl = document.getElementById('totalPrice');
@@ -438,32 +564,39 @@ if(isset($res_api['success']) && $res_api['success']) {
         const qtyInput = document.getElementById('qtyInput');
         const btnBeli = document.getElementById('btnBeli');
         
-        let selectedPrice = 0; let maxStock = 0;
+        let selectedPrice = 0; 
+        let maxStock = 0;
         let activeCoupon = null;
 
         function openProductModal(brandName, brandImg, products) {
             document.getElementById('modalTitle').innerText = brandName;
             document.getElementById('modalImg').src = brandImg;
-            variantContainer.innerHTML = ''; totalPriceEl.innerText = 'Rp 0';
-            stockLabel.innerText = 'Stok: -'; qtyInput.value = 1; selectedPrice = 0; maxStock = 0; btnBeli.disabled = true;
-            document.getElementById('couponInput').value = ''; activeCoupon = null;
+            variantContainer.innerHTML = ''; 
+            totalPriceEl.innerText = 'Rp 0';
+            stockLabel.innerText = 'Stok: -'; 
+            qtyInput.value = 1; 
+            selectedPrice = 0; 
+            maxStock = 0; 
+            btnBeli.disabled = true;
+            document.getElementById('couponInput').value = ''; 
+            activeCoupon = null;
 
             products.forEach(item => {
                 const priceFmt = new Intl.NumberFormat('id-ID').format(item.price_jual);
                 const html = `
-                <label class="cursor-pointer group block relative">
-                    <input type="radio" name="sid" value="${item.id}" class="peer sr-only service-radio" data-price="${item.price_jual}" data-stock="${item.stock}" onchange="selectVariant(this)">
-                    <div class="p-3 bg-white dark:bg-zinc-900 brutal-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] transition-all relative">
-                        <div class="flex items-start justify-between mb-1">
-                            <div class="pr-5">
-                                <div class="font-black text-xs md:text-sm uppercase">${item.name}</div>
-                                <div class="text-[9px] md:text-[10px] font-bold text-gray-500 dark:text-gray-400 mt-1">${item.description}</div>
+                <label class="cursor-pointer block relative">
+                    <input type="radio" name="sid" value="${item.id}" class="peer sr-only" data-price="${item.price_jual}" data-stock="${item.stock}" onchange="selectVariant(this)">
+                    <div class="p-3 rounded-xl bg-white dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border peer-checked:border-deepTeal peer-checked:ring-2 peer-checked:ring-deepTeal/30 hover:border-deepTeal transition-all shadow-sm">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex-1">
+                                <div class="font-bold text-xs sm:text-sm text-charcoal dark:text-white">${item.name}</div>
+                                <div class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">${item.description}</div>
                             </div>
-                            <div class="w-4 h-4 md:w-5 md:h-5 border-2 border-black dark:border-white flex items-center justify-center bg-white absolute right-3 top-3">
-                                <i class="fa-solid fa-check text-black text-[9px] hidden check-icon"></i>
+                            <div class="text-right shrink-0">
+                                <div class="text-xs sm:text-sm font-extrabold text-poppyCoral">Rp ${priceFmt}</div>
+                                <div class="text-[9px] font-semibold text-gray-400">Sisa ${item.stock}</div>
                             </div>
                         </div>
-                        <div class="text-xs md:text-sm font-black mt-2">Rp${priceFmt}</div>
                     </div>
                 </label>`;
                 variantContainer.innerHTML += html;
@@ -474,28 +607,44 @@ if(isset($res_api['success']) && $res_api['success']) {
         }
 
         function closeModal() {
-            modal.classList.add('hidden'); document.body.style.overflow = '';
+            modal.classList.add('hidden'); 
+            document.body.style.overflow = '';
         }
 
         function selectVariant(radio) {
             selectedPrice = parseInt(radio.getAttribute('data-price'));
             maxStock = parseInt(radio.getAttribute('data-stock'));
-            qtyInput.value = 1; stockLabel.innerText = 'Stok: ' + maxStock;
+            qtyInput.value = 1; 
+            stockLabel.innerText = 'Stok Tersedia: ' + maxStock;
             
             if(activeCoupon) {
                 document.getElementById('couponInput').value = '';
                 activeCoupon = null;
             }
             
-            calculateTotal(); btnBeli.disabled = false;
+            calculateTotal(); 
+            btnBeli.disabled = false;
         }
 
         function updateQty(val) {
             if(selectedPrice === 0) return;
-            let current = parseInt(qtyInput.value); let next = current + val;
+            let current = parseInt(qtyInput.value); 
+            let next = current + val;
             if(next < 1) next = 1;
-            if(next > maxStock) { next = maxStock; Swal.fire({ icon: 'warning', title: 'Stok Habis', text: 'Sisa ' + maxStock, toast: true, position: 'top', showConfirmButton: false, timer: 2000, customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'} }); }
-            qtyInput.value = next; calculateTotal();
+            if(next > maxStock) { 
+                next = maxStock; 
+                Swal.fire({ 
+                    icon: 'warning', 
+                    title: 'Batas Stok Tercapai', 
+                    text: 'Maksimal stok saat ini adalah ' + maxStock, 
+                    toast: true, 
+                    position: 'top-end', 
+                    showConfirmButton: false, 
+                    timer: 2000 
+                }); 
+            }
+            qtyInput.value = next; 
+            calculateTotal();
         }
 
         async function applyCoupon() {
@@ -503,7 +652,9 @@ if(isset($res_api['success']) && $res_api['success']) {
             const subtotal = selectedPrice * parseInt(qtyInput.value);
             
             if(!code || selectedPrice === 0) {
-                activeCoupon = null; calculateTotal(); return;
+                activeCoupon = null; 
+                calculateTotal(); 
+                return;
             }
 
             const fd = new FormData();
@@ -511,7 +662,12 @@ if(isset($res_api['success']) && $res_api['success']) {
             fd.append('code', code);
             fd.append('total', subtotal);
 
-            Swal.fire({ title: 'Mengecek...', allowOutsideClick: false, showConfirmButton: false, didOpen: () => { Swal.showLoading(); } });
+            Swal.fire({ 
+                title: 'Mengecek kupon...', 
+                allowOutsideClick: false, 
+                showConfirmButton: false, 
+                didOpen: () => { Swal.showLoading(); } 
+            });
 
             try {
                 const res = await fetch('index.php', { method: 'POST', body: fd });
@@ -519,12 +675,28 @@ if(isset($res_api['success']) && $res_api['success']) {
                 
                 if(data.success) {
                     activeCoupon = data.data;
-                    Swal.fire({icon:'success', title:'Valid!', text:'Diskon diterapkan.', toast:true, position:'top-end', showConfirmButton:false, timer:2000, customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'}});
+                    Swal.fire({
+                        icon:'success', 
+                        title:'Kupon Valid!', 
+                        text:'Potongan harga berhasil diterapkan.', 
+                        toast:true, 
+                        position:'top-end', 
+                        showConfirmButton:false, 
+                        timer:2000
+                    });
                     calculateTotal();
                 } else {
                     activeCoupon = null;
                     calculateTotal();
-                    Swal.fire({icon:'error', title:'Gagal', text:data.msg, toast:true, position:'top-end', showConfirmButton:false, timer:3000, customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'}});
+                    Swal.fire({
+                        icon:'error', 
+                        title:'Gagal Menerapkan Kupon', 
+                        text:data.msg, 
+                        toast:true, 
+                        position:'top-end', 
+                        showConfirmButton:false, 
+                        timer:3000
+                    });
                 }
             } catch(e) {
                 Swal.close();
@@ -542,7 +714,15 @@ if(isset($res_api['success']) && $res_api['success']) {
                 } else {
                     activeCoupon = null; 
                     document.getElementById('couponInput').value = '';
-                    Swal.fire({icon:'warning', title:'Batal', text:'Order kurang dari minimal!', toast:true, position:'top-end', showConfirmButton:false, timer:3000, customClass: {popup: 'brutal-border rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'}});
+                    Swal.fire({
+                        icon:'warning', 
+                        title:'Syarat Tidak Terpenuhi', 
+                        text:'Total belanja kurang dari minimal kupon!', 
+                        toast:true, 
+                        position:'top-end', 
+                        showConfirmButton:false, 
+                        timer:3000
+                    });
                 }
             }
             
@@ -550,7 +730,7 @@ if(isset($res_api['success']) && $res_api['success']) {
             let html = `Rp ${new Intl.NumberFormat('id-ID').format(finalTotal)}`;
             
             if(discount > 0) {
-                html = `<span class="text-xs text-gray-400 line-through mr-1.5">Rp ${new Intl.NumberFormat('id-ID').format(subtotal)}</span>` + html;
+                html = `<span class="text-xs text-gray-400 line-through mr-1.5 font-normal">Rp ${new Intl.NumberFormat('id-ID').format(subtotal)}</span>` + html;
             }
             
             totalPriceEl.innerHTML = html;
@@ -560,9 +740,9 @@ if(isset($res_api['success']) && $res_api['success']) {
             document.querySelectorAll('.cat-btn').forEach(btn => {
                 const active = btn.dataset.cat === cat;
                 if(active) {
-                    btn.className = `cat-btn active bg-black text-white dark:bg-white dark:text-black brutal-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] whitespace-nowrap px-4 py-1.5 font-black uppercase text-xs md:text-sm transition-all`;
+                    btn.className = 'cat-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white shadow-sm';
                 } else {
-                    btn.className = `cat-btn bg-white dark:bg-zinc-800 brutal-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] whitespace-nowrap px-4 py-1.5 font-black uppercase text-xs md:text-sm transition-all`;
+                    btn.className = 'cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-white dark:bg-darkSlate-card text-charcoal dark:text-gray-300 border border-deepTeal/15 dark:border-darkSlate-border hover:border-deepTeal hover:text-deepTeal shadow-sm';
                 }
             });
             document.querySelectorAll('.card-item').forEach(card => {
@@ -572,12 +752,32 @@ if(isset($res_api['success']) && $res_api['success']) {
 
         document.getElementById('buyForm').addEventListener('submit', function(e) {
             e.preventDefault();
-            Swal.fire({ title: 'Tunggu Bro...', allowOutsideClick: false, showConfirmButton: false, customClass: {popup: 'brutal-border rounded-none shadow-brutal'}, didOpen: () => { Swal.showLoading(); } });
+            Swal.fire({ 
+                title: 'Menyiapkan Pesanan...', 
+                allowOutsideClick: false, 
+                showConfirmButton: false, 
+                didOpen: () => { Swal.showLoading(); } 
+            });
             fetch('buy.php', { method: 'POST', body: new FormData(this) })
             .then(res => res.json()).then(data => {
-                if(data.success) window.location.href = 'pay?trx=' + data.trx;
-                else Swal.fire({ icon: 'error', title: 'Gagal', text: data.message, confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-brutal'} });
-            }).catch(err => Swal.fire({ icon: 'error', title: 'Error', text: 'Koneksi error.', customClass: {popup: 'brutal-border rounded-none shadow-brutal'} }));
+                if(data.success) {
+                    window.location.href = 'pay?trx=' + data.trx;
+                } else {
+                    Swal.fire({ 
+                        icon: 'error', 
+                        title: 'Pesanan Gagal', 
+                        text: data.message, 
+                        confirmButtonColor: '#0E9594' 
+                    });
+                }
+            }).catch(err => {
+                Swal.fire({ 
+                    icon: 'error', 
+                    title: 'Kesalahan Sistem', 
+                    text: 'Tidak dapat terhubung ke server. Silakan coba lagi.',
+                    confirmButtonColor: '#0E9594' 
+                });
+            });
         });
     </script>
 </body>

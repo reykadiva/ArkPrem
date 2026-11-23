@@ -9,3 +9,9 @@ error_log
 
 # License file
 LICENSE.txt
+
+# Agent internal files & skills
+.agents/
+AGENTS.md
+skills-lock.json
+

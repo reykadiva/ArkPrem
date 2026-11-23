@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="symbol-title">
+  <title id="symbol-title">ArkPrem Logo Symbol - Dual-Wing Synergy</title>
+  <!-- Left Wing (Deep Teal): Soaring arrow facet -->
+  <path fill="#0E9594" d="
+    M 120,24
+    L 34,173
+    H 74
+    V 230
+    H 110
+    V 175
+    L 134,133
+    H 108
+    L 120,24
+    Z
+  "/>
+  <!-- Right Wing (Poppy Coral): Energetic arrow facet -->
+  <path fill="#ED5535" d="
+    M 136,24
+    L 124,115
+    H 150
+    L 126,157
+    V 230
+    H 182
+    V 173
+    H 222
+    Z
+  "/>
+</svg>

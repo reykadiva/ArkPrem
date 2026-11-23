@@ -37,6 +37,10 @@ jobs:
             --exclude-glob .git/** \
             --exclude-glob .github/ \
             --exclude-glob .github/** \
+            --exclude-glob .agents/ \
+            --exclude-glob .agents/** \
+            --exclude-glob AGENTS.md \
+            --exclude-glob skills-lock.json \
             --exclude-glob config.php \
             --exclude-glob cron_depo.php \
             --exclude-glob cron_ord.php \

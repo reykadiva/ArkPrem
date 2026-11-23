@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="symbol-small-title">
+  <title id="symbol-small-title">ArkPrem Logo Symbol - Small Size Optical Cut</title>
+  <!-- Left Wing (Deep Teal) -->
+  <path fill="#0E9594" d="
+    M 116,24
+    L 30,173
+    H 72
+    V 230
+    H 108
+    V 175
+    L 132,133
+    H 106
+    L 116,24
+    Z
+  "/>
+  <!-- Right Wing (Poppy Coral) -->
+  <path fill="#ED5535" d="
+    M 140,24
+    L 126,115
+    H 152
+    L 128,157
+    V 230
+    H 184
+    V 173
+    H 226
+    Z
+  "/>
+</svg>
