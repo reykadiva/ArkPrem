@@ -10,11 +10,23 @@
  */
 require 'config.php';
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 // Jika sudah login reseller dan akun aktif, arahkan langsung ke index.php
 if (isset($_SESSION['reseller_id'])) {
     $r_id = (int)$_SESSION['reseller_id'];
-    $check = mysqli_query($conn, "SELECT id, status FROM resellers WHERE id='$r_id' LIMIT 1");
-    $r_data = mysqli_fetch_assoc($check);
+    $r_data = null;
+    try {
+        $check = mysqli_query($conn, "SELECT id, status FROM resellers WHERE id='$r_id' LIMIT 1");
+        if ($check) {
+            $r_data = mysqli_fetch_assoc($check);
+        }
+    } catch (Throwable $e) {
+        error_log("Login session check error: " . $e->getMessage());
+    }
+
     if ($r_data && $r_data['status'] === 'active') {
         header("Location: index.php");
         exit;
@@ -38,8 +50,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error_login = "Harap masukkan username dan password.";
     } else {
         $u_esc = mysqli_real_escape_string($conn, $username);
-        $q_u = mysqli_query($conn, "SELECT * FROM resellers WHERE username='$u_esc' LIMIT 1");
-        $reseller = mysqli_fetch_assoc($q_u);
+        $reseller = null;
+        try {
+            $q_u = mysqli_query($conn, "SELECT * FROM resellers WHERE username='$u_esc' LIMIT 1");
+            if ($q_u) {
+                $reseller = mysqli_fetch_assoc($q_u);
+            }
+        } catch (Throwable $e) {
+            error_log("Login query error: " . $e->getMessage());
+        }
 
         if ($reseller && password_verify($password, $reseller['password'])) {
             if ($reseller['status'] === 'active') {
@@ -131,7 +150,7 @@ $nomor_admin = $settings['nomor_admin'] ?? '';
 
             <?php if($error_login): ?>
             <div class="mb-5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2.5">
-                <i class="fa-solid fa-triangle-exemption text-sm shrink-0"></i>
+                <i class="fa-solid fa-triangle-exclamation text-sm shrink-0"></i>
                 <span><?= htmlspecialchars($error_login) ?></span>
             </div>
             <?php endif; ?>

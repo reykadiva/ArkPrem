@@ -1,34 +1,43 @@
 <?php
 require 'config.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 $alert = null; 
 
 // ============================================================
-// 0. AUTO CREATE TABLE KUPON (PENTING BIAR GA ERROR)
+// 0. AUTO CREATE TABLE KUPON & RESELLERS (PENTING BIAR GA ERROR)
 // ============================================================
-mysqli_query($conn, "CREATE TABLE IF NOT EXISTS coupons (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    code VARCHAR(50) UNIQUE,
-    discount_percent INT,
-    max_discount DOUBLE,
-    min_order DOUBLE,
-    quota INT,
-    expired_at DATE,
-    status ENUM('active', 'inactive') DEFAULT 'active'
-)");
+try {
+    mysqli_query($conn, "CREATE TABLE IF NOT EXISTS coupons (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(50) UNIQUE,
+        discount_percent INT,
+        max_discount DOUBLE,
+        min_order DOUBLE,
+        quota INT,
+        expired_at DATE,
+        status ENUM('active', 'inactive') DEFAULT 'active'
+    )");
 
-mysqli_query($conn, "CREATE TABLE IF NOT EXISTS resellers (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    username VARCHAR(50) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    whatsapp VARCHAR(25) NOT NULL,
-    status ENUM('active', 'inactive') DEFAULT 'active',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)");
+    mysqli_query($conn, "CREATE TABLE IF NOT EXISTS resellers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        username VARCHAR(50) NOT NULL UNIQUE,
+        password VARCHAR(255) NOT NULL,
+        whatsapp VARCHAR(25) NOT NULL,
+        status ENUM('active', 'inactive') DEFAULT 'active',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )");
 
-$col_check = mysqli_query($conn, "SHOW COLUMNS FROM transactions LIKE 'reseller_id'");
-if (mysqli_num_rows($col_check) == 0) {
-    mysqli_query($conn, "ALTER TABLE transactions ADD COLUMN reseller_id INT NULL AFTER coupon_used");
+    $col_check = mysqli_query($conn, "SHOW COLUMNS FROM transactions LIKE 'reseller_id'");
+    if ($col_check && mysqli_num_rows($col_check) == 0) {
+        mysqli_query($conn, "ALTER TABLE transactions ADD COLUMN reseller_id INT NULL");
+    }
+} catch (Throwable $e) {
+    error_log("Admin auto-migration warning: " . $e->getMessage());
 }
 
 // ============================================================

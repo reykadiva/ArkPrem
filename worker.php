@@ -3,6 +3,61 @@ require 'config.php';
 header('Content-Type: application/json');
 error_reporting(0);
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// Fallback jika config.php di server belum terupdate fungsi check_reseller_auth
+if (!function_exists('check_reseller_auth')) {
+    function check_reseller_auth($is_ajax = false) {
+        global $conn;
+        
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        if (!isset($_SESSION['reseller_id'])) {
+            if ($is_ajax) {
+                http_response_code(401);
+                echo json_encode(['success' => false, 'message' => 'Sesi berakhir atau Anda belum login. Silakan login kembali.', 'status' => 'UNAUTHORIZED']);
+                exit;
+            } else {
+                header("Location: login.php");
+                exit;
+            }
+        }
+
+        $reseller_id = (int)$_SESSION['reseller_id'];
+        $reseller = null;
+        try {
+            $q_reseller = mysqli_query($conn, "SELECT id, name, username, whatsapp, status FROM resellers WHERE id='$reseller_id' LIMIT 1");
+            if ($q_reseller) {
+                $reseller = mysqli_fetch_assoc($q_reseller);
+            }
+        } catch (Throwable $e) {
+            error_log("Reseller auth query error: " . $e->getMessage());
+        }
+
+        if (!$reseller || $reseller['status'] !== 'active') {
+            unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name']);
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_destroy();
+            }
+
+            if ($is_ajax) {
+                http_response_code(401);
+                echo json_encode(['success' => false, 'message' => 'Akun reseller Anda dinonaktifkan atau tidak ditemukan.', 'status' => 'UNAUTHORIZED']);
+                exit;
+            } else {
+                header("Location: login.php?error=inactive");
+                exit;
+            }
+        }
+
+        return $reseller;
+    }
+}
+
 // ==============================================
 // STRICT RESELLER AUTHENTICATION CHECK
 // ==============================================
