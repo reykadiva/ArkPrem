@@ -13,24 +13,36 @@ jobs:
       - name: 🚚 Checkout code
         uses: actions/checkout@v4
 
-      - name: 📂 Sync files via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          server-dir: /
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
-            config.php
-            cron_depo.php
-            cron_ord.php
-            worker.php
-            php.ini
-            _cron_orders.lock
-            debug_log.txt
-            error_log
-            LICENSE.txt
+      - name: 📦 Install lftp
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lftp
+
+      - name: 📂 Sync files via lftp
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          lftp <<EOF
+          set ftp:use-epsv false
+          set ssl:verify-certificate no
+          open "$FTP_SERVER"
+          user "$FTP_USERNAME" "$FTP_PASSWORD"
+          mirror --reverse --verbose \
+            --exclude-glob .git/ \
+            --exclude-glob .git/** \
+            --exclude-glob .github/ \
+            --exclude-glob .github/** \
+            --exclude-glob config.php \
+            --exclude-glob cron_depo.php \
+            --exclude-glob cron_ord.php \
+            --exclude-glob worker.php \
+            --exclude-glob php.ini \
+            --exclude-glob _cron_orders.lock \
+            --exclude-glob debug_log.txt \
+            --exclude-glob error_log \
+            --exclude-glob LICENSE.txt \
+            ./ /
+          quit
+          EOF
