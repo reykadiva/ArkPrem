@@ -425,60 +425,72 @@ if(isset($res_api['success']) && $res_api['success']) {
                 </div>
 
                 <!-- Modal Body (Form) -->
-                <div class="p-4 sm:p-5 overflow-y-auto no-scrollbar flex-1 space-y-4">
+                <div class="p-5 sm:p-6 overflow-y-auto no-scrollbar flex-1">
                     <form id="buyForm" action="buy.php" method="POST">
                         
-                        <!-- Variant Radio List -->
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">Pilih Paket Langganan</label>
-                            <div class="space-y-2" id="variantContainer"></div>
+                        <!-- 1. Variant Radio List -->
+                        <div class="mb-5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2.5">
+                                Pilih Paket Langganan
+                            </label>
+                            <div class="space-y-2.5" id="variantContainer"></div>
                         </div>
 
-                        <!-- Coupon Code -->
-                        <div class="pt-2">
-                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">Kupon Promo (Opsional)</label>
-                            <div class="flex gap-2">
-                                <input type="text" id="couponInput" name="coupon_code" placeholder="Ketik kode kupon..." 
-                                       class="flex-1 bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2 px-3 text-xs font-semibold uppercase text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal">
+                        <!-- 2. Kupon Promo -->
+                        <div class="mb-5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+                                Kupon Promo (Opsional)
+                            </label>
+                            <div class="flex items-center gap-2.5">
+                                <div class="relative flex-1">
+                                    <input type="text" id="couponInput" name="coupon_code" placeholder="Ketik kode kupon..." 
+                                           class="w-full h-11 bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-xl px-3.5 text-xs font-semibold uppercase text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
+                                </div>
                                 <button type="button" onclick="applyCoupon()" 
-                                        class="px-4 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-colors">
+                                        class="h-11 px-5 rounded-xl bg-deepTeal hover:bg-deepTeal-hover active:scale-[0.98] text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center shrink-0">
                                     Terapkan
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Quantity and WhatsApp -->
-                        <div class="bg-butter/50 dark:bg-darkSlate-canvas/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-xl p-3.5 space-y-3">
-                            <div class="flex items-center justify-between">
+                        <!-- 3. Quantity & WhatsApp Box (16px-20px separated) -->
+                        <div class="bg-butter/50 dark:bg-darkSlate-canvas/80 border border-deepTeal/15 dark:border-darkSlate-border rounded-2xl p-4 sm:p-5 mb-6 space-y-4 shadow-sm">
+                            
+                            <!-- Row: Jumlah Pesanan -->
+                            <div class="flex items-center justify-between pb-3.5 border-b border-deepTeal/10 dark:border-darkSlate-border">
                                 <div>
                                     <span class="block text-xs font-bold text-charcoal dark:text-white">Jumlah Pesanan</span>
-                                    <span class="text-[10px] text-gray-500 dark:text-gray-400" id="stockLabel">Stok: -</span>
+                                    <span class="text-[11px] font-medium text-gray-500 dark:text-gray-400 mt-0.5" id="stockLabel">Stok Tersedia: -</span>
                                 </div>
-                                <div class="flex items-center gap-1.5 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg p-1 shadow-sm">
-                                    <button type="button" onclick="updateQty(-1)" class="w-7 h-7 rounded bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 text-charcoal dark:text-white font-bold text-xs flex items-center justify-center">-</button>
-                                    <input type="number" name="qty" id="qtyInput" value="1" min="1" readonly class="w-8 text-center font-bold text-xs bg-transparent outline-none">
-                                    <button type="button" onclick="updateQty(1)" class="w-7 h-7 rounded bg-deepTeal text-white hover:bg-deepTeal-hover font-bold text-xs flex items-center justify-center">+</button>
+                                <div class="flex items-center gap-1.5 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-xl p-1 shadow-sm">
+                                    <button type="button" onclick="updateQty(-1)" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-gray-700 text-charcoal dark:text-white font-bold text-sm flex items-center justify-center transition-colors focus:outline-none">-</button>
+                                    <input type="number" name="qty" id="qtyInput" value="1" min="1" readonly class="w-9 text-center font-bold text-xs sm:text-sm bg-transparent outline-none">
+                                    <button type="button" onclick="updateQty(1)" class="w-8 h-8 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white font-bold text-sm flex items-center justify-center transition-colors focus:outline-none">+</button>
                                 </div>
                             </div>
 
+                            <!-- Row: Nomor WhatsApp -->
                             <div>
-                                <label class="block text-xs font-bold text-charcoal dark:text-white mb-1">Nomor WhatsApp (Untuk Bukti & Akun)</label>
+                                <label class="block text-xs font-bold text-charcoal dark:text-white mb-2">
+                                    Nomor WhatsApp <span class="text-[11px] font-normal text-gray-500 dark:text-gray-400">(Untuk konfirmasi & akun)</span>
+                                </label>
                                 <div class="relative">
-                                    <span class="absolute left-3 top-2.5 text-xs font-bold text-gray-400">62</span>
+                                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 dark:text-gray-500 select-none">+62</span>
                                     <input type="number" name="wa" required placeholder="8123456789" 
-                                           class="w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-lg py-2 pl-9 pr-3 text-xs font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal">
+                                           class="w-full h-11 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-12 pr-3.5 text-xs sm:text-sm font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
                                 </div>
                             </div>
+
                         </div>
 
-                        <!-- Total & Submit -->
-                        <div class="pt-3 border-t border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between gap-3">
+                        <!-- 4. Total & Submit (Border-t and clean spacing) -->
+                        <div class="pt-4 border-t border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between gap-4">
                             <div>
-                                <div class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase">Total Pembayaran</div>
-                                <div class="text-base sm:text-xl font-extrabold text-poppyCoral" id="totalPrice">Rp 0</div>
+                                <div class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Pembayaran</div>
+                                <div class="text-lg sm:text-2xl font-extrabold text-poppyCoral tracking-tight font-mono" id="totalPrice">Rp 0</div>
                             </div>
                             <button type="submit" id="btnBeli" disabled 
-                                    class="px-5 py-2.5 rounded-lg bg-poppyCoral hover:bg-poppyCoral-hover disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md transition-all flex items-center gap-1.5">
+                                    class="h-11 px-6 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center gap-2">
                                 <span>Beli Sekarang</span>
                                 <i class="fa-solid fa-arrow-right text-xs"></i>
                             </button>
@@ -573,7 +585,7 @@ if(isset($res_api['success']) && $res_api['success']) {
             document.getElementById('modalImg').src = brandImg;
             variantContainer.innerHTML = ''; 
             totalPriceEl.innerText = 'Rp 0';
-            stockLabel.innerText = 'Stok: -'; 
+            stockLabel.innerText = 'Stok Tersedia: -'; 
             qtyInput.value = 1; 
             selectedPrice = 0; 
             maxStock = 0; 
@@ -581,26 +593,54 @@ if(isset($res_api['success']) && $res_api['success']) {
             document.getElementById('couponInput').value = ''; 
             activeCoupon = null;
 
+            if (!products || products.length === 0) return;
+
+            // Cari varian pertama yang memiliki stok > 0, jika tidak ada pakai produk pertama
+            const firstAvail = products.find(p => parseInt(p.stock) > 0) || products[0];
+
             products.forEach(item => {
+                const isSelected = firstAvail && (item.id === firstAvail.id);
+                const isOutOfStock = parseInt(item.stock) < 1;
                 const priceFmt = new Intl.NumberFormat('id-ID').format(item.price_jual);
+                
                 const html = `
-                <label class="cursor-pointer block relative">
-                    <input type="radio" name="sid" value="${item.id}" class="peer sr-only" data-price="${item.price_jual}" data-stock="${item.stock}" onchange="selectVariant(this)">
-                    <div class="p-3 rounded-xl bg-white dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border peer-checked:border-deepTeal peer-checked:ring-2 peer-checked:ring-deepTeal/30 hover:border-deepTeal transition-all shadow-sm">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="flex-1">
-                                <div class="font-bold text-xs sm:text-sm text-charcoal dark:text-white">${item.name}</div>
-                                <div class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">${item.description}</div>
+                <label class="cursor-pointer block relative ${isOutOfStock ? 'opacity-60 cursor-not-allowed' : ''}">
+                    <input type="radio" name="sid" value="${item.id}" class="peer sr-only" 
+                           data-price="${item.price_jual}" data-stock="${item.stock}" 
+                           ${isSelected ? 'checked' : ''} 
+                           ${isOutOfStock ? 'disabled' : ''} 
+                           onchange="selectVariant(this)">
+                    <div class="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border peer-checked:border-deepTeal peer-checked:ring-2 peer-checked:ring-deepTeal/25 peer-checked:bg-deepTeal/[0.04] dark:peer-checked:bg-deepTeal/10 hover:border-deepTeal transition-all shadow-sm">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-500 peer-checked:border-deepTeal peer-checked:bg-deepTeal flex items-center justify-center shrink-0 transition-colors">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-white opacity-0 peer-checked:opacity-100 transition-opacity"></div>
+                                    </div>
+                                    <span class="font-bold text-xs sm:text-sm text-charcoal dark:text-white truncate">${item.name}</span>
+                                </div>
+                                <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1 pl-6 leading-relaxed">${item.description}</div>
                             </div>
                             <div class="text-right shrink-0">
-                                <div class="text-xs sm:text-sm font-extrabold text-poppyCoral">Rp ${priceFmt}</div>
-                                <div class="text-[9px] font-semibold text-gray-400">Sisa ${item.stock}</div>
+                                <div class="text-xs sm:text-sm font-extrabold text-poppyCoral font-mono">Rp ${priceFmt}</div>
+                                <div class="text-[10px] font-semibold ${item.stock > 0 ? 'text-gray-400' : 'text-red-500'} mt-0.5">
+                                    ${item.stock > 0 ? 'Sisa ' + item.stock : 'Stok Habis'}
+                                </div>
                             </div>
                         </div>
                     </div>
                 </label>`;
                 variantContainer.innerHTML += html;
             });
+
+            // Otomatis pilih varian pertama yang tersedia
+            if (firstAvail) {
+                const targetRadio = variantContainer.querySelector(`input[value="${firstAvail.id}"]`);
+                if (targetRadio) {
+                    targetRadio.checked = true;
+                    selectVariant(targetRadio);
+                }
+            }
 
             modal.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
@@ -612,8 +652,8 @@ if(isset($res_api['success']) && $res_api['success']) {
         }
 
         function selectVariant(radio) {
-            selectedPrice = parseInt(radio.getAttribute('data-price'));
-            maxStock = parseInt(radio.getAttribute('data-stock'));
+            selectedPrice = parseInt(radio.getAttribute('data-price')) || 0;
+            maxStock = parseInt(radio.getAttribute('data-stock')) || 0;
             qtyInput.value = 1; 
             stockLabel.innerText = 'Stok Tersedia: ' + maxStock;
             
@@ -623,7 +663,7 @@ if(isset($res_api['success']) && $res_api['success']) {
             }
             
             calculateTotal(); 
-            btnBeli.disabled = false;
+            btnBeli.disabled = (maxStock < 1);
         }
 
         function updateQty(val) {
