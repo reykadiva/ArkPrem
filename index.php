@@ -46,6 +46,25 @@ $nomor_admin = $settings['nomor_admin'] ?? '';
 $admin_wa_link = preg_replace('/\D+/', '', (string)$nomor_admin);
 if(substr($admin_wa_link, 0, 1) === '0') $admin_wa_link = '62' . substr($admin_wa_link, 1);
 elseif(substr($admin_wa_link, 0, 2) !== '62' && $admin_wa_link !== '') $admin_wa_link = '62' . $admin_wa_link;
+
+// Format nomor admin yang rapi (cth: +62 852-6790-0655)
+$admin_wa_formatted = '';
+if($admin_wa_link !== '') {
+    $clean_digits = $admin_wa_link;
+    if(substr($clean_digits, 0, 2) === '62') {
+        $rest = substr($clean_digits, 2);
+        if(strlen($rest) >= 9) {
+            $p1 = substr($rest, 0, 3);
+            $p2 = substr($rest, 3, 4);
+            $p3 = substr($rest, 7);
+            $admin_wa_formatted = '+62 ' . $p1 . '-' . $p2 . ($p3 ? '-' . $p3 : '');
+        } else {
+            $admin_wa_formatted = '+62 ' . $rest;
+        }
+    } else {
+        $admin_wa_formatted = '+' . $clean_digits;
+    }
+}
 $markup_val = (float)($settings['profit_markup'] ?? 10);
 $markup_type = $settings['markup_type'] ?? 'percent'; 
 $web_logo = $settings['web_logo'] ?? ''; 
@@ -832,72 +851,87 @@ if(isset($res_api['success']) && $res_api['success']) {
     </div>
 
     <!-- Footer -->
-    <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-start">
+    <footer class="bg-white dark:bg-[#112525] border-t border-deepTeal/15 dark:border-white/10 mt-auto transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 items-start">
                 
-                <!-- Kolom 1 (Kiri): Logo & Deskripsi Singkat -->
-                <div class="md:col-span-5 text-center md:text-left flex flex-col items-center md:items-start">
-                    <div class="flex items-center gap-2 mb-3">
+                <!-- Kolom 1 Kiri (md:col-span-6): Logo, Deskripsi Singkat, & Tombol Ikon Bulat WA -->
+                <div class="md:col-span-6 text-center md:text-left flex flex-col items-center md:items-start">
+                    <div class="flex items-center gap-2 mb-4">
                         <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain dark:hidden">
                         <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain hidden dark:block">
                     </div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 max-w-sm leading-relaxed">
-                        Platform penyedia produk digital terpercaya dengan sistem otomatisasi Dual-Wing Synergy. Transaksi instan, legal, aman, dan bergaransi penuh 24 jam non-stop.
+                    <p class="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 max-w-md leading-relaxed mb-5">
+                        ArkPrem adalah platform penyedia layanan digital dan akun premium terpercaya dengan sistem transaksi otomatis 24 jam yang cepat, aman, dan hemat.
                     </p>
+                    <?php if($admin_wa_link): ?>
+                    <div>
+                        <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
+                           class="w-10 h-10 rounded-full border border-deepTeal/30 dark:border-white/20 text-deepTeal hover:text-white dark:text-gray-300 dark:hover:text-white hover:bg-deepTeal dark:hover:bg-deepTeal hover:border-deepTeal flex items-center justify-center transition-all shadow-sm focus:outline-none"
+                           title="Hubungi WhatsApp Admin">
+                            <i class="fa-brands fa-whatsapp text-lg"></i>
+                        </a>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
-                <!-- Kolom 2 (Tengah): Informasi & Bantuan Modal Links -->
-                <div class="md:col-span-4 text-center md:text-left flex flex-col items-center md:items-start">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-charcoal dark:text-gray-200 mb-3 flex items-center gap-1.5">
-                        <i class="fa-solid fa-circle-info text-deepTeal"></i>
-                        <span>Informasi & Bantuan</span>
-                    </div>
-                    <ul class="space-y-2 text-xs font-semibold text-gray-600 dark:text-gray-300">
-                        <li>
-                            <button type="button" onclick="openInfoModal('order')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-2 group">
-                                <span class="w-1.5 h-1.5 rounded-full bg-deepTeal group-hover:scale-125 transition-transform"></span>
-                                <span>Cara Order</span>
-                            </button>
-                        </li>
+                <!-- Kolom 2 Tengah (md:col-span-3): LAYANAN -->
+                <div class="md:col-span-3 text-center md:text-left flex flex-col items-center md:items-start">
+                    <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-4">
+                        LAYANAN
+                    </h4>
+                    <ul class="space-y-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
                         <li>
                             <button type="button" onclick="openInfoModal('warranty')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-2 group">
-                                <span class="w-1.5 h-1.5 rounded-full bg-deepTeal group-hover:scale-125 transition-transform"></span>
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
                                 <span>Klaim Garansi</span>
                             </button>
                         </li>
                         <li>
                             <button type="button" onclick="openInfoModal('terms')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-2 group">
-                                <span class="w-1.5 h-1.5 rounded-full bg-deepTeal group-hover:scale-125 transition-transform"></span>
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
                                 <span>Syarat & Ketentuan</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" onclick="openInfoModal('order')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-2 group">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
+                                <span>Cara Order</span>
                             </button>
                         </li>
                     </ul>
                 </div>
 
-                <!-- Kolom 3 (Kanan): Butuh Bantuan Cepat & CS Button -->
-                <div class="md:col-span-3 text-center md:text-right flex flex-col items-center md:items-end justify-start">
-                    <?php if($nomor_admin): ?>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-charcoal dark:text-gray-200 mb-2 flex items-center gap-1.5">
-                        <i class="fa-solid fa-headset text-poppyCoral"></i>
-                        <span>Butuh Bantuan Cepat?</span>
+                <!-- Kolom 3 Kanan (md:col-span-3): HUBUNGI KAMI -->
+                <div class="md:col-span-3 text-center md:text-left flex flex-col items-center md:items-start">
+                    <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-4">
+                        HUBUNGI KAMI
+                    </h4>
+                    <div class="space-y-3 text-xs text-gray-600 dark:text-gray-300">
+                        <!-- a. Pin Lokasi -->
+                        <div class="flex items-center justify-center md:justify-start gap-2.5">
+                            <i class="fa-solid fa-location-dot text-[#0E9594] text-sm shrink-0"></i>
+                            <span class="font-medium">Jawa Barat, Indonesia</span>
+                        </div>
+
+                        <!-- b. WhatsApp Admin -->
+                        <?php if($admin_wa_link): ?>
+                        <div class="flex items-center justify-center md:justify-start gap-2.5">
+                            <i class="fa-brands fa-whatsapp text-[#0E9594] text-sm shrink-0"></i>
+                            <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
+                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors">
+                                <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
+                            </a>
+                        </div>
+                        <?php endif; ?>
                     </div>
-                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mb-3 max-w-xs">
-                        Ada kendala atau pertanyaan? Tim CS kami siap membantu Anda.
-                    </p>
-                    <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link ?: $nomor_admin) ?>" target="_blank" rel="noopener noreferrer"
-                       class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold shadow-sm transition-all focus:outline-none">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>Hubungi Customer Service</span>
-                    </a>
-                    <?php endif; ?>
                 </div>
 
             </div>
         </div>
 
         <!-- Copyright & Mandatory Original Author Attribution -->
-        <div class="border-t border-gray-100 dark:border-darkSlate-border py-4 text-center text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+        <div class="border-t border-gray-100 dark:border-white/10 py-5 text-center text-[11px] text-gray-500 dark:text-gray-400 font-medium">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
                 <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>

@@ -57,6 +57,28 @@ while($s = mysqli_fetch_assoc($res_settings)) { $settings[$s['setting_key']] = $
 
 $web_name = $settings['web_name'] ?? 'ArkPrem';
 $nomor_admin = $settings['nomor_admin'] ?? '';
+$admin_wa_link = preg_replace('/\D+/', '', (string)$nomor_admin);
+if(substr($admin_wa_link, 0, 1) === '0') $admin_wa_link = '62' . substr($admin_wa_link, 1);
+elseif(substr($admin_wa_link, 0, 2) !== '62' && $admin_wa_link !== '') $admin_wa_link = '62' . $admin_wa_link;
+
+// Format nomor admin yang rapi (cth: +62 852-6790-0655)
+$admin_wa_formatted = '';
+if($admin_wa_link !== '') {
+    $clean_digits = $admin_wa_link;
+    if(substr($clean_digits, 0, 2) === '62') {
+        $rest = substr($clean_digits, 2);
+        if(strlen($rest) >= 9) {
+            $p1 = substr($rest, 0, 3);
+            $p2 = substr($rest, 3, 4);
+            $p3 = substr($rest, 7);
+            $admin_wa_formatted = '+62 ' . $p1 . '-' . $p2 . ($p3 ? '-' . $p3 : '');
+        } else {
+            $admin_wa_formatted = '+62 ' . $rest;
+        }
+    } else {
+        $admin_wa_formatted = '+' . $clean_digits;
+    }
+}
 
 $trx = mysqli_real_escape_string($conn, $_GET['trx']);
 $q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx'");
@@ -260,20 +282,85 @@ if($status == 'WAITING') {
             </div>
         </div>
 
-        <!-- Footer Notice with Original Attribution -->
-        <div class="mt-8 text-center text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-            <div class="flex items-center justify-center gap-4 text-xs font-semibold text-charcoal dark:text-gray-300 mb-3">
-                <a href="index.php" class="hover:text-deepTeal transition-colors">Beranda</a>
-                <span class="text-gray-300 dark:text-gray-600">•</span>
-                <a href="index.php#catalog" class="hover:text-deepTeal transition-colors">Katalog Layanan</a>
-                <?php if($nomor_admin): ?>
-                <span class="text-gray-300 dark:text-gray-600">•</span>
-                <a href="https://wa.me/<?= htmlspecialchars($nomor_admin) ?>" target="_blank" class="hover:text-deepTeal transition-colors">Bantuan CS</a>
-                <?php endif; ?>
+        <!-- Footer -->
+        <footer class="mt-12 pt-8 border-t border-deepTeal/15 dark:border-white/10 text-center text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start text-left mb-8">
+                <!-- Kolom 1 Kiri (md:col-span-6): Logo, Deskripsi, Tombol WA -->
+                <div class="md:col-span-6 flex flex-col items-center md:items-start text-center md:text-left">
+                    <div class="flex items-center gap-2 mb-3">
+                        <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 object-contain dark:hidden">
+                        <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 object-contain hidden dark:block">
+                    </div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 max-w-md leading-relaxed mb-4">
+                        ArkPrem adalah platform penyedia layanan digital dan akun premium terpercaya dengan sistem transaksi otomatis 24 jam yang cepat, aman, dan hemat.
+                    </p>
+                    <?php if($admin_wa_link): ?>
+                    <div>
+                        <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
+                           class="w-9 h-9 rounded-full border border-deepTeal/30 dark:border-white/20 text-deepTeal hover:text-white dark:text-gray-300 dark:hover:text-white hover:bg-deepTeal dark:hover:bg-deepTeal hover:border-deepTeal flex items-center justify-center transition-all shadow-sm"
+                           title="Hubungi WhatsApp Admin">
+                            <i class="fa-brands fa-whatsapp text-base"></i>
+                        </a>
+                    </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Kolom 2 Tengah (md:col-span-3): LAYANAN -->
+                <div class="md:col-span-3 flex flex-col items-center md:items-start text-center md:text-left">
+                    <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-3">
+                        LAYANAN
+                    </h4>
+                    <ul class="space-y-2 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                        <li>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-2 group">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
+                                <span>Klaim Garansi</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-2 group">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
+                                <span>Syarat & Ketentuan</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-2 group">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
+                                <span>Cara Order</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Kolom 3 Kanan (md:col-span-3): HUBUNGI KAMI -->
+                <div class="md:col-span-3 flex flex-col items-center md:items-start text-center md:text-left">
+                    <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-3">
+                        HUBUNGI KAMI
+                    </h4>
+                    <div class="space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
+                        <div class="flex items-center justify-center md:justify-start gap-2">
+                            <i class="fa-solid fa-location-dot text-[#0E9594] text-sm shrink-0"></i>
+                            <span class="font-medium">Jawa Barat, Indonesia</span>
+                        </div>
+                        <?php if($admin_wa_link): ?>
+                        <div class="flex items-center justify-center md:justify-start gap-2">
+                            <i class="fa-brands fa-whatsapp text-[#0E9594] text-sm shrink-0"></i>
+                            <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
+                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors">
+                                <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
+                            </a>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
             </div>
-            <p>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?> Invoice System</p>
-            <p class="mt-1">Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</p>
-        </div>
+
+            <!-- Copyright & Mandatory Original Author Attribution -->
+            <div class="border-t border-gray-100 dark:border-white/10 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
+                <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
+            </div>
+        </footer>
     </div>
 
     <!-- Copy Toast Notification -->
