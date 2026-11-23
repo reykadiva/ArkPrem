@@ -295,70 +295,37 @@ if(isset($res_api['success']) && $res_api['success']) {
         }
     </style>
 </head>
-<body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-white font-sans min-h-screen flex flex-col transition-colors duration-200">
+<body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col">
 
     <script>
-        if (localStorage.theme === 'light') {
-            document.documentElement.classList.remove('dark');
-        } else {
-            document.documentElement.classList.add('dark');
-        }
+        document.documentElement.classList.add('dark');
+        try { localStorage.removeItem('theme'); } catch(e) {}
     </script>
 
-    <!-- Top Lightning Stripe -->
-    <div class="lightning-divider w-full"></div>
-
     <!-- Navigation Header -->
-    <header class="sticky top-0 z-40 bg-butter/95 dark:bg-darkSlate-canvas/95 backdrop-blur-md border-b border-deepTeal/15 dark:border-darkSlate-border transition-colors duration-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <header class="sticky top-0 z-40 bg-[#121212]/95 backdrop-blur-md border-b border-[#323236]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
             
             <!-- Brand Logo -->
             <a href="index.php" class="flex items-center gap-2 shrink-0 group focus:outline-none" aria-label="ArkPrem Home">
-                <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-8 md:h-9 object-contain dark:hidden">
-                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 md:h-9 object-contain hidden dark:block">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-7 sm:h-8 md:h-9 object-contain">
             </a>
 
-            <!-- Actions: Lacak Pesanan, Pricelist, Theme Toggle & Support -->
+            <!-- Right Actions: Pricelist & Logout ONLY -->
             <div class="flex items-center gap-2 sm:gap-3">
                 <!-- Pricelist Real-Time Link -->
                 <a href="pricelist.php" 
-                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal text-xs font-semibold shadow-sm transition-all focus:outline-none">
-                    <i class="fa-solid fa-tags text-deepTeal dark:text-white"></i>
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none">
+                    <i class="fa-solid fa-tags text-xs"></i>
                     <span>Pricelist</span>
                 </a>
 
-                <!-- Lacak Pesanan Button (Opens Modal) -->
-                <button type="button" onclick="openTrackModal()" 
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal text-xs font-semibold shadow-sm transition-all focus:outline-none">
-                    <i class="fa-solid fa-receipt text-deepTeal dark:text-[#38b2ac]"></i>
-                    <span>Lacak Pesanan</span>
-                </button>
-
-                <!-- Theme Switcher (Strict 2-state: Light / Dark) -->
-                <button type="button" onclick="toggleTheme()" id="themeBtn" 
-                        class="w-9 h-9 rounded-lg bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-charcoal dark:text-white hover:border-deepTeal flex items-center justify-center transition-all shadow-sm focus:outline-none" 
-                        title="Ganti Tema">
-                    <i id="themeIcon" class="fa-solid fa-sun text-xs text-amber-300"></i>
-                </button>
-
-                <!-- Reseller Profile & Logout -->
-                <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-darkSlate-card border border-gray-200 dark:border-darkSlate-border text-[11px] font-semibold text-charcoal dark:text-gray-300">
-                    <i class="fa-solid fa-circle-user text-deepTeal dark:text-white"></i>
-                    <span class="max-w-[100px] truncate" title="<?= htmlspecialchars($current_reseller['name']) ?>"><?= htmlspecialchars($current_reseller['username']) ?></span>
-                </div>
-                <a href="logout.php" title="Keluar dari akun reseller"
-                   class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
+                <!-- Logout Button -->
+                <a href="logout.php" title="Keluar akun reseller"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
                     <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                    <span class="hidden sm:inline">Logout</span>
+                    <span>Logout</span>
                 </a>
-
-                <?php if($nomor_admin): ?>
-                <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-all shadow-sm focus:outline-none">
-                    <i class="fa-brands fa-whatsapp text-sm"></i>
-                    <span class="hidden sm:inline">Bantuan CS</span>
-                </a>
-                <?php endif; ?>
             </div>
         </div>
     </header>
@@ -369,31 +336,54 @@ if(isset($res_api['success']) && $res_api['success']) {
         <section class="pt-12 md:pt-16 pb-8 text-center px-4 sm:px-6 lg:px-8">
             <div class="max-w-4xl mx-auto">
                 <!-- Main Headline -->
-                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-charcoal dark:text-white leading-tight mb-4">
+                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight mb-4">
                     Aplikasi Premium <span class="text-deepTeal">Legal</span>, <br class="hidden sm:inline">
                     Harga Bersahabat & <span class="text-poppyCoral">Instan</span>.
                 </h1>
 
                 <!-- Subtitle -->
-                <p class="text-xs sm:text-sm md:text-base text-gray-600 dark:text-gray-300 max-w-3xl mx-auto font-medium leading-relaxed mb-6">
+                <p class="text-xs sm:text-sm md:text-base text-[#A1A1AA] max-w-3xl mx-auto font-medium leading-relaxed mb-6">
                     Platform penyedia layanan digital terpercaya yang siap menunjang kebutuhan produktivitas kerja maupun hiburan harian Anda dengan biaya yang tetap ramah di kantong. Nikmati kemudahan bertransaksi untuk berbagai pilihan akun premium dengan jaminan keamanan 100%, didukung oleh sistem otomatisasi 24 jam yang memproses serta mengirimkan pesanan Anda secara instan sesaat setelah pembayaran berhasil dengan penawaran harga spesial setiap harinya.
                 </p>
 
-                <!-- Real-time Service Search Input -->
-                <div class="mt-4 sm:mt-6 max-w-xl mx-auto px-2">
-                    <div class="relative flex items-center">
-                        <span class="absolute left-4 text-deepTeal dark:text-[#38b2ac] text-sm pointer-events-none">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                        </span>
-                        <input type="text" id="liveSearchInput" oninput="handleLiveSearch(this.value)" 
-                               placeholder="Cari layanan (cth: Spotify)..." 
-                               autocomplete="off"
-                               class="w-full h-12 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-11 pr-11 text-xs sm:text-sm font-medium placeholder-gray-400 dark:placeholder-gray-500 text-charcoal dark:text-white focus:outline-none focus:border-deepTeal focus:ring-2 focus:ring-deepTeal/20 transition-all shadow-md">
-                        <button type="button" id="clearSearchBtn" onclick="clearLiveSearch()" 
-                                class="hidden absolute right-3 w-7 h-7 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors flex items-center justify-center text-xs" 
-                                title="Reset pencarian">
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
+                <!-- Dual-Bar: Cari Layanan & Lacak ID Invoice -->
+                <div class="mt-6 sm:mt-8 max-w-3xl mx-auto px-2">
+                    <div class="bg-[#1E1E20] border border-[#323236] rounded-2xl shadow-xl p-2 sm:p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <!-- Sisi Kiri (Lebih Lebar): Input Pencarian Layanan / Produk -->
+                        <div class="flex-1 relative flex items-center min-w-0">
+                            <span class="absolute left-3.5 text-gray-400 text-xs sm:text-sm pointer-events-none">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                            </span>
+                            <input type="text" id="liveSearchInput" oninput="handleLiveSearch(this.value)" 
+                                   placeholder="Cari layanan (cth: Spotify)..." 
+                                   autocomplete="off"
+                                   class="w-full h-11 bg-transparent border-0 pl-10 pr-9 text-xs sm:text-sm font-medium placeholder-gray-500 text-white focus:outline-none">
+                            <button type="button" id="clearSearchBtn" onclick="clearLiveSearch()" 
+                                    class="hidden absolute right-2.5 w-6 h-6 rounded-md bg-[#27272A] hover:bg-[#323236] text-gray-400 hover:text-white transition-colors flex items-center justify-center text-xs" 
+                                    title="Reset pencarian">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+
+                        <!-- Garis Pemisah: Vertikal di Desktop, Horizontal di Layar Mobile -->
+                        <div class="hidden sm:block w-px h-8 bg-[#323236] my-auto mx-1 shrink-0"></div>
+                        <div class="sm:hidden w-full h-px bg-[#323236]"></div>
+
+                        <!-- Sisi Kanan: Input Langsung Lacak Pesanan via ID Invoice -->
+                        <form action="index.php" method="GET" class="w-full sm:w-auto sm:min-w-[270px] lg:min-w-[300px] flex items-center gap-2 relative pl-1 sm:pl-0">
+                            <span class="text-gray-400 text-xs sm:text-sm pointer-events-none pl-2 sm:pl-1">
+                                <i class="fa-solid fa-receipt"></i>
+                            </span>
+                            <input type="text" name="search_invoice" required 
+                                   placeholder="Cek ID Invoice..." 
+                                   autocomplete="off"
+                                   class="w-full h-11 bg-transparent border-0 px-2 text-xs sm:text-sm font-medium placeholder-gray-500 text-white focus:outline-none">
+                            <button type="submit" 
+                                    class="h-9 px-3.5 rounded-xl bg-white hover:bg-gray-200 text-[#121212] font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 shrink-0 active:scale-95">
+                                <span>Cek</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -403,14 +393,14 @@ if(isset($res_api['success']) && $res_api['success']) {
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             
             <!-- Category Tabs -->
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-3 border-b border-deepTeal/15 dark:border-darkSlate-border mb-6">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-3 border-b border-[#323236] mb-6">
                 <button onclick="filterCat('all')" data-cat="all" 
                         class="cat-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white shadow-sm">
                     SEMUA APLIKASI
                 </button>
                 <?php foreach($categories as $cat): ?>
                 <button onclick="filterCat('<?= htmlspecialchars($cat) ?>')" data-cat="<?= htmlspecialchars($cat) ?>" 
-                        class="cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-white dark:bg-darkSlate-card text-charcoal dark:text-gray-300 border border-deepTeal/15 dark:border-darkSlate-border hover:border-deepTeal hover:text-deepTeal shadow-sm">
+                        class="cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white shadow-sm">
                     <?= strtoupper(htmlspecialchars($cat)) ?>
                 </button>
                 <?php endforeach; ?>
@@ -1152,26 +1142,8 @@ if(isset($res_api['success']) && $res_api['success']) {
     </script>
     <?php endif; ?>
 
-    <!-- Scripts: Smooth Theme Toggle, Modal & AJAX -->
+    <!-- Scripts: Modal & AJAX -->
     <script>
-        // Smooth 2-State Theme Toggle (Light / Dark)
-        function updateThemeIcon() {
-            const icon = document.getElementById('themeIcon');
-            if (!icon) return;
-            const isDark = document.documentElement.classList.contains('dark');
-            icon.className = isDark ? 'fa-solid fa-sun text-xs text-amber-300' : 'fa-solid fa-moon text-xs text-deepTeal';
-        }
-
-        function toggleTheme() {
-            const isDark = document.documentElement.classList.toggle('dark');
-            localStorage.theme = isDark ? 'dark' : 'light';
-            updateThemeIcon();
-        }
-        
-        // Immediately run icon update
-        updateThemeIcon();
-        document.addEventListener('DOMContentLoaded', updateThemeIcon);
-
         // Lacak Pesanan Modal Toggle
         const trackModal = document.getElementById('trackModal');
         function openTrackModal() {
@@ -1510,7 +1482,7 @@ if(isset($res_api['success']) && $res_api['success']) {
                 if(active) {
                     btn.className = 'cat-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white shadow-sm';
                 } else {
-                    btn.className = 'cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-white dark:bg-darkSlate-card text-charcoal dark:text-gray-300 border border-deepTeal/15 dark:border-darkSlate-border hover:border-deepTeal hover:text-deepTeal shadow-sm';
+                    btn.className = 'cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white shadow-sm';
                 }
             });
             applyCatalogFilter();

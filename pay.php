@@ -196,11 +196,8 @@ if($status == 'WAITING') {
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
-        if (localStorage.theme === 'light') {
-            document.documentElement.classList.remove('dark');
-        } else {
-            document.documentElement.classList.add('dark');
-        }
+        document.documentElement.classList.add('dark');
+        try { localStorage.removeItem('theme'); } catch(e) {}
         
         tailwind.config = {
             darkMode: 'class',
@@ -222,16 +219,15 @@ if($status == 'WAITING') {
         }
     </script>
 </head>
-<body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-white font-sans min-h-screen transition-colors duration-200 flex flex-col items-center justify-between p-4 sm:p-6 lg:p-10">
+<body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col items-center justify-between p-4 sm:p-6 lg:p-10">
 
     <div class="max-w-xl w-full">
         <!-- Brand Header in Invoice -->
         <div class="flex flex-col items-center mb-6">
             <a href="index.php" class="flex items-center gap-2 mb-3 focus:outline-none">
-                <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-8 object-contain dark:hidden">
-                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 object-contain hidden dark:block">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 object-contain">
             </a>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border text-deepTeal dark:text-[#38b2ac] shadow-sm">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-[#1E1E20] border border-[#323236] text-[#38b2ac] shadow-sm">
                 <i class="fa-solid fa-receipt text-poppyCoral"></i> Tagihan Transaksi Digital
             </div>
         </div>

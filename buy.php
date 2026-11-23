@@ -130,11 +130,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        if (localStorage.theme === 'light') {
-            document.documentElement.classList.remove('dark');
-        } else {
-            document.documentElement.classList.add('dark');
-        }
+        document.documentElement.classList.add('dark');
+        try { localStorage.removeItem('theme'); } catch(e) {}
     </script>
     <script>
         tailwind.config = {
@@ -154,18 +151,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         }
     </script>
 </head>
-<body class="bg-butter dark:bg-darkSlate-canvas text-charcoal dark:text-white font-sans min-h-screen flex flex-col transition-colors">
+<body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col">
     <div class="flex-1 flex items-center justify-center p-4">
-        <div class="max-w-md w-full bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl p-8 text-center shadow-lg my-12">
+        <div class="max-w-md w-full bg-[#1E1E20] border border-[#323236] rounded-2xl p-8 text-center shadow-lg my-12">
             <div class="flex justify-center mb-6">
-                <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-8 object-contain dark:hidden">
-                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 object-contain hidden dark:block">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-8 object-contain">
             </div>
-            <h1 class="text-xl font-bold mb-2 text-charcoal dark:text-white">Alur Pembelian Langsung</h1>
-            <p class="text-xs text-gray-500 dark:text-[#A1A1AA] mb-6 leading-relaxed">
+            <h1 class="text-xl font-bold mb-2 text-white">Alur Pembelian Langsung</h1>
+            <p class="text-xs text-[#A1A1AA] mb-6 leading-relaxed">
                 Silakan pilih paket langganan dari katalog utama untuk memulai proses transaksi instan otomatis.
             </p>
-            <a href="index.php" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
+            <a href="index.php" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-white hover:bg-gray-100 text-[#121212] text-xs font-bold transition-all shadow-sm">
                 <i class="fa-solid fa-arrow-left"></i> Kembali ke Beranda
             </a>
         </div>

@@ -203,27 +203,16 @@ if(isset($res_api['success']) && $res_api['success']) {
 
             <!-- Navigation Links -->
             <div class="flex items-center gap-2 sm:gap-3">
-                <a href="index.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] border border-[#323236] text-gray-300 hover:text-white hover:border-white/40 text-xs font-semibold shadow-sm transition-all focus:outline-none">
+                <a href="index.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none">
                     <i class="fa-solid fa-store text-xs"></i>
                     <span>Katalog</span>
                 </a>
 
-                <a href="pricelist.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-[#121212] text-xs font-bold shadow-sm transition-all focus:outline-none">
-                    <i class="fa-solid fa-tags text-xs"></i>
-                    <span>Pricelist</span>
-                </a>
-
-                <!-- Reseller Profile Badge -->
-                <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E1E20] border border-[#323236] text-[11px] font-semibold text-gray-300">
-                    <i class="fa-solid fa-circle-user text-white"></i>
-                    <span class="max-w-[100px] truncate" title="<?= htmlspecialchars($current_reseller['name']) ?>"><?= htmlspecialchars($current_reseller['username']) ?></span>
-                </div>
-
                 <!-- Logout Button -->
                 <a href="logout.php" title="Keluar akun reseller"
-                   class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
                     <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                    <span class="hidden sm:inline">Logout</span>
+                    <span>Logout</span>
                 </a>
             </div>
         </div>
