@@ -283,10 +283,10 @@ if($status == 'WAITING') {
         </div>
 
         <!-- Footer -->
-        <footer class="mt-12 pt-8 border-t border-deepTeal/15 dark:border-white/10 text-center text-xs">
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start text-left mb-8">
+        <footer class="mt-10 sm:mt-12 pt-6 sm:pt-8 border-t border-deepTeal/15 dark:border-white/10 text-xs text-left">
+            <div class="grid grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 items-start mb-6 sm:mb-8">
                 <!-- Kolom 1 Kiri (md:col-span-6): Logo, Deskripsi, Tombol WA -->
-                <div class="md:col-span-6 flex flex-col items-center md:items-start text-center md:text-left">
+                <div class="col-span-2 md:col-span-6 flex flex-col items-start text-left">
                     <div class="flex items-center gap-2 mb-3">
                         <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 object-contain dark:hidden">
                         <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 object-contain hidden dark:block">
@@ -306,26 +306,26 @@ if($status == 'WAITING') {
                 </div>
 
                 <!-- Kolom 2 Tengah (md:col-span-3): LAYANAN -->
-                <div class="md:col-span-3 flex flex-col items-center md:items-start text-center md:text-left">
+                <div class="col-span-1 md:col-span-3 flex flex-col items-start text-left">
                     <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-3">
                         LAYANAN
                     </h4>
                     <ul class="space-y-2 text-xs font-semibold text-gray-600 dark:text-gray-300">
                         <li>
-                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-2 group">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Klaim Garansi</span>
                             </a>
                         </li>
                         <li>
-                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-2 group">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Syarat & Ketentuan</span>
                             </a>
                         </li>
                         <li>
-                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-2 group">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5"></i>
+                            <a href="index.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Cara Order</span>
                             </a>
                         </li>
@@ -333,20 +333,20 @@ if($status == 'WAITING') {
                 </div>
 
                 <!-- Kolom 3 Kanan (md:col-span-3): HUBUNGI KAMI -->
-                <div class="md:col-span-3 flex flex-col items-center md:items-start text-center md:text-left">
+                <div class="col-span-1 md:col-span-3 flex flex-col items-start text-left">
                     <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-3">
                         HUBUNGI KAMI
                     </h4>
                     <div class="space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
-                        <div class="flex items-center justify-center md:justify-start gap-2">
-                            <i class="fa-solid fa-location-dot text-[#0E9594] text-sm shrink-0"></i>
-                            <span class="font-medium">Jawa Barat, Indonesia</span>
+                        <div class="flex items-start gap-2">
+                            <i class="fa-solid fa-location-dot text-[#0E9594] text-sm shrink-0 mt-0.5"></i>
+                            <span class="font-medium leading-tight">Jawa Barat, Indonesia</span>
                         </div>
                         <?php if($admin_wa_link): ?>
-                        <div class="flex items-center justify-center md:justify-start gap-2">
-                            <i class="fa-brands fa-whatsapp text-[#0E9594] text-sm shrink-0"></i>
+                        <div class="flex items-start gap-2">
+                            <i class="fa-brands fa-whatsapp text-[#0E9594] text-sm shrink-0 mt-0.5"></i>
                             <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors">
+                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors break-all leading-tight">
                                 <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
                             </a>
                         </div>
@@ -356,7 +356,7 @@ if($status == 'WAITING') {
             </div>
 
             <!-- Copyright & Mandatory Original Author Attribution -->
-            <div class="border-t border-gray-100 dark:border-white/10 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+            <div class="border-t border-gray-100 dark:border-white/10 pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-[11px] text-gray-500 dark:text-gray-400 font-medium text-left sm:text-center">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
                 <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
             </div>
