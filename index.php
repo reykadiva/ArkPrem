@@ -722,7 +722,7 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
                         <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">2</div>
                         <div>
                             <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Input No. WhatsApp</div>
-                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Ketik nomor WhatsApp yang aktif karena detail akun premium beserta invoice akan dikirim ke nomor tersebut.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Ketik nomor WhatsApp yang aktif sebagai kontak pembeli. Detail akun beserta invoice akan langsung muncul di halaman invoice setelah pembayaran selesai, dan jika ada kendala info akun silakan chat admin dengan sopan.</p>
                         </div>
                     </div>
 
@@ -738,7 +738,7 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
                         <div class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold text-xs flex items-center justify-center shrink-0">4</div>
                         <div>
                             <div class="font-bold text-charcoal dark:text-white text-xs mb-1">Terima Akun</div>
-                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Tunggu sekitar 1 sampai 10 detik hingga sistem memverifikasi pembayaran otomatis dan mengirimkan rincian akun.</p>
+                            <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] leading-relaxed">Tunggu sekitar 1 sampai 10 detik hingga sistem memverifikasi pembayaran otomatis dan menampilkan rincian akun langsung di halaman invoice.</p>
                         </div>
                     </div>
                 </div>
@@ -951,7 +951,7 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
                         <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-[#D4D4D8] mt-1">
                             <li>Produk yang dijual berbentuk barang digital (akun, lisensi, atau voucher langganan).</li>
                             <li>Semua pesanan diproses otomatis setelah pembayaran sukses dikonfirmasi oleh sistem gateway QRIS.</li>
-                            <li>Pembeli wajib mencantumkan nomor WhatsApp yang aktif dan valid untuk pengiriman detail akun.</li>
+                            <li>Pembeli wajib mencantumkan nomor WhatsApp yang aktif untuk keperluan kontak dan bantuan layanan. Seluruh detail informasi akun akan langsung ditampilkan pada halaman invoice setelah pembayaran selesai, dan apabila terdapat kendala terkait informasi akun dapat langsung menghubungi admin dengan sopan.</li>
                             <li>Pengguna bertanggung jawab penuh atas keamanan data kredensial akun yang telah diterima.</li>
                         </ul>
                     </div>
