@@ -9,124 +9,50 @@
  * ====================================================================
  */
 require 'config.php';
+require 'core.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Fallback jika config.php di server belum terupdate fungsi check_reseller_auth
-if (!function_exists('check_reseller_auth')) {
-    function check_reseller_auth($is_ajax = false) {
-        global $conn;
-        
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        if (!isset($_SESSION['reseller_id'])) {
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Sesi berakhir atau Anda belum login. Silakan login kembali.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php");
-                exit;
-            }
-        }
-
-        $reseller_id = (int)$_SESSION['reseller_id'];
-        $reseller = null;
-        try {
-            $q_reseller = mysqli_query($conn, "SELECT id, name, username, whatsapp, status FROM resellers WHERE id='$reseller_id' LIMIT 1");
-            if ($q_reseller) {
-                $reseller = mysqli_fetch_assoc($q_reseller);
-            }
-        } catch (Throwable $e) {
-            error_log("Reseller auth query error: " . $e->getMessage());
-        }
-
-        if (!$reseller || $reseller['status'] !== 'active') {
-            unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name']);
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_destroy();
-            }
-
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Akun reseller Anda dinonaktifkan atau tidak ditemukan.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php?error=inactive");
-                exit;
-            }
-        }
-
-        return $reseller;
-    }
-}
-
 // ============================================================
-// STRICT RESELLER AUTHENTICATION CHECK
+// RESELLER ONLY (harga modal tidak untuk mode Buyer)
 // ============================================================
-$current_reseller = check_reseller_auth();
+$current_reseller = ark_require_reseller();
 $reseller_id = (int)$current_reseller['id'];
+$role = 'reseller';
 
 // ============================================================
 // 1. SETTINGS & PRICING
 // ============================================================
-$res_settings = mysqli_query($conn, "SELECT * FROM settings WHERE setting_key IN ('web_name', 'nomor_admin', 'profit_markup', 'markup_type', 'web_logo')");
-$settings = [];
-while($s = mysqli_fetch_assoc($res_settings)) {
-    $settings[$s['setting_key']] = $s['setting_value'];
-}
-$web_name = $settings['web_name'] ?? 'ArkPrem';
-$nomor_admin = $settings['nomor_admin'] ?? '';
-$admin_wa_link = preg_replace('/\D+/', '', (string)$nomor_admin);
-if(substr($admin_wa_link, 0, 1) === '0') $admin_wa_link = '62' . substr($admin_wa_link, 1);
-elseif(substr($admin_wa_link, 0, 2) !== '62' && $admin_wa_link !== '') $admin_wa_link = '62' . $admin_wa_link;
-
-// Format nomor admin yang rapi (cth: +62 852-6790-0655)
-$admin_wa_formatted = '';
-if($admin_wa_link !== '') {
-    $clean_digits = $admin_wa_link;
-    if(substr($clean_digits, 0, 2) === '62') {
-        $rest = substr($clean_digits, 2);
-        if(strlen($rest) >= 9) {
-            $p1 = substr($rest, 0, 3);
-            $p2 = substr($rest, 3, 4);
-            $p3 = substr($rest, 7);
-            $admin_wa_formatted = '+62 ' . $p1 . '-' . $p2 . ($p3 ? '-' . $p3 : '');
-        } else {
-            $admin_wa_formatted = '+62 ' . $rest;
-        }
-    } else {
-        $admin_wa_formatted = '+' . $clean_digits;
-    }
-}
-$markup_val = (float)($settings['profit_markup'] ?? 10);
-$markup_type = $settings['markup_type'] ?? 'percent'; 
+$settings = ark_settings(true);
+$web_name = ark_setting('web_name', 'ArkPrem');
+$nomor_admin = ark_setting('nomor_admin', '');
+$admin_wa_link = ark_admin_wa();
+$admin_wa_formatted = ark_format_wa($admin_wa_link);
 
 // ============================================================
 // 2. DATA HARGA LOKAL & REAL-TIME API
 // ============================================================
-$local_prices = [];
-$q_prices = mysqli_query($conn, "SELECT id, price_jual FROM services");
-while($row = mysqli_fetch_assoc($q_prices)) {
-    $local_prices[$row['id']] = (double)$row['price_jual'];
-}
+$service_rows = ark_load_service_overrides();
 
 $res_api = requestAPI('products', []);
 $product_list = [];
 
 if(isset($res_api['success']) && $res_api['success']) {
     foreach($res_api['products'] as $p) {
-        $id = $p['id'];
-        $api_price = (double)$p['price'];
+        $id = (int)$p['id'];
         $stock = (int)$p['stock'];
         $status = strtolower($p['status'] ?? 'available');
-        
-        $auto_price = ($markup_type == 'nominal') ? ($api_price + $markup_val) : ($api_price + ($api_price * ($markup_val / 100)));
-        $price_jual = isset($local_prices[$id]) && $local_prices[$id] > 0 ? $local_prices[$id] : $auto_price;
+        $override = $service_rows[$id] ?? [];
+
+        $price_jual = (float)ark_variant_price([
+            'price' => (double)$p['price'],
+            'price_reseller' => $override['price_reseller'] ?? null,
+            'price_buyer' => $override['price_buyer'] ?? null,
+            'price_jual' => $override['price_jual'] ?? 0,
+            'order_type' => 'automatic',
+        ], $role);
         $image = !empty($p['image']) ? $p['image'] : 'logo_kit/masters/arkprem-symbol.svg';
 
         $is_ready = ($status === 'available' && $stock > 0);

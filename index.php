@@ -9,67 +9,23 @@
  * ====================================================================
  */
 require 'config.php';
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-// Fallback jika config.php di server belum terupdate fungsi check_reseller_auth
-if (!function_exists('check_reseller_auth')) {
-    function check_reseller_auth($is_ajax = false) {
-        global $conn;
-        
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        if (!isset($_SESSION['reseller_id'])) {
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Sesi berakhir atau Anda belum login. Silakan login kembali.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php");
-                exit;
-            }
-        }
-
-        $reseller_id = (int)$_SESSION['reseller_id'];
-        $reseller = null;
-        try {
-            $q_reseller = mysqli_query($conn, "SELECT id, name, username, whatsapp, status FROM resellers WHERE id='$reseller_id' LIMIT 1");
-            if ($q_reseller) {
-                $reseller = mysqli_fetch_assoc($q_reseller);
-            }
-        } catch (Throwable $e) {
-            error_log("Reseller auth query error: " . $e->getMessage());
-        }
-
-        if (!$reseller || $reseller['status'] !== 'active') {
-            unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name']);
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_destroy();
-            }
-
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Akun reseller Anda dinonaktifkan atau tidak ditemukan.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php?error=inactive");
-                exit;
-            }
-        }
-
-        return $reseller;
-    }
-}
+require 'core.php';
 
 // ============================================================
-// STRICT RESELLER AUTHENTICATION CHECK
+// DUAL MODE: BUYER (tanpa login) / RESELLER (login ketat)
 // ============================================================
-$current_reseller = check_reseller_auth(isset($_POST['action']));
-$reseller_id = (int)$current_reseller['id'];
+$current_reseller = ark_reseller();
+$is_reseller     = (bool)$current_reseller;
+$role            = $is_reseller ? 'reseller' : 'buyer';
+$reseller_id     = $is_reseller ? (int)$current_reseller['id'] : 0;
+$is_ajax         = isset($_POST['action']);
+
+// Pilihan "Masuk sebagai Buyer" bisa dipanggil lewat ?mode=buyer
+if (!$is_reseller && isset($_GET['mode']) && $_GET['mode'] === 'buyer') {
+    ark_cookie_set(ARK_MODE_COOKIE, 'buyer', 365, false);
+    header('Location: index.php');
+    exit;
+}
 
 // ============================================================
 // 0. EMBEDDED AJAX UNTUK CEK KUPON (TANPA PERLU FILE BARU)
@@ -97,66 +53,42 @@ if(isset($_POST['action']) && $_POST['action'] == 'check_coupon') {
 // ============================================================
 // 1. PENGATURAN & LACAK PESANAN
 // ============================================================
-$res_settings = mysqli_query($conn, "SELECT * FROM settings WHERE setting_key IN ('web_name', 'nomor_admin', 'profit_markup', 'markup_type', 'web_logo')");
-$settings = [];
-while($s = mysqli_fetch_assoc($res_settings)) {
-    $settings[$s['setting_key']] = $s['setting_value'];
-}
-$web_name = $settings['web_name'] ?? 'ArkPrem';
-$nomor_admin = $settings['nomor_admin'] ?? '';
-$admin_wa_link = preg_replace('/\D+/', '', (string)$nomor_admin);
-if(substr($admin_wa_link, 0, 1) === '0') $admin_wa_link = '62' . substr($admin_wa_link, 1);
-elseif(substr($admin_wa_link, 0, 2) !== '62' && $admin_wa_link !== '') $admin_wa_link = '62' . $admin_wa_link;
-
-// Format nomor admin yang rapi (cth: +62 852-6790-0655)
-$admin_wa_formatted = '';
-if($admin_wa_link !== '') {
-    $clean_digits = $admin_wa_link;
-    if(substr($clean_digits, 0, 2) === '62') {
-        $rest = substr($clean_digits, 2);
-        if(strlen($rest) >= 9) {
-            $p1 = substr($rest, 0, 3);
-            $p2 = substr($rest, 3, 4);
-            $p3 = substr($rest, 7);
-            $admin_wa_formatted = '+62 ' . $p1 . '-' . $p2 . ($p3 ? '-' . $p3 : '');
-        } else {
-            $admin_wa_formatted = '+62 ' . $rest;
-        }
-    } else {
-        $admin_wa_formatted = '+' . $clean_digits;
-    }
-}
-$markup_val = (float)($settings['profit_markup'] ?? 10);
-$markup_type = $settings['markup_type'] ?? 'percent'; 
-$web_logo = $settings['web_logo'] ?? ''; 
+$settings = ark_settings(true);
+$web_name = ark_setting('web_name', 'ArkPrem');
+$nomor_admin = ark_setting('nomor_admin', '');
+$admin_wa_link = ark_admin_wa();
+$admin_wa_formatted = ark_format_wa($admin_wa_link);
+$web_logo = ark_setting('web_logo', '');
 $og_image = "logo_kit/masters/arkprem-horizontal.svg";
+$join_wa_link = ark_wa_link(ark_wa_fill(
+    ark_setting('wa_template_reseller_join', "Halo Admin {web_name}, saya ingin mendaftar sebagai reseller."),
+    ['web_name' => $web_name]
+));
 
 $error_msg = null;
 if(isset($_GET['search_invoice'])) {
-    $inv = mysqli_real_escape_string($conn, $_GET['search_invoice']);
-    $q_inv = mysqli_query($conn, "SELECT trx_local FROM transactions WHERE (trx_local = '$inv' OR target_wa = '$inv') AND reseller_id = '$reseller_id' ORDER BY id DESC LIMIT 1");
-    $data = mysqli_fetch_assoc($q_inv);
-    
+    $inv = mysqli_real_escape_string($conn, trim((string)$_GET['search_invoice']));
+    $scope = $is_reseller
+        ? "AND reseller_id='$reseller_id'"
+        : "AND (reseller_id IS NULL OR role_type='buyer')";
+    $q_inv = mysqli_query($conn, "SELECT trx_local FROM transactions WHERE (trx_local = '$inv' OR target_wa = '$inv') $scope ORDER BY id DESC LIMIT 1");
+    $data = $q_inv ? mysqli_fetch_assoc($q_inv) : null;
+
     if($data) {
-        header("Location: pay?trx=" . $data['trx_local']);
+        header("Location: pay.php?trx=" . urlencode($data['trx_local']));
         exit;
     } else {
-        $error_msg = "Pesanan tidak ditemukan pada akun Anda. Mohon periksa kembali Order ID atau nomor WhatsApp Anda.";
+        $error_msg = "Pesanan tidak ditemukan. Mohon periksa kembali Order ID atau nomor WhatsApp yang dipakai saat order.";
     }
 }
 
 // ============================================================
 // 2. DATA HARGA LOKAL & HIT API PUSAT
 // ============================================================
-$local_prices = [];
-$q_prices = mysqli_query($conn, "SELECT id, price_jual FROM services");
-while($row = mysqli_fetch_assoc($q_prices)) {
-    $local_prices[$row['id']] = (double)$row['price_jual'];
-}
+$service_rows = ark_load_service_overrides();
 
 $res_api = requestAPI('products', []);
 $library = [];
-$categories = ['Streaming', 'Editing', 'Lainnya'];
 
 $brand_keywords = [
     'capcut' => 'CapCut', 'alight' => 'Alight Motion', 'am ' => 'Alight Motion',
@@ -171,16 +103,20 @@ $brand_keywords = [
 
 if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['products'])) {
     foreach($res_api['products'] as $row) {
-        $id = $row['id'];
+        $id = (int)$row['id'];
         $current_stock = (int)($row['stock'] ?? 0);
         $status = strtolower($row['status'] ?? 'available');
         $is_ready_item = ($current_stock > 0 && $status === 'available');
 
-        $api_price = (double)$row['price'];
-        
-        $auto_price = ($markup_type == 'nominal') ? ($api_price + $markup_val) : ($api_price + ($api_price * ($markup_val / 100)));
-        $price_jual = (isset($local_prices[$id]) && $local_prices[$id] > 0) ? $local_prices[$id] : $auto_price;
-        
+        $override = $service_rows[$id] ?? [];
+        $price_jual = (float)ark_variant_price([
+            'price' => (double)$row['price'],
+            'price_reseller' => $override['price_reseller'] ?? null,
+            'price_buyer' => $override['price_buyer'] ?? null,
+            'price_jual' => $override['price_jual'] ?? 0,
+            'order_type' => 'automatic',
+        ], $role);
+
         $api_image = !empty($row['image']) ? $row['image'] : 'logo_kit/masters/arkprem-symbol.svg';
 
         $name_lower = strtolower($row['name']);
@@ -198,14 +134,10 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
             $brand_name = is_numeric($first_word) ? 'Digital' : ucfirst($first_word);
         }
 
-        $target_cat = 'Lainnya';
-        if(preg_match('/netflix|viu|vidio|iqiyi|prime|youtube|yt|spotify|hbo|apple|wetv|loklok/i', $name_lower)) $target_cat = 'Streaming';
-        elseif(preg_match('/canva|capcut|alight|picsart|remini|adobe|am/i', $name_lower)) $target_cat = 'Editing';
-        
         if(!isset($library[$brand_name])) {
             $library[$brand_name] = [
                 'brand_name' => $brand_name,
-                'category' => $target_cat,
+                'order_type' => 'automatic',
                 'image' => $api_image,
                 'min_price' => $price_jual,
                 'total_stock' => 0,
@@ -230,7 +162,8 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
             'price_jual' => $price_jual,
             'stock' => $current_stock,
             'status' => $status,
-            'is_ready' => $is_ready_item
+            'is_ready' => $is_ready_item,
+            'order_type' => 'automatic'
         ];
     }
 
@@ -252,17 +185,55 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
         }
     }
     unset($brand);
-
-    // Urutkan katalog agar produk dengan stok ready (> 0) berada di atas, diikuti yang stoknya kosong
-    uasort($library, function($a, $b) {
-        $readyA = !empty($a['has_ready_stock']) ? 1 : 0;
-        $readyB = !empty($b['has_ready_stock']) ? 1 : 0;
-        if ($readyA !== $readyB) {
-            return $readyB <=> $readyA;
-        }
-        return strcasecmp($a['brand_name'], $b['brand_name']);
-    });
 }
+
+// ============================================================
+// 3. KATALOG MANUAL ORDER (dikelola admin, tidak disentuh sinkronisasi Premku)
+// ============================================================
+foreach (ark_manual_products() as $mp) {
+    $manual_id = (int)$mp['id'];
+    $manual_name = trim((string)$mp['name']);
+    if ($manual_name === '') continue;
+    $package = trim((string)($mp['description'] ?? ''));
+    $manual_stock = max(0, (int)($mp['stock'] ?? 0));
+    $manual_price = (float)ark_variant_price([
+        'price' => (float)($mp['price_modal'] ?? 0),
+        'price_reseller' => $mp['price_reseller'] ?? 0,
+        'price_buyer' => $mp['price_buyer'] ?? 0,
+        'price_jual' => $mp['price_jual'] ?? 0,
+        'order_type' => 'manual',
+    ], $role);
+
+    $library['manual-' . $manual_id] = [
+        'brand_name' => $manual_name,
+        'order_type' => 'manual',
+        'image' => 'logo_kit/masters/arkprem-symbol.svg',
+        'min_price' => $manual_price,
+        'total_stock' => $manual_stock,
+        'has_ready_stock' => $manual_stock > 0,
+        'manual_link' => ark_manual_order_link($mp, $role, $package, $manual_price),
+        'products' => [[
+            'id' => $manual_id,
+            'name' => $manual_name,
+            'description' => $package !== '' ? $package : 'Order manual lewat WhatsApp admin.',
+            'price_jual' => $manual_price,
+            'stock' => $manual_stock,
+            'status' => $manual_stock > 0 ? 'available' : 'unavailable',
+            'is_ready' => $manual_stock > 0,
+            'order_type' => 'manual',
+        ]],
+    ];
+}
+
+// Urutkan katalog: stok ready dulu, lalu nama layanan
+uasort($library, function($a, $b) {
+    $readyA = !empty($a['has_ready_stock']) ? 1 : 0;
+    $readyB = !empty($b['has_ready_stock']) ? 1 : 0;
+    if ($readyA !== $readyB) {
+        return $readyB <=> $readyA;
+    }
+    return strcasecmp($a['brand_name'], $b['brand_name']);
+});
 ?>
 <!DOCTYPE html>
 <html lang="id" class="dark scroll-smooth">
@@ -281,7 +252,7 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
     <link rel="icon" href="logo_kit/web/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="logo_kit/web/apple-touch-icon.png">
     <link rel="manifest" href="logo_kit/web/site.webmanifest">
-    <meta name="theme-color" content="#FFF4E0">
+    <meta name="theme-color" content="#121212">
 
     <!-- Open Graph & Social Cards -->
     <meta property="og:type" content="website">
@@ -351,28 +322,42 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
 
     <!-- Navigation Header -->
     <header class="sticky top-0 z-40 bg-[#121212]/95 backdrop-blur-md border-b border-[#323236]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
             
             <!-- Brand Logo -->
-            <a href="index.php" class="flex items-center gap-2 shrink-0 group focus:outline-none" aria-label="ArkPrem Home">
-                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-7 sm:h-8 md:h-9 object-contain">
+            <a href="index.php" class="flex items-center gap-2 shrink-0 focus:outline-none" aria-label="ArkPrem Home">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" width="112" height="36" class="h-7 sm:h-8 md:h-9 w-auto object-contain">
             </a>
 
-            <!-- Right Actions: Pricelist & Logout ONLY -->
             <div class="flex items-center gap-2 sm:gap-3">
-                <!-- Pricelist Real-Time Link -->
-                <a href="pricelist.php" 
-                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none">
+                <?php if($is_reseller): ?>
+                <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-deepTeal/10 border border-deepTeal/30 text-deepTeal text-[11px] font-bold">
+                    <i class="fa-solid fa-store text-[10px]"></i>
+                    <?= htmlspecialchars($current_reseller['username']) ?>
+                </span>
+                <a href="pricelist.php"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
                     <i class="fa-solid fa-tags text-xs"></i>
-                    <span>Pricelist</span>
+                    <span class="hidden sm:inline">Pricelist</span>
                 </a>
-
-                <!-- Logout Button -->
                 <a href="logout.php" title="Keluar akun reseller"
-                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 text-xs font-bold transition-colors focus:outline-none">
                     <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                    <span>Logout</span>
+                    <span class="hidden sm:inline">Logout</span>
                 </a>
+                <?php else: ?>
+                <a href="join.php"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-poppyCoral hover:bg-poppyCoral-hover text-white text-xs font-bold transition-colors focus:outline-none">
+                    <i class="fa-solid fa-store text-xs"></i>
+                    <span>Join Reseller</span>
+                </a>
+                <a href="login.php"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
+                    <i class="fa-solid fa-right-to-bracket text-xs"></i>
+                    <span class="hidden sm:inline">Login Reseller</span>
+                    <span class="sm:hidden">Login</span>
+                </a>
+                <?php endif; ?>
             </div>
         </div>
     </header>
@@ -389,8 +374,18 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
                 </h1>
 
                 <!-- Subtitle -->
-                <p class="text-xs sm:text-sm md:text-base text-[#A1A1AA] max-w-3xl mx-auto font-medium leading-relaxed mb-6">
+                <p class="text-xs sm:text-sm md:text-base text-[#A1A1AA] max-w-3xl mx-auto font-medium leading-relaxed mb-4">
                     Platform penyedia layanan digital terpercaya yang siap menunjang kebutuhan produktivitas kerja maupun hiburan harian Anda dengan biaya yang tetap ramah di kantong. Nikmati kemudahan bertransaksi untuk berbagai pilihan akun premium dengan jaminan keamanan 100%, didukung oleh sistem otomatisasi 24 jam yang memproses serta mengirimkan pesanan Anda secara instan sesaat setelah pembayaran berhasil dengan penawaran harga spesial setiap harinya.
+                </p>
+
+                <!-- Status harga aktif -->
+                <p class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1B1B1E] border border-[#34343A] text-[11px] font-bold text-[#C7C7CE]">
+                    <i class="fa-solid fa-tag text-deepTeal" aria-hidden="true"></i>
+                    Harga aktif:
+                    <span class="text-white"><?= $is_reseller ? 'Harga Reseller' : 'Harga Buyer' ?></span>
+                    <?php if($is_reseller): ?>
+                    <span class="text-[#8B8B93] font-medium">(<?= htmlspecialchars($current_reseller['username']) ?>)</span>
+                    <?php endif; ?>
                 </p>
 
                 <!-- Dual-Bar: Cari Layanan & Lacak ID Invoice -->
@@ -436,90 +431,188 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
             </div>
         </section>
 
+        <?php if(!$is_reseller): ?>
+        <!-- Ajakan Reseller -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+            <div class="bg-[#1B1B1E] border border-[#34343A] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 sm:justify-between">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-poppyCoral/15 text-poppyCoral flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-store text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-extrabold text-white">Jual akun premium dengan harga modal ArkPrem</p>
+                        <p class="text-[11px] text-[#A1A1AA] mt-0.5">Bandingkan harga Buyer dan Reseller, lalu daftar langsung lewat admin.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a href="join.php" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-gray-100 text-[#121212] text-xs font-bold transition-colors">
+                        Lihat Harga Reseller
+                    </a>
+                    <?php if($join_wa_link): ?>
+                    <a href="<?= htmlspecialchars($join_wa_link) ?>" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-deepTeal hover:bg-deepTeal-hover text-white text-xs font-bold transition-colors">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>Daftar</span>
+                    </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </section>
+        <?php endif; ?>
+
         <!-- Catalog Container -->
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             
             <!-- Category Tabs -->
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-3 border-b border-[#323236] mb-6">
-                <button onclick="filterCat('all')" data-cat="all" 
-                        class="cat-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white shadow-sm">
-                    SEMUA APLIKASI
+            <?php
+            $count_all = count($library);
+            $count_auto = count(array_filter($library, fn($b) => ($b['order_type'] ?? 'automatic') === 'automatic'));
+            $count_manual = $count_all - $count_auto;
+            ?>
+            <div class="flex flex-wrap items-center gap-2 py-3 border-b border-[#323236] mb-5" role="tablist" aria-label="Kategori produk">
+                <button type="button" onclick="filterOrder('all')" data-order="all" role="tab" aria-selected="true"
+                        class="order-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white">
+                    Semua Produk <span class="opacity-70">(<?= $count_all ?>)</span>
                 </button>
-                <?php foreach($categories as $cat): ?>
-                <button onclick="filterCat('<?= htmlspecialchars($cat) ?>')" data-cat="<?= htmlspecialchars($cat) ?>" 
-                        class="cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white shadow-sm">
-                    <?= strtoupper(htmlspecialchars($cat)) ?>
+                <button type="button" onclick="filterOrder('automatic')" data-order="automatic" role="tab" aria-selected="false"
+                        class="order-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
+                    Automatic Order <span class="opacity-70">(<?= $count_auto ?>)</span>
                 </button>
-                <?php endforeach; ?>
+                <button type="button" onclick="filterOrder('manual')" data-order="manual" role="tab" aria-selected="false"
+                        class="order-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
+                    Manual Order <span class="opacity-70">(<?= $count_manual ?>)</span>
+                </button>
+            </div>
+
+            <!-- Info Alur Order -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-6">
+                <div class="bg-[#1B1B1E] border border-[#34343A] rounded-xl p-4 flex gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-deepTeal/15 text-deepTeal flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-bolt text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-xs font-extrabold text-white uppercase tracking-wide mb-1">Automatic Order</h2>
+                        <p class="text-[11px] text-[#A1A1AA] leading-relaxed">
+                            Bisa dibeli langsung kapan saja, 24 jam. Setelah pembayaran QRIS terverifikasi, detail akun
+                            otomatis tampil di halaman invoice.
+                        </p>
+                    </div>
+                </div>
+                <div class="bg-[#1B1B1E] border border-[#34343A] rounded-xl p-4 flex gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-poppyCoral/15 text-poppyCoral flex items-center justify-center shrink-0">
+                        <i class="fa-brands fa-whatsapp text-base"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-xs font-extrabold text-white uppercase tracking-wide mb-1">Manual Order</h2>
+                        <p class="text-[11px] text-[#A1A1AA] leading-relaxed">
+                            Dipesan dengan mengarahkan kamu langsung ke WhatsApp Admin. Produk, paket, dan harga
+                            otomatis tercantum di pesan.
+                        </p>
+                    </div>
+                </div>
             </div>
 
             <!-- Product Grid -->
             <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">
-                <?php foreach($library as $key => $brand): 
+                <?php foreach($library as $key => $brand):
                     $is_ready = !empty($brand['has_ready_stock']);
+                    $is_manual = ($brand['order_type'] ?? 'automatic') === 'manual';
                     $jsonItems = htmlspecialchars(json_encode($brand['products']), ENT_QUOTES, 'UTF-8');
                     $variantNames = implode(' ', array_column($brand['products'], 'name'));
                     $searchKeywords = htmlspecialchars(strtolower($brand['brand_name'] . ' ' . $variantNames), ENT_QUOTES, 'UTF-8');
+                    $card_class = 'card-item group block text-left h-full w-full';
+                    if (!$is_ready) $card_class .= ' opacity-60 cursor-not-allowed';
                 ?>
-                <div class="card-item group <?= $is_ready ? 'cursor-pointer' : 'cursor-not-allowed opacity-60' ?>" 
-                     data-cat="<?= htmlspecialchars($brand['category']) ?>" 
+                <?php if($is_manual && $is_ready): ?>
+                <a href="<?= htmlspecialchars($brand['manual_link'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"
+                   class="<?= $card_class ?>"
+                   data-order="manual"
+                   data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
+                   data-keywords="<?= $searchKeywords ?>">
+                <?php elseif($is_ready): ?>
+                <a href="#productModal" onclick="openProductModal('<?= htmlspecialchars($brand['brand_name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($brand['image'], ENT_QUOTES) ?>', <?= $jsonItems ?>); return false;"
+                   class="<?= $card_class ?>"
+                   aria-haspopup="dialog"
+                   data-order="automatic"
+                   data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
+                   data-keywords="<?= $searchKeywords ?>">
+                <?php else: ?>
+                <div class="<?= $card_class ?>"
+                     aria-disabled="true"
+                     data-order="<?= $is_manual ? 'manual' : 'automatic' ?>"
                      data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
-                     data-keywords="<?= $searchKeywords ?>"
-                     <?= $is_ready ? "onclick=\"openProductModal('".htmlspecialchars($brand['brand_name'], ENT_QUOTES)."', '".htmlspecialchars($brand['image'], ENT_QUOTES)."', {$jsonItems})\"" : "" ?>>
-                    <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/15 dark:border-darkSlate-border rounded-2xl overflow-hidden <?= $is_ready ? 'hover:border-deepTeal dark:hover:border-white/30 hover:shadow-lg' : '' ?> transition-all duration-200 flex flex-col h-full">
+                     data-keywords="<?= $searchKeywords ?>">
+                <?php endif; ?>
+                    <div class="bg-darkSlate-card border border-[#34343A] rounded-2xl overflow-hidden <?= $is_ready ? 'group-hover:border-deepTeal/70' : '' ?> transition-colors duration-150 flex flex-col h-full">
                         
-                        <!-- Thumbnail Area: No white wrapper, enlarged icon, clean padding -->
-                        <div class="py-5 sm:py-6 px-4 flex items-center justify-center relative bg-butter/30 dark:bg-darkSlate-canvas/50 border-b border-deepTeal/10 dark:border-darkSlate-border">
-                            <img src="<?= htmlspecialchars($brand['image']) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" 
-                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover shadow-sm <?= $is_ready ? 'transform group-hover:scale-105' : 'grayscale-[20%]' ?> transition-transform duration-200">
+                        <!-- Thumbnail Area -->
+                        <div class="py-5 sm:py-6 px-4 flex items-center justify-center relative bg-[#151517] border-b border-[#34343A]">
+                            <img src="<?= htmlspecialchars($brand['image']) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" width="96" height="96" loading="lazy"
+                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover <?= $is_ready ? 'group-hover:scale-105' : 'grayscale-[35%]' ?> transition-transform duration-200">
                             
-                            <!-- Stock Status Badge -->
+                            <!-- Stock Status -->
                             <?php if($is_ready): ?>
-                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 shadow-sm">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
                                 Ready
                             </span>
                             <?php else: ?>
-                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg text-[9px] font-bold bg-red-500/10 text-red-400 border border-red-500/30 flex items-center gap-1 shadow-sm">
-                                <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-red-500/10 text-red-300 border border-red-500/30">
                                 Stok Habis
                             </span>
                             <?php endif; ?>
 
-                            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg text-[9px] font-bold bg-deepTeal/10 text-deepTeal dark:bg-white/10 dark:text-white border border-transparent dark:border-white/10">
+                            <?php if($is_manual): ?>
+                            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-poppyCoral/15 text-poppyCoral border border-poppyCoral/30">
+                                Manual
+                            </span>
+                            <?php else: ?>
+                            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-[#27272A] text-gray-300 border border-[#34343A]">
                                 <?= count($brand['products']) ?> Paket
                             </span>
+                            <?php endif; ?>
                         </div>
                         
                         <!-- Details Area -->
                         <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
                             <div class="mb-2.5">
-                                <h3 class="font-bold text-xs sm:text-sm text-charcoal dark:text-white truncate" title="<?= htmlspecialchars($brand['brand_name']) ?>">
+                                <h3 class="font-bold text-xs sm:text-sm text-white truncate" title="<?= htmlspecialchars($brand['brand_name']) ?>">
                                     <?= htmlspecialchars($brand['brand_name']) ?>
                                 </h3>
-                                <div class="text-[10px] text-gray-500 dark:text-[#A1A1AA] mt-0.5 font-medium"><?= $is_ready ? 'Mulai dari' : 'Harga mulai' ?></div>
+                                <div class="text-[10px] text-[#A1A1AA] mt-0.5 font-medium">
+                                    <?= $is_manual ? 'Order via WhatsApp' : ($is_ready ? 'Mulai dari' : 'Harga mulai') ?>
+                                </div>
                             </div>
                             
-                            <div class="flex items-center justify-between gap-1 pt-2 border-t border-gray-100 dark:border-darkSlate-border">
-                                <span class="text-xs sm:text-sm font-extrabold <?= $is_ready ? 'text-poppyCoral dark:text-white' : 'text-gray-400 dark:text-gray-500' ?> font-mono">
+                            <div class="flex items-center justify-between gap-1 pt-2 border-t border-[#34343A]">
+                                <span class="text-xs sm:text-sm font-extrabold <?= $is_ready ? 'text-white' : 'text-gray-500' ?> font-mono">
                                     Rp <?= number_format($brand['min_price'], 0, ',', '.') ?>
                                 </span>
                                 <?php if($is_ready): ?>
-                                <span class="h-7 px-2.5 rounded-lg bg-poppyCoral/10 text-poppyCoral dark:bg-white/10 dark:text-white group-hover:bg-poppyCoral group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-darkSlate-canvas transition-all flex items-center gap-1 text-[11px] font-bold">
-                                    <span>Beli</span>
+                                <span class="h-7 px-2.5 rounded-lg bg-white/10 text-white group-hover:bg-deepTeal group-hover:text-white transition-colors flex items-center gap-1 text-[11px] font-bold">
+                                    <span><?= $is_manual ? 'Order' : 'Beli' ?></span>
+                                    <?php if($is_manual): ?>
+                                    <i class="fa-brands fa-whatsapp text-[11px]"></i>
+                                    <?php else: ?>
                                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                    <?php endif; ?>
                                 </span>
                                 <?php else: ?>
-                                <button type="button" disabled class="h-7 px-2 rounded-lg bg-[#27272A] text-gray-400 border border-[#323236] cursor-not-allowed text-[10px] font-bold flex items-center gap-1 pointer-events-none">
+                                <span class="h-7 px-2 rounded-lg bg-[#27272A] text-gray-400 border border-[#34343A] text-[10px] font-bold flex items-center gap-1">
                                     <i class="fa-solid fa-ban text-[9px]"></i>
-                                    <span>Stok Kosong</span>
-                                </button>
+                                    <span>Kosong</span>
+                                </span>
                                 <?php endif; ?>
                             </div>
                         </div>
 
                     </div>
+                <?php if($is_manual && $is_ready): ?>
+                </a>
+                <?php elseif($is_ready): ?>
+                </a>
+                <?php else: ?>
                 </div>
+                <?php endif; ?>
                 <?php endforeach; ?>
             </div>
 
@@ -540,6 +633,57 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
             </div>
         </div>
     </main>
+
+    <?php if(!$is_reseller && empty($_COOKIE['arkprem_mode'])): ?>
+    <!-- Gerbang Pilihan Role -->
+    <div id="roleGate" class="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="roleGateTitle">
+        <div class="fixed inset-0 bg-black/75" data-gate-close="buyer"></div>
+        <div class="fixed inset-0 flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-[#1B1B1E] border border-[#34343A] rounded-2xl w-full max-w-lg p-6 sm:p-7 my-8">
+                <div class="flex items-start justify-between gap-3 mb-5">
+                    <div>
+                        <h2 id="roleGateTitle" class="text-lg sm:text-xl font-extrabold text-white leading-tight">Mau masuk sebagai apa?</h2>
+                        <p class="text-[11px] text-[#A1A1AA] mt-1 leading-relaxed">Harga dan tampilan katalog menyesuaikan pilihanmu. Bisa diganti kapan saja.</p>
+                    </div>
+                    <button type="button" onclick="dismissRoleGate()" aria-label="Tutup pilihan role"
+                            class="w-8 h-8 rounded-lg bg-[#27272A] hover:bg-[#323236] text-gray-300 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button type="button" onclick="dismissRoleGate()"
+                            class="text-left p-4 rounded-xl bg-[#151517] border border-[#34343A] hover:border-deepTeal focus:outline-none focus-visible:ring-2 focus-visible:ring-deepTeal transition-colors">
+                        <span class="w-9 h-9 rounded-lg bg-deepTeal/15 text-deepTeal flex items-center justify-center mb-3">
+                            <i class="fa-solid fa-bag-shopping text-sm"></i>
+                        </span>
+                        <span class="block text-sm font-extrabold text-white">Masuk sebagai Buyer</span>
+                        <span class="block text-[11px] text-[#A1A1AA] mt-1 leading-relaxed">Langsung belanja tanpa login. Harga Buyer tampil di katalog.</span>
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-deepTeal mt-3">
+                            Lanjut ke katalog <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </span>
+                    </button>
+
+                    <a href="login.php"
+                       class="text-left p-4 rounded-xl bg-[#151517] border border-[#34343A] hover:border-poppyCoral focus:outline-none focus-visible:ring-2 focus-visible:ring-poppyCoral transition-colors block">
+                        <span class="w-9 h-9 rounded-lg bg-poppyCoral/15 text-poppyCoral flex items-center justify-center mb-3">
+                            <i class="fa-solid fa-store text-sm"></i>
+                        </span>
+                        <span class="block text-sm font-extrabold text-white">Masuk sebagai Reseller</span>
+                        <span class="block text-[11px] text-[#A1A1AA] mt-1 leading-relaxed">Login pakai username dan password untuk harga modal.</span>
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-poppyCoral mt-3">
+                            Buka login <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </span>
+                    </a>
+                </div>
+
+                <p class="text-[10px] text-[#8B8B93] mt-5 leading-relaxed">
+                    Belum punya akun reseller? <a href="join.php" class="text-white underline hover:no-underline">Daftar lewat admin</a>.
+                </p>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Invoice Tracking Modal -->
     <div id="trackModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
@@ -1131,12 +1275,14 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
                         LAYANAN
                     </h4>
                     <ul class="space-y-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                        <?php if($is_reseller): ?>
                         <li>
                             <a href="pricelist.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
                                 <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Pricelist Real-Time</span>
                             </a>
                         </li>
+                        <?php endif; ?>
                         <li>
                             <button type="button" onclick="openInfoModal('warranty')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
                                 <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
@@ -1156,10 +1302,17 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
                             </button>
                         </li>
                         <li>
-                            <button type="button" onclick="openInfoModal('reseller')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
+                            <?php if($is_reseller): ?>
+                            <button type="button" onclick="openInfoModal('reseller')" class="hover:text-deepTeal dark:hover:text-white transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
                                 <span>Panduan Reseller</span>
                             </button>
+                            <?php else: ?>
+                            <a href="join.php" class="hover:text-deepTeal dark:hover:text-white transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
+                                <span>Join Reseller</span>
+                            </a>
+                            <?php endif; ?>
                         </li>
                     </ul>
                 </div>
@@ -1233,7 +1386,7 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
 
         // Real-time Service Search & Catalog Filter
         let currentSearchQuery = '';
-        let currentCategory = 'all';
+        let currentOrderType = 'all';
 
         function applyCatalogFilter() {
             const cards = document.querySelectorAll('.card-item');
@@ -1241,15 +1394,15 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
             let visibleCount = 0;
 
             cards.forEach(card => {
-                const cat = card.dataset.cat || '';
+                const type = card.dataset.order || 'automatic';
                 const name = (card.dataset.name || '').toLowerCase();
                 const keywords = (card.dataset.keywords || '').toLowerCase();
 
-                const matchesCat = (currentCategory === 'all' || cat === currentCategory);
+                const matchesType = (currentOrderType === 'all' || type === currentOrderType);
                 const matchesQuery = (q === '' || name.includes(q) || keywords.includes(q));
 
-                if (matchesCat && matchesQuery) {
-                    card.style.display = 'block';
+                if (matchesType && matchesQuery) {
+                    card.style.display = '';
                     visibleCount++;
                 } else {
                     card.style.display = 'none';
@@ -1562,18 +1715,50 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
             }
         });
 
-        function filterCat(cat) {
-            currentCategory = cat;
-            document.querySelectorAll('.cat-btn').forEach(btn => {
-                const active = btn.dataset.cat === cat;
+        function filterOrder(type) {
+            currentOrderType = type;
+            document.querySelectorAll('.order-btn').forEach(btn => {
+                const active = btn.dataset.order === type;
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
                 if(active) {
-                    btn.className = 'cat-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white shadow-sm';
+                    btn.className = 'order-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white';
                 } else {
-                    btn.className = 'cat-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white shadow-sm';
+                    btn.className = 'order-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white';
                 }
             });
             applyCatalogFilter();
         }
+
+        // Gerbang pilihan role: default buyer supaya bisa langsung belanja
+        function dismissRoleGate() {
+            const gate = document.getElementById('roleGate');
+            if (gate) {
+                gate.remove();
+                document.body.style.overflow = '';
+            }
+            try {
+                document.cookie = 'arkprem_mode=buyer; path=/; max-age=31536000; SameSite=Lax';
+            } catch (err) {}
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const gate = document.getElementById('roleGate');
+                if (gate) dismissRoleGate();
+            }
+        });
+
+        (function initRoleGate() {
+            const gate = document.getElementById('roleGate');
+            if (!gate) return;
+            document.body.style.overflow = 'hidden';
+            const buyerBtn = gate.querySelector('button[onclick="dismissRoleGate()"]');
+            if (buyerBtn) setTimeout(() => buyerBtn.focus(), 80);
+            gate.addEventListener('click', function (e) {
+                const closer = e.target.closest('[data-gate-close]');
+                if (closer) dismissRoleGate();
+            });
+        })();
 
         document.getElementById('buyForm').addEventListener('submit', function(e) {
             e.preventDefault();
@@ -1586,7 +1771,7 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
             fetch('buy.php', { method: 'POST', body: new FormData(this) })
             .then(res => res.json()).then(data => {
                 if(data.success) {
-                    window.location.href = 'pay?trx=' + data.trx;
+                    window.location.href = 'pay.php?trx=' + encodeURIComponent(data.trx);
                 } else {
                     Swal.fire({ 
                         icon: 'error', 

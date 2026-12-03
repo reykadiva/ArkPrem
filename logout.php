@@ -1,7 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require 'config.php';
+require 'core.php';
 
 $type = isset($_GET['type']) ? $_GET['type'] : '';
 
@@ -9,18 +8,16 @@ if ($type === 'admin') {
     unset($_SESSION['admin_logged']);
     header("Location: admin.php");
     exit;
-} else {
-    // Default logout reseller
-    unset($_SESSION['reseller_id']);
-    unset($_SESSION['reseller_username']);
-    unset($_SESSION['reseller_name']);
-    
-    // Hapus seluruh session jika tidak ada session admin
-    if (!isset($_SESSION['admin_logged'])) {
-        session_unset();
-        session_destroy();
-    }
-    header("Location: login.php");
-    exit;
 }
-?>
+
+// Logout reseller: cabut token sesi persisten + cookie ingat-sesi
+ark_remember_clear();
+unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name'], $_SESSION['ark_login_at']);
+
+if (!isset($_SESSION['admin_logged'])) {
+    session_unset();
+    session_destroy();
+}
+
+header("Location: index.php");
+exit;

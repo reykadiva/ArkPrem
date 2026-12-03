@@ -1,11 +1,12 @@
 <?php
 require 'config.php';
+require 'core.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$alert = null; 
+$alert = null;
 
 // ============================================================
 // 0. AUTO CREATE TABLE KUPON & RESELLERS (PENTING BIAR GA ERROR)
@@ -41,69 +42,166 @@ try {
 }
 
 // ============================================================
-// 1. CEK LOGIN 
+// 1. CEK LOGIN
 // ============================================================
-if(!isset($_SESSION['admin_logged'])) {
-    if(isset($_POST['pass'])) { 
-        if($_POST['pass'] == ADMIN_PASSWORD) {
+if (!isset($_SESSION['admin_logged'])) {
+    if (isset($_POST['pass'])) {
+        if (ADMIN_PASSWORD !== '' && hash_equals((string)ADMIN_PASSWORD, (string)$_POST['pass'])) {
             $_SESSION['admin_logged'] = true;
         } else {
-            $error_login = "Password salah Bro!";
+            $error_login = "Password salah.";
         }
     }
-    
-    if(!isset($_SESSION['admin_logged'])) {
+
+    if (!isset($_SESSION['admin_logged'])) {
         $q_logo = mysqli_fetch_assoc(mysqli_query($conn, "SELECT setting_value FROM settings WHERE setting_key='web_logo'"))['setting_value'] ?? '';
         $fav = $q_logo ? $q_logo : 'https://cdn-icons-png.flaticon.com/512/3003/3003149.png';
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
     <title>Admin Login</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="<?= $fav ?>">
+    <meta name="theme-color" content="#0E0E0F">
+    <link rel="icon" type="image/png" href="<?= htmlspecialchars($fav) ?>">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800;900&display=swap" rel="stylesheet">
-    <style> body { font-family: 'Public Sans', sans-serif; background-color: #f4f4f0; } .brutal-border { border: 3px solid black; } .shadow-brutal { box-shadow: 4px 4px 0px 0px rgba(0,0,0,1); } </style>
+    <style>
+        body { font-family: 'Public Sans', sans-serif; background-color: #0E0E0F; color: #F4F4F0; overflow-x: clip; }
+        .brutal-border { border: 2px solid #F4F4F0; }
+        .shadow-brutal { box-shadow: 4px 4px 0 0 #F4F4F0; }
+        input, button, a, select, label, summary { cursor: pointer; }
+        input { cursor: text; }
+    </style>
 </head>
 <body class="flex items-center justify-center min-h-screen p-4">
-    <form method="post" class="bg-white brutal-border p-8 w-full max-w-sm shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-        <?php if($q_logo): ?><img src="<?= $q_logo ?>" class="h-16 mx-auto mb-4 object-contain"><?php endif; ?>
-        <h1 class="text-3xl font-black uppercase tracking-tighter mb-6 text-center bg-yellow-300 border-2 border-black inline-block px-4 py-1 mx-auto shadow-brutal transform -rotate-2 w-full">Admin Area</h1>
+    <form method="post" class="bg-[#17171A] brutal-border p-8 w-full max-w-sm shadow-brutal">
+        <?php if($q_logo): ?><img src="<?= htmlspecialchars($q_logo) ?>" alt="Logo web" width="64" height="64" class="h-16 mx-auto mb-4 object-contain" onerror="this.style.display='none'"><?php endif; ?>
+        <h1 class="text-2xl font-black uppercase tracking-tight mb-6 text-center bg-lime-300 text-black border-2 border-black px-4 py-1.5 mx-auto -rotate-1 w-full">Admin Area</h1>
         <div class="space-y-4">
-            <input type="password" name="pass" placeholder="Password..." required class="w-full bg-gray-100 brutal-border py-3 px-4 font-bold outline-none shadow-brutal focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-none transition-all">
-            <button class="w-full bg-blue-500 text-black font-black py-3 brutal-border shadow-brutal hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all uppercase">Login <i class="fa-solid fa-arrow-right"></i></button>
+            <label for="admin-pass" class="block text-[10px] font-black uppercase tracking-widest text-gray-300">Password Admin</label>
+            <input id="admin-pass" type="password" name="pass" placeholder="Password..." required autocomplete="current-password"
+                   class="w-full bg-[#0E0E0F] brutal-border py-3 px-4 font-bold outline-none focus:border-lime-300 transition-colors">
+            <button class="w-full bg-lime-300 text-black font-black py-3 brutal-border hover:bg-white transition-colors uppercase">
+                Login <i class="fa-solid fa-arrow-right text-xs"></i>
+            </button>
         </div>
         <?php if(isset($error_login)): ?>
-            <div class="mt-4 bg-red-400 border-2 border-black p-2 font-bold text-sm text-center shadow-brutal"><?= $error_login ?></div>
+            <div class="mt-4 bg-red-400 text-black border-2 border-black p-2 font-bold text-sm text-center" role="alert"><?= htmlspecialchars($error_login) ?></div>
         <?php endif; ?>
+        <a href="index.php" class="block text-center mt-5 text-[11px] font-bold text-gray-400 hover:text-white">Kembali ke web</a>
     </form>
 </body>
 </html>
 <?php exit; } }
 
 // ============================================================
-// 2. LOGIC CRUD (TRANSAKSI, HARGA MANUAL, & KUPON)
+// 2. LOGIC TRANSAKSI
 // ============================================================
 if(isset($_POST['update_trx_status'])) {
-    $trx_id = (int)$_POST['trx_id']; $new_status = mysqli_real_escape_string($conn, $_POST['status']);
-    if(mysqli_query($conn, "UPDATE transactions SET status='$new_status' WHERE id='$trx_id'")) { $alert = ['type' => 'success', 'title' => 'Sip', 'text' => 'Status jadi '.$new_status]; }
+    $trx_id = (int)$_POST['trx_id'];
+    $allowed = ['WAITING', 'PAID', 'PROCESSING', 'COMPLETED', 'FAILED'];
+    $new_status = in_array($_POST['status'], $allowed, true) ? $_POST['status'] : 'WAITING';
+    if(mysqli_query($conn, "UPDATE transactions SET status='$new_status' WHERE id='$trx_id'")) {
+        $alert = ['type' => 'success', 'title' => 'Status diperbarui', 'text' => 'Transaksi #' . $trx_id . ' sekarang ' . $new_status];
+    }
 }
 
-if(isset($_POST['update_price'])) {
-    $id = (int)$_POST['id']; $price_jual = (double)$_POST['price_jual'];
-    if($price_jual > 0) { mysqli_query($conn, "INSERT INTO services (id, price_jual) VALUES ('$id', '$price_jual') ON DUPLICATE KEY UPDATE price_jual='$price_jual'"); } 
-    else { mysqli_query($conn, "DELETE FROM services WHERE id='$id'"); }
-    $alert = ['type' => 'success', 'title' => 'Mantap', 'text' => 'Harga diupdate!'];
+// ============================================================
+// 2.1 HARGA DUAL (RESELLER & BUYER) UNTUK PRODUK SINKRON
+// ============================================================
+if(isset($_POST['save_prices'])) {
+    $id = (int)$_POST['id'];
+    $pr_raw = trim((string)($_POST['price_reseller'] ?? ''));
+    $pb_raw = trim((string)($_POST['price_buyer'] ?? ''));
+    $pr = $pr_raw === '' ? null : max(0, (float)$pr_raw);
+    $pb = $pb_raw === '' ? null : max(0, (float)$pb_raw);
+
+    if ($id > 0) {
+        if ($pr === null && $pb === null) {
+            mysqli_query($conn, "DELETE FROM services WHERE id='$id' AND order_type <> 'manual'");
+            $alert = ['type' => 'success', 'title' => 'Kembali ke auto', 'text' => 'Harga manual produk ini dihapus, sekarang ikut Auto Markup.'];
+        } else {
+            $pr_sql = $pr === null ? 'NULL' : (string)$pr;
+            $pb_sql = $pb === null ? 'NULL' : (string)$pb;
+            $legacy = $pr === null ? 0 : $pr;
+            $sql = "INSERT INTO services (id, name, description, price_modal, price_jual, price_reseller, price_buyer, order_type, status)
+                    VALUES ('$id', '', '', 0, '$legacy', $pr_sql, $pb_sql, 'automatic', 'available')
+                    ON DUPLICATE KEY UPDATE
+                        price_reseller = VALUES(price_reseller),
+                        price_buyer = VALUES(price_buyer),
+                        price_jual = VALUES(price_jual)";
+            if (mysqli_query($conn, $sql)) {
+                $alert = ['type' => 'success', 'title' => 'Harga disimpan', 'text' => 'Harga Reseller dan Buyer untuk produk #' . $id . ' sudah diperbarui.'];
+            }
+        }
+    }
 }
 
-// LOGIC RESET HARGA KE AUTO
+// ============================================================
+// 2.2 PRODUK MANUAL ORDER (CRUD admin, aman dari sinkronisasi)
+// ============================================================
+if(isset($_POST['add_manual_product'])) {
+    $name = trim((string)($_POST['name'] ?? ''));
+    $desc = trim((string)($_POST['description'] ?? ''));
+    $pr = max(0, (float)($_POST['price_reseller'] ?? 0));
+    $pb = max(0, (float)($_POST['price_buyer'] ?? 0));
+    $stock = max(0, (int)($_POST['stock'] ?? 0));
+
+    if ($name === '') {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama produk manual wajib diisi.'];
+    } elseif ($pr <= 0 || $pb <= 0) {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Harga Reseller dan Harga Buyer wajib lebih dari 0.'];
+    } else {
+        $max_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT MAX(id) AS mx FROM services"));
+        $new_id = max(900001, (int)($max_row['mx'] ?? 0) + 1);
+
+        $n = mysqli_real_escape_string($conn, $name);
+        $d = mysqli_real_escape_string($conn, $desc);
+        $sql = "INSERT INTO services (id, name, description, price_modal, price_jual, price_reseller, price_buyer, stock, order_type, status, category)
+                VALUES ('$new_id', '$n', '$d', 0, '$pb', '$pr', '$pb', '$stock', 'manual', 'available', 'Manual Order')";
+        if (mysqli_query($conn, $sql)) {
+            $alert = ['type' => 'success', 'title' => 'Produk manual dibuat', 'text' => $name . ' sudah tampil di katalog Manual Order.'];
+        } else {
+            $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Produk manual gagal disimpan. Coba lagi.'];
+        }
+    }
+}
+
+if(isset($_POST['update_manual_product'])) {
+    $id = (int)$_POST['manual_id'];
+    $name = trim((string)($_POST['name'] ?? ''));
+    $desc = trim((string)($_POST['description'] ?? ''));
+    $pr = max(0, (float)($_POST['price_reseller'] ?? 0));
+    $pb = max(0, (float)($_POST['price_buyer'] ?? 0));
+    $stock = max(0, (int)($_POST['stock'] ?? 0));
+
+    if ($id > 0 && $name !== '' && $pr > 0 && $pb > 0) {
+        $n = mysqli_real_escape_string($conn, $name);
+        $d = mysqli_real_escape_string($conn, $desc);
+        mysqli_query($conn, "UPDATE services SET name='$n', description='$d', price_reseller='$pr', price_buyer='$pb', price_jual='$pb', stock='$stock' WHERE id='$id' AND order_type='manual'");
+        $alert = ['type' => 'success', 'title' => 'Produk manual diupdate', 'text' => $name . ' sudah diperbarui.'];
+    } else {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama dan kedua harga wajib diisi.'];
+    }
+}
+
+if(isset($_POST['delete_manual_product'])) {
+    $id = (int)$_POST['manual_id'];
+    mysqli_query($conn, "DELETE FROM services WHERE id='$id' AND order_type='manual'");
+    $alert = ['type' => 'success', 'title' => 'Produk manual dihapus', 'text' => 'Harga dan produk sinkron tidak tersentuh.'];
+}
+
+// Reset hanya harga manual produk sinkron. Produk Manual Order tetap aman.
 if(isset($_POST['reset_all_prices'])) {
-    mysqli_query($conn, "TRUNCATE TABLE services");
-    $alert = ['type' => 'success', 'title' => 'Sukses Direset', 'text' => 'Semua harga manual udah dihapus! Sekarang web murni pakai Auto Markup.'];
+    mysqli_query($conn, "DELETE FROM services WHERE order_type <> 'manual'");
+    $alert = ['type' => 'success', 'title' => 'Harga sync direset', 'text' => 'Semua harga manual produk sinkron dihapus. Produk Manual Order tetap utuh.'];
 }
 
+// ============================================================
+// 2.3 KUPON
+// ============================================================
 if(isset($_POST['add_coupon'])) {
     $code = strtoupper(mysqli_real_escape_string($conn, trim($_POST['code'])));
     $disc = (int)$_POST['discount_percent']; $max = (double)$_POST['max_discount'];
@@ -111,8 +209,10 @@ if(isset($_POST['add_coupon'])) {
     $exp = mysqli_real_escape_string($conn, $_POST['expired_at']);
     try {
         mysqli_query($conn, "INSERT INTO coupons (code, discount_percent, max_discount, min_order, quota, expired_at) VALUES ('$code', '$disc', '$max', '$min', '$quota', '$exp')");
-        $alert = ['type' => 'success', 'title' => 'Sukses', 'text' => 'Kupon berhasil dibuat!'];
-    } catch(Exception $e) { $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Kode kupon udah pernah dipake bos. Cari kode lain!']; }
+        $alert = ['type' => 'success', 'title' => 'Kupon dibuat', 'text' => 'Kode ' . $code . ' siap dipakai.'];
+    } catch(Throwable $e) {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Kode kupon sudah pernah dipakai. Cari kode lain.'];
+    }
 }
 
 if(isset($_POST['delete_coupon'])) {
@@ -121,7 +221,7 @@ if(isset($_POST['delete_coupon'])) {
 }
 
 // ============================================================
-// 2.5 RESELLER CRUD & PASSWORD RESET
+// 2.4 RESELLER CRUD & PASSWORD RESET
 // ============================================================
 if(isset($_POST['add_reseller'])) {
     $name = trim(mysqli_real_escape_string($conn, $_POST['name']));
@@ -129,15 +229,15 @@ if(isset($_POST['add_reseller'])) {
     $pass = $_POST['password'] ?? '';
     $wa = trim(mysqli_real_escape_string($conn, $_POST['whatsapp']));
 
-    if(!empty($name) && !empty($username) && !empty($pass)) {
+    if($name !== '' && $username !== '' && $pass !== '') {
         $hash = password_hash($pass, PASSWORD_DEFAULT);
         try {
             $sql = "INSERT INTO resellers (name, username, password, whatsapp, status) VALUES ('$name', '$username', '$hash', '$wa', 'active')";
             if(mysqli_query($conn, $sql)) {
-                $alert = ['type' => 'success', 'title' => 'Sukses Bro', 'text' => 'Akun reseller berhasil dibuat!'];
+                $alert = ['type' => 'success', 'title' => 'Akun reseller dibuat', 'text' => '@' . $username . ' bisa langsung login dengan sesi 7 hari.'];
             }
-        } catch(Exception $e) {
-            $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Username reseller sudah terdaftar! Gunakan username lain.'];
+        } catch(Throwable $e) {
+            $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Username reseller sudah terdaftar. Gunakan username lain.'];
         }
     } else {
         $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama, username, dan password wajib diisi.'];
@@ -148,75 +248,91 @@ if(isset($_POST['toggle_reseller_status'])) {
     $r_id = (int)$_POST['reseller_id'];
     $new_status = $_POST['status'] === 'active' ? 'active' : 'inactive';
     if(mysqli_query($conn, "UPDATE resellers SET status='$new_status' WHERE id='$r_id'")) {
-        $alert = ['type' => 'success', 'title' => 'Status Berubah', 'text' => 'Status reseller berhasil diubah menjadi '.$new_status];
+        $alert = ['type' => 'success', 'title' => 'Status berubah', 'text' => 'Status reseller sekarang ' . $new_status . '.'];
     }
 }
 
 if(isset($_POST['reset_reseller_password'])) {
     $r_id = (int)$_POST['reseller_id'];
     $new_pass = $_POST['new_password'] ?? '';
-    if(!empty($new_pass)) {
+    if($new_pass !== '') {
         $hash = password_hash($new_pass, PASSWORD_DEFAULT);
-        if(mysqli_query($conn, "UPDATE resellers SET password='$hash' WHERE id='$r_id'")) {
-            $alert = ['type' => 'success', 'title' => 'Password Direset', 'text' => 'Password reseller berhasil diperbarui!'];
-        }
+        mysqli_query($conn, "UPDATE resellers SET password='$hash', remember_selector=NULL, remember_hash=NULL, remember_expires=NULL WHERE id='$r_id'");
+        $alert = ['type' => 'success', 'title' => 'Password direset', 'text' => 'Sesi persisten reseller ini ikut dicabut, minta login ulang.'];
     } else {
-        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Password baru tidak boleh kosong!'];
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Password baru tidak boleh kosong.'];
     }
 }
 
 // ============================================================
-// 3. UPDATE SETTINGS & LOGO UPLOAD
+// 3. SETTINGS, MARKUP GANDA, KETENTUAN RESELLER
 // ============================================================
 if(isset($_POST['save_settings'])) {
-    $settings_to_update = [
-        'nomor_admin' => mysqli_real_escape_string($conn, $_POST['wa']), 'api_key' => mysqli_real_escape_string($conn, $_POST['api']),
-        'admin_password' => mysqli_real_escape_string($conn, $_POST['pass']), 'profit_markup' => mysqli_real_escape_string($conn, $_POST['markup']), 
-        'markup_type' => mysqli_real_escape_string($conn, $_POST['markup_type']), 'web_name' => mysqli_real_escape_string($conn, $_POST['web_name'])
+    $texts = [
+        'nomor_admin'         => $_POST['wa'] ?? '',
+        'api_key'             => $_POST['api'] ?? '',
+        'admin_password'      => $_POST['pass'] ?? '',
+        'web_name'            => $_POST['web_name'] ?? '',
+        'markup_reseller'     => $_POST['markup_reseller'] ?? '0',
+        'markup_type_reseller'=> $_POST['markup_type_reseller'] ?? 'percent',
+        'markup_buyer'        => $_POST['markup_buyer'] ?? '0',
+        'markup_type_buyer'   => $_POST['markup_type_buyer'] ?? 'percent',
+        'wa_template_reseller_join' => $_POST['wa_template_reseller_join'] ?? '',
+        'wa_template_manual_order'  => $_POST['wa_template_manual_order'] ?? '',
     ];
-    foreach($settings_to_update as $key => $val) {
-        $cek = mysqli_query($conn, "SELECT * FROM settings WHERE setting_key='$key'");
-        if(mysqli_num_rows($cek) > 0) { mysqli_query($conn, "UPDATE settings SET setting_value='$val' WHERE setting_key='$key'"); } 
-        else { mysqli_query($conn, "INSERT INTO settings (setting_key, setting_value) VALUES ('$key', '$val')"); }
+    for ($i = 1; $i <= 4; $i++) {
+        $texts['reseller_term_' . $i . '_title'] = $_POST['reseller_term_' . $i . '_title'] ?? '';
+        $texts['reseller_term_' . $i . '_body']  = $_POST['reseller_term_' . $i . '_body'] ?? '';
     }
+
+    foreach ($texts as $key => $val) {
+        ark_save_setting($key, trim((string)$val));
+    }
+
+    // Jaga kompatibilitas setting lama (dipakai file cron yang tidak ikut deploy)
+    ark_save_setting('profit_markup', (string)($_POST['markup_reseller'] ?? '0'));
+    ark_save_setting('markup_type', ($_POST['markup_type_reseller'] ?? 'percent') === 'nominal' ? 'nominal' : 'percent');
+
     if(isset($_FILES['logo_file']) && $_FILES['logo_file']['error'] == 0) {
-        if(!is_dir('assets')) mkdir('assets', 0777, true); 
+        if(!is_dir('assets')) mkdir('assets', 0777, true);
         $ext = strtolower(pathinfo($_FILES['logo_file']['name'], PATHINFO_EXTENSION));
         if(in_array($ext, ['png', 'jpg', 'jpeg', 'svg', 'gif', 'webp'])) {
             $logo_path = 'assets/logo_' . time() . '.' . $ext;
             if(move_uploaded_file($_FILES['logo_file']['tmp_name'], $logo_path)) {
-                $cek_logo = mysqli_query($conn, "SELECT * FROM settings WHERE setting_key='web_logo'");
-                if(mysqli_num_rows($cek_logo) > 0) { mysqli_query($conn, "UPDATE settings SET setting_value='$logo_path' WHERE setting_key='web_logo'"); } 
-                else { mysqli_query($conn, "INSERT INTO settings (setting_key, setting_value) VALUES ('web_logo', '$logo_path')"); }
+                ark_save_setting('web_logo', $logo_path);
             }
         }
     }
-    $alert = ['type' => 'success', 'title' => 'Aman Bro', 'text' => 'Setting berhasil disimpan.'];
+    $alert = ['type' => 'success', 'title' => 'Tersimpan', 'text' => 'Semua setting, markup ganda, dan ketentuan reseller sudah diperbarui.'];
 }
 
 // ============================================================
-// 4. DATA DASHBOARD & SEARCH LOGIC
+// 4. DATA DASHBOARD & SEARCH
 // ============================================================
+$settings = ark_settings(true);
+
 $total_trx = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as total FROM transactions WHERE status = 'COMPLETED'"))['total'];
-$q_set = mysqli_query($conn, "SELECT * FROM settings");
-$set = []; while($r = mysqli_fetch_assoc($q_set)) { $set[$r['setting_key']] = $r['setting_value']; }
-$val_web_name = $set['web_name'] ?? 'Sarang Digital'; $markup_val = (float)($set['profit_markup'] ?? 10);
-$markup_type = $set['markup_type'] ?? 'percent'; $web_logo = $set['web_logo'] ?? '';
+$val_web_name = ark_setting('web_name', 'ArkPrem');
+$web_logo = ark_setting('web_logo', '');
 $favicon = $web_logo ? $web_logo : 'https://cdn-icons-png.flaticon.com/512/3003/3003149.png';
 $total_income = mysqli_fetch_assoc(mysqli_query($conn, "SELECT SUM(amount_pay) as total FROM transactions WHERE status = 'COMPLETED'"))['total'] ?? 0;
-$total_cuan = ($markup_type == 'nominal') ? ($total_trx * $markup_val) : ($total_income - ($total_income / (1 + ($markup_val / 100))));
+list($mk_res_type, $mk_res_val) = ark_markup('reseller');
+list($mk_buy_type, $mk_buy_val) = ark_markup('buyer');
+$total_cuan = ($mk_res_type == 'nominal') ? ((float)$total_trx * $mk_res_val) : ((float)$total_income - ((float)$total_income / (1 + ($mk_res_val / 100))));
 
 $search_query = ""; $search_val = "";
 if(!empty($_GET['search_order'])) {
     $search_val = mysqli_real_escape_string($conn, $_GET['search_order']);
-    $search_query = " AND (t.trx_local LIKE '%$search_val%' OR t.target_wa LIKE '%$search_val%' OR t.inv_order LIKE '%$search_val%') ";
+    $search_query = " AND (t.trx_local LIKE '%$search_val%' OR t.target_wa LIKE '%$search_val%' OR t.inv_order LIKE '%$search_val%' OR t.product_name LIKE '%$search_val%' OR s.name LIKE '%$search_val%') ";
 }
 $limit = 20; $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1; $start = ($page - 1) * $limit;
-$total_rows = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as total FROM transactions t WHERE 1=1 $search_query"))['total'];
+$total_rows = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as total FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE 1=1 $search_query"))['total'];
 $total_pages = ceil($total_rows / $limit); $start_page = max(1, $page - 2); $end_page = min($total_pages, $start_page + 4);
 
 $res_api = requestAPI('products', []);
 $api_products = isset($res_api['success']) && $res_api['success'] ? $res_api['products'] : [];
+$api_name_map = [];
+foreach ($api_products as $p) { $api_name_map[(int)$p['id']] = $p['name']; }
 
 $res_profile = requestAPI('profile', []);
 $premku_saldo = 0;
@@ -225,129 +341,195 @@ if (isset($res_profile['success']) && $res_profile['success']) {
     $premku_saldo = $res_profile['data']['saldo'] ?? 0;
     $premku_user = $res_profile['data']['username'] ?? '-';
 }
-$local_db = [];
-$q_local = mysqli_query($conn, "SELECT id, price_jual FROM services");
-while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price_jual']; }
-?>
 
+$service_rows = ark_load_service_overrides();
+$manual_products = ark_manual_products();
+$terms_admin = ark_reseller_terms();
+?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
-    <title>Admin Panel - <?= htmlspecialchars($val_web_name) ?></title>
+    <title>Command Center - <?= htmlspecialchars($val_web_name) ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="<?= $favicon ?>">
+    <meta name="theme-color" content="#0E0E0F">
+    <link rel="icon" type="image/png" href="<?= htmlspecialchars($favicon) ?>">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <style> body { font-family: 'Public Sans', sans-serif; background-color: #f4f4f0; } .brutal-border { border: 3px solid black; } .shadow-brutal { box-shadow: 4px 4px 0px 0px rgba(0,0,0,1); } .shadow-brutal-lg { box-shadow: 8px 8px 0px 0px rgba(0,0,0,1); } .tab-active { background-color: black; color: white; } </style>
-</head>
-<body class="text-black min-h-screen">
+    <style>
+        body { font-family: 'Public Sans', sans-serif; background-color: #0E0E0F; color: #F4F4F0; overflow-x: clip; }
+        .brutal-border { border: 2px solid #F4F4F0; }
+        .shadow-brutal { box-shadow: 4px 4px 0 0 #F4F4F0; }
+        .shadow-brutal-sm { box-shadow: 2px 2px 0 0 #F4F4F0; }
+        .tab-active { background-color: #F4F4F0 !important; color: #0E0E0F !important; }
+        input, select, textarea { background-color: #0E0E0F; color: #F4F4F0; }
+        input::placeholder, textarea::placeholder { color: #6F6F78; }
+        input:focus, select:focus, textarea:focus { outline: 2px solid #BEF264; outline-offset: 1px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        label, button, a, select, summary { cursor: pointer; }
+        input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="file"], textarea { cursor: text; }
 
-    <nav class="sticky top-0 z-40 bg-white brutal-border border-x-0 border-t-0 px-6 h-16 flex items-center justify-between shadow-brutal">
-        <div class="flex items-center gap-3">
-            <?php if($web_logo): ?><img src="<?= $web_logo ?>" alt="Logo" class="h-8 object-contain"><?php endif; ?>
-            <span class="font-black tracking-tighter uppercase text-lg md:text-xl hidden md:inline">🔥 COMMAND CENTER</span>
+        /* Tabel jadi kartu bertumpuk di layar sempit: tidak ada tabel 1000px yang dipaksa scroll */
+        @media (max-width: 767px) {
+            .rtable { min-width: 0 !important; width: 100%; }
+            .rtable thead { display: none; }
+            .rtable tbody tr { display: block; padding: 14px; border-bottom: 2px solid #2E2E33; }
+            .rtable tbody tr:last-child { border-bottom: 0; }
+            .rtable tbody td { display: block; padding: 6px 0; border: 0 !important; text-align: left !important; }
+            .rtable tbody td::before { content: attr(data-label); display: block; font-size: 9px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #9A9AA3; margin-bottom: 3px; }
+            .rtable tbody td[data-label=""]::before { display: none; }
+            .rtable tbody td[colspan] { display: block; }
+            .rtable tbody td[colspan]::before { display: none; }
+            .rtable tbody td > form { width: 100%; }
+            .rtable tbody td select { width: 100%; }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <nav class="sticky top-0 z-40 bg-[#0E0E0F] border-b-2 border-[#F4F4F0] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <?php if($web_logo): ?><img src="<?= htmlspecialchars($web_logo) ?>" alt="Logo" width="32" height="32" class="h-8 w-auto object-contain" onerror="this.style.display='none'"><?php endif; ?>
+            <span class="font-black tracking-tight uppercase text-base sm:text-lg truncate">Command Center</span>
+            <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-1 border border-[#34343A] text-[10px] font-bold uppercase text-gray-400">
+                <i class="fa-solid fa-lock text-[9px] text-lime-300"></i> Sesi admin
+            </span>
         </div>
-        <div class="flex gap-3">
-            <a href="index.php" target="_blank" class="text-xs font-black px-4 py-2 bg-yellow-300 brutal-border shadow-brutal transition-all uppercase"><i class="fa-solid fa-store"></i> <span class="hidden md:inline">Cek Web</span></a>
-            <a href="logout.php?type=admin" class="text-xs font-black px-4 py-2 bg-red-400 brutal-border shadow-brutal transition-all uppercase"><i class="fa-solid fa-power-off"></i> <span class="hidden md:inline">Out</span></a>
+        <div class="flex gap-2 sm:gap-3 shrink-0">
+            <a href="index.php" target="_blank" rel="noopener" class="text-[11px] font-black px-3 py-2 bg-lime-300 text-black border-2 border-black hover:bg-white transition-colors uppercase">
+                <i class="fa-solid fa-store"></i> <span class="hidden md:inline">Cek Web</span>
+            </a>
+            <a href="logout.php?type=admin" class="text-[11px] font-black px-3 py-2 bg-red-400 text-black border-2 border-black hover:bg-white transition-colors uppercase">
+                <i class="fa-solid fa-power-off"></i> <span class="hidden md:inline">Keluar</span>
+            </a>
         </div>
     </nav>
 
     <div class="max-w-[1400px] mx-auto p-4 md:p-8">
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-6 mb-8">
-            <div class="bg-emerald-300 p-6 brutal-border shadow-brutal-lg transform -rotate-1">
-                <p class="font-black uppercase text-xs mb-1">Cuan Masuk</p>
-                <h3 class="text-2xl md:text-3xl font-black">Rp <?= number_format($total_cuan) ?></h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-5">
+                <p class="font-black uppercase text-[10px] tracking-widest text-gray-400 mb-1">Estimasi Cuan</p>
+                <h2 class="text-xl md:text-2xl font-black">Rp <?= number_format((float)$total_cuan, 0, ',', '.') ?></h2>
+                <p class="text-[10px] font-bold text-gray-500 mt-1">Dihitung dari markup reseller</p>
             </div>
-            <div class="bg-blue-300 p-6 brutal-border shadow-brutal-lg transform rotate-1">
-                <p class="font-black uppercase text-xs mb-1">Trx Sukses</p>
-                <h3 class="text-2xl md:text-3xl font-black"><?= number_format($total_trx) ?></h3>
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-5">
+                <p class="font-black uppercase text-[10px] tracking-widest text-gray-400 mb-1">Transaksi Sukses</p>
+                <h2 class="text-xl md:text-2xl font-black"><?= number_format((float)$total_trx) ?></h2>
+                <p class="text-[10px] font-bold text-gray-500 mt-1">Status COMPLETED</p>
             </div>
-            <div class="bg-yellow-300 p-6 brutal-border shadow-brutal-lg">
-                <p class="font-black uppercase text-xs mb-2">Status API</p>
-                <div class="bg-white border-2 border-black inline-block px-3 py-1 font-black text-sm uppercase"><i class="fa-solid fa-satellite-dish text-green-500"></i> Active</div>
-            </div>
-            <div class="bg-pink-300 p-6 brutal-border shadow-brutal-lg transform rotate-1 flex flex-col justify-between">
-                <p class="font-black uppercase text-xs mb-1">Saldo Premku</p>
-                <div>
-                    <h3 class="text-xl md:text-2xl font-black">Rp <?= number_format($premku_saldo) ?></h3>
-                    <p class="text-[10px] font-bold mt-1 bg-white border border-black inline-block px-1">👤 <?= htmlspecialchars($premku_user) ?></p>
+            <div class="bg-lime-300 text-black border-2 border-black p-5">
+                <p class="font-black uppercase text-[10px] tracking-widest mb-1">Status API Premku</p>
+                <div class="border-2 border-black bg-white inline-block px-2.5 py-1 font-black text-xs uppercase">
+                    <i class="fa-solid fa-satellite-dish"></i> <?= !empty($api_products) ? 'Terhubung' : 'Tidak Merespons' ?>
                 </div>
+                <p class="text-[10px] font-bold mt-2"><?= count($api_products) ?> produk terbaca</p>
+            </div>
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-5">
+                <p class="font-black uppercase text-[10px] tracking-widest text-gray-400 mb-1">Saldo Premku</p>
+                <h2 class="text-xl md:text-2xl font-black">Rp <?= number_format((float)$premku_saldo, 0, ',', '.') ?></h2>
+                <p class="text-[10px] font-bold text-gray-500 mt-1">Akun: <?= htmlspecialchars($premku_user) ?></p>
             </div>
         </div>
 
-        <div class="flex gap-3 mb-8 overflow-x-auto border-b-4 border-black pb-4 no-scrollbar">
-            <button onclick="switchTab('orders')" id="tab-orders" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all">Orders</button>
-            <button onclick="switchTab('resellers')" id="tab-resellers" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap bg-lime-300">Reseller & Tracker</button>
-            <button onclick="switchTab('products')" id="tab-products" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap">Produk Harga</button>
-            <button onclick="switchTab('coupons')" id="tab-coupons" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap">Voucher Kupon</button>
-            <button onclick="switchTab('settings')" id="tab-settings" class="px-6 py-2.5 bg-white brutal-border font-black uppercase shadow-brutal transition-all whitespace-nowrap">Setting Web</button>
+        <div class="flex flex-wrap gap-2 mb-8 border-b-2 border-[#F4F4F0] pb-4" role="tablist" aria-label="Bagian Command Center">
+            <button type="button" role="tab" onclick="switchTab('orders')" id="tab-orders" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#17171A] brutal-border font-black uppercase text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Orders</button>
+            <button type="button" role="tab" onclick="switchTab('resellers')" id="tab-resellers" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#17171A] brutal-border font-black uppercase text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Reseller & Tracker</button>
+            <button type="button" role="tab" onclick="switchTab('products')" id="tab-products" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#17171A] brutal-border font-black uppercase text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Harga</button>
+            <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#17171A] brutal-border font-black uppercase text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
+            <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#17171A] brutal-border font-black uppercase text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
         </div>
 
-        <div id="orders" class="tab-content hidden">
+        <!-- ================= ORDERS ================= -->
+        <div id="orders" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-orders">
             <div class="mb-6 flex">
-                <form method="GET" action="" class="flex w-full md:w-1/2 shadow-brutal">
+                <form method="GET" action="" class="flex w-full md:w-2/3 border-2 border-[#F4F4F0]">
                     <input type="hidden" name="tab" value="orders">
-                    <input type="text" name="search_order" value="<?= htmlspecialchars($search_val) ?>" placeholder="Cari ID Lokal / WA / ID Provider..." class="w-full border-2 border-black border-r-0 py-3 px-4 font-bold outline-none focus:bg-yellow-100">
-                    <button type="submit" class="bg-black text-white px-6 font-black uppercase border-2 border-black"><i class="fa-solid fa-search"></i></button>
+                    <label for="orderSearch" class="sr-only">Cari order</label>
+                    <input id="orderSearch" type="text" name="search_order" value="<?= htmlspecialchars($search_val) ?>" placeholder="Cari ID lokal, WA, ID provider, atau nama produk..."
+                           class="w-full py-3 px-4 font-bold text-sm outline-none border-0 bg-[#17171A]">
+                    <button type="submit" class="bg-lime-300 text-black px-5 font-black uppercase border-l-2 border-[#F4F4F0]"><i class="fa-solid fa-search"></i></button>
                     <?php if($search_val): ?>
-                        <a href="?tab=orders" class="bg-red-400 text-black px-4 flex items-center justify-center font-black border-2 border-black border-l-0"><i class="fa-solid fa-times"></i></a>
+                        <a href="?tab=orders" class="bg-red-400 text-black px-4 flex items-center justify-center font-black border-l-2 border-[#F4F4F0]" aria-label="Reset pencarian"><i class="fa-solid fa-times"></i></a>
                     <?php endif; ?>
                 </form>
             </div>
 
-            <div class="bg-white brutal-border shadow-brutal-lg overflow-x-auto">
-                <table class="w-full text-left font-bold min-w-[900px]">
-                    <thead class="bg-black text-white text-xs uppercase border-b-4 border-black">
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] overflow-x-auto">
+                <table class="rtable w-full text-left font-bold min-w-[1000px]">
+                    <caption class="sr-only">Daftar pesanan ArkPrem</caption>
+                    <thead class="bg-[#F4F4F0] text-[#0E0E0F] text-[10px] uppercase tracking-wider border-b-2 border-[#F4F4F0]">
                         <tr>
-                            <th class="px-6 py-4">Waktu & ID Pesanan</th>
-                            <th class="px-6 py-4">Reseller</th>
-                            <th class="px-6 py-4">WA Pembeli</th>
-                            <th class="px-6 py-4">Produk</th>
-                            <th class="px-6 py-4">Total Bayar</th>
-                            <th class="px-6 py-4">Status & Aksi</th>
+                            <th scope="col" class="px-5 py-3">Waktu & ID Pesanan</th>
+                            <th scope="col" class="px-5 py-3">Pembeli</th>
+                            <th scope="col" class="px-5 py-3">WA Pembeli</th>
+                            <th scope="col" class="px-5 py-3">Produk</th>
+                            <th scope="col" class="px-5 py-3">Total Bayar</th>
+                            <th scope="col" class="px-5 py-3">Status & Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y-2 divide-black text-sm">
-                        <?php 
-                        $q_trx = mysqli_query($conn, "SELECT t.*, s.name as local_name, r.username as reseller_username, r.name as reseller_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id LEFT JOIN resellers r ON t.reseller_id = r.id WHERE 1=1 $search_query ORDER BY t.id DESC LIMIT $start, $limit");
-                        if(mysqli_num_rows($q_trx) > 0):
-                            while($r = mysqli_fetch_assoc($q_trx)): 
-                                $st_bg = '';
+                    <tbody class="divide-y divide-[#2E2E33] text-sm">
+                        <?php
+                        $q_trx = mysqli_query($conn, "SELECT t.*,
+                                COALESCE(NULLIF(t.product_name, ''), s.name) AS snap_name,
+                                s.name AS service_name,
+                                r.username AS reseller_username,
+                                r.name AS reseller_name
+                            FROM transactions t
+                            LEFT JOIN services s ON t.service_id = s.id
+                            LEFT JOIN resellers r ON t.reseller_id = r.id
+                            WHERE 1=1 $search_query
+                            ORDER BY t.id DESC LIMIT $start, $limit");
+                        if($q_trx && mysqli_num_rows($q_trx) > 0):
+                            while($r = mysqli_fetch_assoc($q_trx)):
                                 switch($r['status']) {
                                     case 'COMPLETED': $st_bg = 'bg-emerald-300'; break;
                                     case 'FAILED': $st_bg = 'bg-red-400'; break;
                                     case 'PROCESSING': $st_bg = 'bg-blue-300'; break;
-                                    case 'PAID': $st_bg = 'bg-purple-300'; break;
-                                    default: $st_bg = 'bg-yellow-300'; break;
+                                    case 'PAID': $st_bg = 'bg-yellow-300'; break;
+                                    default: $st_bg = 'bg-[#F4F4F0]'; break;
                                 }
+                                $is_buyer = ($r['role_type'] ?? 'reseller') === 'buyer' || empty($r['reseller_id']);
+                                $prod_label = trim((string)$r['snap_name']);
+                                if ($prod_label === '') $prod_label = $api_name_map[(int)$r['service_id']] ?? '';
+                                if ($prod_label === '') $prod_label = 'Produk #' . (int)$r['service_id'];
+                                $package_label = trim((string)($r['package_name'] ?? ''));
                         ?>
-                        <tr class="hover:bg-gray-100">
-                            <td class="px-6 py-4">
-                                <div class="mb-1 text-xs"><?= date('d M Y, H:i', strtotime($r['created_at'])) ?></div>
-                                <div class="text-[11px] text-gray-600 font-black">Lokal: #<?= $r['trx_local'] ?></div>
-                                <?php if(!empty($r['inv_order'])): ?><div class="text-[11px] text-blue-600 font-black mt-0.5">Provider: <?= $r['inv_order'] ?></div><?php endif; ?>
+                        <tr class="hover:bg-[#1F1F23]">
+                            <td class="px-5 py-4">
+                                <div class="mb-1 text-[11px] text-gray-400"><?= date('d M Y, H:i', strtotime($r['created_at'])) ?></div>
+                                <div class="text-[11px] font-black">#<?= htmlspecialchars($r['trx_local']) ?></div>
+                                <?php if(!empty($r['inv_order'])): ?><div class="text-[10px] text-blue-300 font-black mt-0.5">Provider: <?= htmlspecialchars($r['inv_order']) ?></div><?php endif; ?>
                             </td>
-                            <td class="px-6 py-4">
-                                <?php if(!empty($r['reseller_username'])): ?>
-                                    <span class="inline-block bg-lime-300 border-2 border-black px-2 py-0.5 text-xs font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                                        👤 <?= htmlspecialchars($r['reseller_username']) ?>
-                                    </span>
-                                    <div class="text-[10px] text-gray-500 font-bold mt-1"><?= htmlspecialchars($r['reseller_name']) ?></div>
+                            <td class="px-5 py-4">
+                                <?php if($is_buyer): ?>
+                                    <span class="inline-block bg-poppyCoral text-white border-2 border-black px-2 py-0.5 text-[10px] font-black uppercase">Buyer</span>
+                                    <div class="text-[10px] text-gray-400 font-bold mt-1">Pembeli umum</div>
                                 <?php else: ?>
-                                    <span class="text-xs text-gray-400 font-bold">- Direct -</span>
+                                    <span class="inline-block bg-lime-300 text-black border-2 border-black px-2 py-0.5 text-[10px] font-black uppercase">Reseller</span>
+                                    <div class="text-[11px] font-black mt-1">@<?= htmlspecialchars((string)$r['reseller_username']) ?></div>
+                                    <div class="text-[10px] text-gray-400 font-bold"><?= htmlspecialchars((string)$r['reseller_name']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-6 py-4 font-black"><i class="fa-brands fa-whatsapp text-emerald-500"></i> <?= htmlspecialchars($r['target_wa']) ?></td>
-                            <td class="px-6 py-4 text-xs"><?= htmlspecialchars($r['local_name'] ?? 'ID: '.$r['service_id']) ?> (x<?= $r['qty'] ?? 1 ?>)</td>
-                            <td class="px-6 py-4 text-lg font-black">Rp<?= number_format($r['amount_pay']) ?></td>
-                            <td class="px-6 py-4">
+                            <td class="px-5 py-4 font-black text-xs"><i class="fa-brands fa-whatsapp text-emerald-400"></i> <?= htmlspecialchars($r['target_wa']) ?></td>
+                            <td class="px-5 py-4">
+                                <div class="text-xs font-black leading-snug"><?= htmlspecialchars($prod_label) ?> (x<?= (int)($r['qty'] ?? 1) ?>)</div>
+                                <div class="text-[10px] text-gray-400 font-bold mt-1 flex items-center gap-2">
+                                    <span>ID <?= (int)$r['service_id'] ?></span>
+                                    <span class="px-1.5 py-0.5 border border-[#34343A] uppercase text-[9px]"><?= (($r['order_kind'] ?? 'automatic') === 'manual') ? 'Manual' : 'Automatic' ?></span>
+                                    <?php if($package_label !== '' && strcasecmp($package_label, $prod_label) !== 0): ?>
+                                    <span><?= htmlspecialchars($package_label) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                            <td class="px-5 py-4 text-base font-black">Rp <?= number_format((float)$r['amount_pay'], 0, ',', '.') ?></td>
+                            <td class="px-5 py-4">
                                 <form method="post" action="?tab=orders" class="m-0">
                                     <input type="hidden" name="update_trx_status" value="1">
-                                    <input type="hidden" name="trx_id" value="<?= $r['id'] ?>">
-                                    <select name="status" onchange="this.form.submit()" class="border-2 border-black outline-none font-black text-xs uppercase px-2 py-1 cursor-pointer <?= $st_bg ?>">
+                                    <input type="hidden" name="trx_id" value="<?= (int)$r['id'] ?>">
+                                    <label class="sr-only" for="status-<?= (int)$r['id'] ?>">Status transaksi</label>
+                                    <select id="status-<?= (int)$r['id'] ?>" name="status" onchange="this.form.submit()" class="border-2 border-black outline-none font-black text-[11px] uppercase px-2 py-1 <?= $st_bg ?> text-black">
                                         <option value="WAITING" <?= $r['status'] == 'WAITING' ? 'selected' : '' ?>>WAITING</option>
                                         <option value="PAID" <?= $r['status'] == 'PAID' ? 'selected' : '' ?>>PAID</option>
                                         <option value="PROCESSING" <?= $r['status'] == 'PROCESSING' ? 'selected' : '' ?>>PROCESSING</option>
@@ -358,130 +540,132 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
                             </td>
                         </tr>
                         <?php endwhile; else: ?>
-                        <tr><td colspan="6" class="px-6 py-8 text-center uppercase font-black text-gray-500">Pesanan ngga ketemu bro.</td></tr>
+                        <tr><td colspan="6" class="px-5 py-10 text-center">
+                            <p class="uppercase font-black text-sm">Belum ada pesanan yang cocok</p>
+                            <p class="text-[11px] text-gray-400 font-bold mt-1"><?= $search_val ? 'Coba kata kunci lain atau reset pencarian.' : 'Pesanan baru akan muncul di sini setelah buyer melakukan checkout.' ?></p>
+                        </td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
             </div>
             <?php if($total_pages > 1): ?>
-            <div class="mt-6 flex gap-2 justify-center">
-                <a href="?page=<?= max(1, $page - 1) ?>&tab=orders<?= $search_val ? '&search_order='.$search_val : '' ?>" class="px-3 py-1 bg-white brutal-border font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"><</a>
+            <nav class="mt-6 flex gap-2 justify-center" aria-label="Navigasi halaman pesanan">
+                <a href="?page=<?= max(1, $page - 1) ?>&tab=orders<?= $search_val ? '&search_order=' . urlencode($search_val) : '' ?>" class="px-3 py-1 bg-[#17171A] brutal-border font-black" aria-label="Halaman sebelumnya">&lt;</a>
                 <?php for($i=$start_page; $i<=$end_page; $i++): ?>
-                    <a href="?page=<?= $i ?>&tab=orders<?= $search_val ? '&search_order='.$search_val : '' ?>" class="px-3 py-1 <?= $page == $i ? 'bg-black text-white' : 'bg-white' ?> brutal-border font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"><?= $i ?></a>
+                    <a href="?page=<?= $i ?>&tab=orders<?= $search_val ? '&search_order=' . urlencode($search_val) : '' ?>" class="px-3 py-1 <?= $page == $i ? 'bg-[#F4F4F0] text-[#0E0E0F]' : 'bg-[#17171A]' ?> brutal-border font-black"><?= $i ?></a>
                 <?php endfor; ?>
-                <a href="?page=<?= min($total_pages, $page + 1) ?>&tab=orders<?= $search_val ? '&search_order='.$search_val : '' ?>" class="px-3 py-1 bg-white brutal-border font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">></a>
-            </div>
+                <a href="?page=<?= min($total_pages, $page + 1) ?>&tab=orders<?= $search_val ? '&search_order=' . urlencode($search_val) : '' ?>" class="px-3 py-1 bg-[#17171A] brutal-border font-black" aria-label="Halaman berikutnya">&gt;</a>
+            </nav>
             <?php endif; ?>
         </div>
 
-        <div id="resellers" class="tab-content hidden">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <!-- Form Tambah Reseller -->
-                <div class="lg:col-span-1 bg-lime-200 brutal-border shadow-brutal-lg p-6 transform -rotate-1 self-start">
-                    <h2 class="text-xl font-black uppercase mb-4 border-b-4 border-black pb-2"><i class="fa-solid fa-user-plus"></i> Tambah Reseller</h2>
+        <!-- ================= RESELLERS ================= -->
+        <div id="resellers" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-resellers">
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                <div class="xl:col-span-1 bg-[#17171A] border-2 border-[#F4F4F0] p-6 self-start">
+                    <h2 class="text-lg font-black uppercase mb-4 border-b-2 border-[#F4F4F0] pb-2"><i class="fa-solid fa-user-plus"></i> Tambah Reseller</h2>
                     <form method="POST" action="?tab=resellers" class="space-y-3">
                         <div>
-                            <label class="text-[10px] font-black uppercase">Nama Lengkap / Konter</label>
-                            <input type="text" name="name" required placeholder="Contoh: Budi Cell" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                            <label for="res-name" class="text-[10px] font-black uppercase tracking-wider">Nama Lengkap / Konter</label>
+                            <input id="res-name" type="text" name="name" required placeholder="Contoh: Budi Cell" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
                         </div>
                         <div>
-                            <label class="text-[10px] font-black uppercase">Username (Huruf Kecil / Angka)</label>
-                            <input type="text" name="username" required placeholder="Contoh: budicell" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                            <label for="res-username" class="text-[10px] font-black uppercase tracking-wider">Username (huruf kecil / angka)</label>
+                            <input id="res-username" type="text" name="username" required placeholder="Contoh: budicell" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
                         </div>
                         <div>
-                            <label class="text-[10px] font-black uppercase">Password Awal</label>
-                            <input type="text" name="password" required placeholder="Password login..." class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                            <label for="res-pass" class="text-[10px] font-black uppercase tracking-wider">Password Awal</label>
+                            <input id="res-pass" type="text" name="password" required placeholder="Password login..." class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
                         </div>
                         <div>
-                            <label class="text-[10px] font-black uppercase">Nomor WhatsApp Reseller</label>
-                            <input type="text" name="whatsapp" required placeholder="Contoh: 08123456789" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none bg-white">
+                            <label for="res-wa" class="text-[10px] font-black uppercase tracking-wider">Nomor WhatsApp Reseller</label>
+                            <input id="res-wa" type="text" name="whatsapp" required placeholder="Contoh: 08123456789" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
                         </div>
-                        <button type="submit" name="add_reseller" class="w-full bg-black text-white font-black py-3 mt-4 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] uppercase hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all">
+                        <button type="submit" name="add_reseller" class="w-full bg-lime-300 text-black font-black py-3 mt-2 border-2 border-black hover:bg-white transition-colors uppercase">
                             Buat Akun Reseller
                         </button>
                     </form>
                 </div>
 
-                <!-- Tabel Reseller & Tracker Penjualan -->
-                <div class="lg:col-span-2 bg-white brutal-border shadow-brutal-lg overflow-x-auto self-start">
-                    <div class="bg-lime-300 border-b-3 border-black p-4 text-xs font-black uppercase flex items-center justify-between">
-                        <span><i class="fa-solid fa-chart-line"></i> TRACKER PENJUALAN & DATA RESELLER</span>
+                <div class="xl:col-span-2 bg-[#17171A] border-2 border-[#F4F4F0] self-start">
+                    <div class="bg-[#F4F4F0] text-[#0E0E0F] border-b-2 border-[#F4F4F0] p-4 text-[10px] font-black uppercase tracking-wider flex items-center justify-between">
+                        <span><i class="fa-solid fa-chart-line"></i> Tracker Penjualan & Data Reseller</span>
+                        <span><?= count((array)mysqli_fetch_all(mysqli_query($conn, "SELECT id FROM resellers"), MYSQLI_ASSOC)) ?> akun</span>
                     </div>
-                    <table class="w-full text-left font-bold min-w-[700px]">
-                        <thead class="bg-black text-white text-[10px] uppercase border-b-4 border-black">
-                            <tr>
-                                <th class="px-4 py-3">RESELLER</th>
-                                <th class="px-4 py-3">KONTAK WA</th>
-                                <th class="px-4 py-3 text-center">TOTAL PESANAN</th>
-                                <th class="px-4 py-3 text-center">TRX SUKSES</th>
-                                <th class="px-4 py-3">TOTAL BELANJA</th>
-                                <th class="px-4 py-3 text-center">STATUS</th>
-                                <th class="px-4 py-3 text-center">AKSI</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y-2 divide-black text-sm">
-                            <?php 
-                            $q_res = mysqli_query($conn, "SELECT r.*, 
-                                COUNT(t.id) as total_orders,
-                                SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END) as completed_orders,
-                                SUM(CASE WHEN t.status = 'COMPLETED' THEN t.amount_pay ELSE 0 END) as total_spent
-                                FROM resellers r 
-                                LEFT JOIN transactions t ON r.id = t.reseller_id 
-                                GROUP BY r.id 
-                                ORDER BY r.id DESC");
-                            if(mysqli_num_rows($q_res) > 0):
-                                while($res = mysqli_fetch_assoc($q_res)):
-                                    $is_act = ($res['status'] === 'active');
-                            ?>
-                            <tr class="hover:bg-gray-100 <?= !$is_act ? 'bg-red-50' : '' ?>">
-                                <td class="px-4 py-3">
-                                    <div class="font-black text-black text-xs uppercase"><?= htmlspecialchars($res['name']) ?></div>
-                                    <div class="text-[11px] text-blue-600 font-bold">@<?= htmlspecialchars($res['username']) ?></div>
-                                    <div class="text-[9px] text-gray-500 font-medium">Gabung: <?= date('d M Y', strtotime($res['created_at'])) ?></div>
-                                </td>
-                                <td class="px-4 py-3 text-xs">
-                                    <a href="https://wa.me/<?= preg_replace('/\D+/', '', $res['whatsapp']) ?>" target="_blank" class="text-emerald-700 hover:underline">
-                                        <i class="fa-brands fa-whatsapp text-emerald-500"></i> <?= htmlspecialchars($res['whatsapp']) ?>
-                                    </a>
-                                </td>
-                                <td class="px-4 py-3 text-center font-black text-xs"><?= number_format($res['total_orders']) ?></td>
-                                <td class="px-4 py-3 text-center font-black text-xs text-emerald-700 bg-emerald-50 border-x-2 border-black"><?= number_format($res['completed_orders']) ?></td>
-                                <td class="px-4 py-3 font-black text-xs">Rp <?= number_format($res['total_spent'] ?? 0) ?></td>
-                                <td class="px-4 py-3 text-center">
-                                    <span class="px-2 py-0.5 text-[9px] font-black uppercase border-2 border-black <?= $is_act ? 'bg-emerald-300 text-black' : 'bg-red-400 text-black' ?>">
-                                        <?= $res['status'] ?>
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3 text-center">
-                                    <div class="flex items-center justify-center gap-1.5">
-                                        <!-- Tombol Toggle Status -->
-                                        <form method="post" action="?tab=resellers" class="m-0">
-                                            <input type="hidden" name="toggle_reseller_status" value="1">
-                                            <input type="hidden" name="reseller_id" value="<?= $res['id'] ?>">
-                                            <input type="hidden" name="status" value="<?= $is_act ? 'inactive' : 'active' ?>">
-                                            <button type="submit" title="<?= $is_act ? 'Nonaktifkan Akun' : 'Aktifkan Akun' ?>"
-                                                    class="px-2 py-1 text-[10px] font-black uppercase border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] <?= $is_act ? 'bg-yellow-300 hover:bg-yellow-400' : 'bg-emerald-300 hover:bg-emerald-400' ?>">
-                                                <?= $is_act ? 'OFF' : 'ON' ?>
+                    <div class="overflow-x-auto">
+                        <table class="rtable w-full text-left font-bold min-w-[760px]">
+                            <caption class="sr-only">Daftar reseller dan statistik penjualan</caption>
+                            <thead class="bg-[#0E0E0F] text-[#F4F4F0] text-[9px] uppercase tracking-wider border-b-2 border-[#34343A]">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3">Reseller</th>
+                                    <th scope="col" class="px-4 py-3">Kontak WA</th>
+                                    <th scope="col" class="px-4 py-3 text-center">Total Order</th>
+                                    <th scope="col" class="px-4 py-3 text-center">Sukses</th>
+                                    <th scope="col" class="px-4 py-3">Total Belanja</th>
+                                    <th scope="col" class="px-4 py-3 text-center">Status</th>
+                                    <th scope="col" class="px-4 py-3 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#2E2E33] text-sm">
+                                <?php
+                                $q_res = mysqli_query($conn, "SELECT r.*,
+                                    COUNT(t.id) as total_orders,
+                                    SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END) as completed_orders,
+                                    SUM(CASE WHEN t.status = 'COMPLETED' THEN t.amount_pay ELSE 0 END) as total_spent
+                                    FROM resellers r
+                                    LEFT JOIN transactions t ON r.id = t.reseller_id
+                                    GROUP BY r.id
+                                    ORDER BY r.id DESC");
+                                if($q_res && mysqli_num_rows($q_res) > 0):
+                                    while($res = mysqli_fetch_assoc($q_res)):
+                                        $is_act = ($res['status'] === 'active');
+                                ?>
+                                <tr class="hover:bg-[#1F1F23] <?= !$is_act ? 'bg-red-500/5' : '' ?>">
+                                    <td class="px-4 py-3">
+                                        <div class="font-black text-xs uppercase"><?= htmlspecialchars($res['name']) ?></div>
+                                        <div class="text-[11px] text-blue-300 font-bold">@<?= htmlspecialchars($res['username']) ?></div>
+                                        <div class="text-[9px] text-gray-500 font-medium">Gabung: <?= date('d M Y', strtotime($res['created_at'])) ?></div>
+                                    </td>
+                                    <td class="px-4 py-3 text-xs">
+                                        <a href="https://wa.me/<?= preg_replace('/\D+/', '', $res['whatsapp']) ?>" target="_blank" rel="noopener" class="text-emerald-300 hover:underline">
+                                            <i class="fa-brands fa-whatsapp"></i> <?= htmlspecialchars($res['whatsapp']) ?>
+                                        </a>
+                                    </td>
+                                    <td class="px-4 py-3 text-center font-black text-xs"><?= number_format((float)$res['total_orders']) ?></td>
+                                    <td class="px-4 py-3 text-center font-black text-xs text-emerald-300 border-x-2 border-[#34343A]"><?= number_format((float)$res['completed_orders']) ?></td>
+                                    <td class="px-4 py-3 font-black text-xs">Rp <?= number_format((float)($res['total_spent'] ?? 0), 0, ',', '.') ?></td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span class="px-2 py-0.5 text-[9px] font-black uppercase border-2 border-black <?= $is_act ? 'bg-lime-300 text-black' : 'bg-red-400 text-black' ?>">
+                                            <?= $is_act ? 'Aktif' : 'Nonaktif' ?>
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        <div class="flex items-center justify-center gap-1.5">
+                                            <form method="post" action="?tab=resellers" class="m-0">
+                                                <input type="hidden" name="toggle_reseller_status" value="1">
+                                                <input type="hidden" name="reseller_id" value="<?= (int)$res['id'] ?>">
+                                                <input type="hidden" name="status" value="<?= $is_act ? 'inactive' : 'active' ?>">
+                                                <button type="submit" title="<?= $is_act ? 'Nonaktifkan akun' : 'Aktifkan akun' ?>"
+                                                        class="px-2 py-1 text-[10px] font-black uppercase border-2 border-black <?= $is_act ? 'bg-yellow-300' : 'bg-lime-300' ?> text-black hover:bg-white">
+                                                    <?= $is_act ? 'Off' : 'On' ?>
+                                                </button>
+                                            </form>
+                                            <button type="button" onclick="promptResetPassword(<?= (int)$res['id'] ?>, '<?= htmlspecialchars($res['username'], ENT_QUOTES) ?>')"
+                                                    class="px-2 py-1 bg-[#F4F4F0] text-black text-[10px] font-black uppercase border-2 border-black hover:bg-white" title="Reset password">
+                                                <i class="fa-solid fa-key"></i>
                                             </button>
-                                        </form>
-
-                                        <!-- Tombol Reset Password via Prompt -->
-                                        <button type="button" onclick="promptResetPassword(<?= $res['id'] ?>, '<?= htmlspecialchars($res['username'], ENT_QUOTES) ?>')"
-                                                class="px-2 py-1 bg-black text-white text-[10px] font-black uppercase border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-gray-800" title="Reset Password">
-                                            <i class="fa-solid fa-key"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <?php endwhile; else: ?>
-                            <tr><td colspan="7" class="px-4 py-6 text-center uppercase font-black text-gray-500">Belum ada reseller terdaftar. Silakan buat akun baru di sebelah kiri.</td></tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endwhile; else: ?>
+                                <tr><td colspan="7" class="px-4 py-8 text-center uppercase font-black text-gray-500 text-xs">Belum ada reseller terdaftar.</td></tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
-            <!-- Modal / Form Hidden untuk Reset Password -->
             <form id="formResetPass" method="post" action="?tab=resellers" class="hidden">
                 <input type="hidden" name="reset_reseller_password" value="1">
                 <input type="hidden" name="reseller_id" id="resetResellerId">
@@ -489,99 +673,244 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
             </form>
         </div>
 
-        <div id="products" class="tab-content hidden">
-            <div class="mb-4">
+        <!-- ================= PRODUCTS ================= -->
+        <div id="products" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-products">
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8 items-start">
+                <div class="xl:col-span-1 bg-[#17171A] border-2 border-[#F4F4F0] p-6">
+                    <h2 class="text-lg font-black uppercase border-b-2 border-[#F4F4F0] pb-2 mb-4"><i class="fa-solid fa-plus"></i> Produk Manual Order</h2>
+                    <p class="text-[11px] font-bold text-gray-400 mb-4 leading-relaxed">
+                        Produk manual tampil di tab Manual Order dan prosesnya diarahkan ke WhatsApp admin. Sinkronisasi Premku tidak menyentuh data ini.
+                    </p>
+                    <form method="POST" action="?tab=products" class="space-y-3">
+                        <div>
+                            <label for="mp-name" class="text-[10px] font-black uppercase tracking-wider">Nama Produk</label>
+                            <input id="mp-name" type="text" name="name" required placeholder="Contoh: Jasa Setup Akun" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                        </div>
+                        <div>
+                            <label for="mp-desc" class="text-[10px] font-black uppercase tracking-wider">Nama Paket / Keterangan</label>
+                            <textarea id="mp-desc" name="description" rows="2" placeholder="Contoh: 1 Bulan Bergaransi" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1"></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="mp-pr" class="text-[10px] font-black uppercase tracking-wider">Harga Reseller</label>
+                                <input id="mp-pr" type="number" name="price_reseller" min="1" required class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                            </div>
+                            <div>
+                                <label for="mp-pb" class="text-[10px] font-black uppercase tracking-wider">Harga Buyer</label>
+                                <input id="mp-pb" type="number" name="price_buyer" min="1" required class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="mp-stock" class="text-[10px] font-black uppercase tracking-wider">Stok</label>
+                            <input id="mp-stock" type="number" name="stock" min="0" value="0" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                        </div>
+                        <button type="submit" name="add_manual_product" class="w-full bg-poppyCoral text-white font-black py-3 border-2 border-black hover:bg-white hover:text-black transition-colors uppercase">
+                            Tambah Produk Manual
+                        </button>
+                    </form>
+                </div>
+
+                <div class="xl:col-span-2 bg-[#17171A] border-2 border-[#F4F4F0]">
+                    <div class="bg-[#F4F4F0] text-[#0E0E0F] border-b-2 border-[#F4F4F0] p-4 text-[10px] font-black uppercase tracking-wider flex items-center justify-between">
+                        <span><i class="fa-solid fa-list-check"></i> Daftar Produk Manual Order</span>
+                        <span><?= count($manual_products) ?> produk</span>
+                    </div>
+                    <?php if(!empty($manual_products)): ?>
+                    <div class="divide-y divide-[#2E2E33]">
+                        <?php foreach($manual_products as $mp): ?>
+                        <form method="POST" action="?tab=products" class="p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                            <input type="hidden" name="manual_id" value="<?= (int)$mp['id'] ?>">
+                            <div class="md:col-span-3 min-w-0">
+                                <label for="m-name-<?= (int)$mp['id'] ?>" class="text-[9px] font-black uppercase tracking-wider text-gray-400">Produk</label>
+                                <input id="m-name-<?= (int)$mp['id'] ?>" type="text" name="name" value="<?= htmlspecialchars($mp['name']) ?>" required class="w-full min-w-0 border-2 border-[#34343A] px-2 py-1.5 font-bold text-xs mt-1">
+                            </div>
+                            <div class="md:col-span-2 min-w-0">
+                                <label for="m-desc-<?= (int)$mp['id'] ?>" class="text-[9px] font-black uppercase tracking-wider text-gray-400">Paket</label>
+                                <input id="m-desc-<?= (int)$mp['id'] ?>" type="text" name="description" value="<?= htmlspecialchars((string)$mp['description']) ?>" class="w-full min-w-0 border-2 border-[#34343A] px-2 py-1.5 font-bold text-xs mt-1">
+                            </div>
+                            <div class="md:col-span-2 min-w-0">
+                                <label for="m-pr-<?= (int)$mp['id'] ?>" class="text-[9px] font-black uppercase tracking-wider text-gray-400">H. Reseller</label>
+                                <input id="m-pr-<?= (int)$mp['id'] ?>" type="number" name="price_reseller" value="<?= (int)($mp['price_reseller'] ?? 0) ?>" min="1" required class="w-full min-w-0 border-2 border-[#34343A] px-2 py-1.5 font-bold text-xs mt-1">
+                            </div>
+                            <div class="md:col-span-2 min-w-0">
+                                <label for="m-pb-<?= (int)$mp['id'] ?>" class="text-[9px] font-black uppercase tracking-wider text-gray-400">H. Buyer</label>
+                                <input id="m-pb-<?= (int)$mp['id'] ?>" type="number" name="price_buyer" value="<?= (int)($mp['price_buyer'] ?? 0) ?>" min="1" required class="w-full min-w-0 border-2 border-[#34343A] px-2 py-1.5 font-bold text-xs mt-1">
+                            </div>
+                            <div class="md:col-span-1 min-w-0">
+                                <label for="m-st-<?= (int)$mp['id'] ?>" class="text-[9px] font-black uppercase tracking-wider text-gray-400">Stok</label>
+                                <input id="m-st-<?= (int)$mp['id'] ?>" type="number" name="stock" value="<?= (int)($mp['stock'] ?? 0) ?>" min="0" class="w-full min-w-0 border-2 border-[#34343A] px-2 py-1.5 font-bold text-xs mt-1">
+                            </div>
+                            <div class="md:col-span-2 min-w-0 flex gap-1.5">
+                                <button type="submit" name="update_manual_product" class="flex-1 bg-lime-300 text-black border-2 border-black px-2 py-2 text-[10px] font-black uppercase hover:bg-white" title="Simpan perubahan">Simpan</button>
+                                <button type="submit" name="delete_manual_product" onclick="return confirm('Hapus produk manual ini?')" class="bg-red-400 text-black border-2 border-black px-2 py-2 text-[10px] font-black uppercase hover:bg-white" title="Hapus produk">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </form>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php else: ?>
+                    <div class="p-8 text-center">
+                        <p class="text-xs font-black uppercase">Belum ada produk manual</p>
+                        <p class="text-[11px] text-gray-400 font-bold mt-1">Tambahkan lewat form di sebelah kiri. Produk ini tidak akan terhapus saat sinkronisasi.</p>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-lg font-black uppercase">Harga Produk Sinkron Premku</h2>
+                    <p class="text-[11px] text-gray-400 font-bold mt-1">
+                        Auto Markup Reseller: <?= $mk_res_val ?><?= $mk_res_type === 'nominal' ? ' (Rp)' : '%' ?> &middot;
+                        Auto Markup Buyer: <?= $mk_buy_val ?><?= $mk_buy_type === 'nominal' ? ' (Rp)' : '%' ?>
+                    </p>
+                </div>
                 <form method="post" action="?tab=products">
-                    <button name="reset_all_prices" onclick="return confirm('Peringatan: Ini akan menghapus SEMUA harga manual yang udah lu input dan mereset sistem ke Auto Markup. Yakin daks?')" class="bg-red-500 text-white px-4 py-3 font-black brutal-border uppercase shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all text-sm">
-                        <i class="fa-solid fa-trash"></i> Hapus Semua Harga Manual (Reset ke Auto)
+                    <button name="reset_all_prices" onclick="return confirm('Hapus semua harga manual produk sinkron dan kembalikan ke Auto Markup? Produk Manual Order tetap aman.')"
+                            class="bg-red-400 text-black px-4 py-2.5 font-black border-2 border-black hover:bg-white transition-colors text-[11px] uppercase">
+                        <i class="fa-solid fa-rotate-left"></i> Reset Harga Sync
                     </button>
                 </form>
             </div>
 
-            <div class="bg-white brutal-border shadow-brutal-lg overflow-x-auto">
-                <div class="bg-blue-300 border-b-3 border-black p-4 text-xs font-black uppercase"><i class="fa-solid fa-info-circle"></i> Info: Kosongin kolom "Harga Manual Loe" kalau mau pakai sistem Markup Otomatis.</div>
-                <table class="w-full text-left font-bold min-w-[800px]">
-                    <thead class="bg-black text-white text-xs uppercase border-b-4 border-black">
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] overflow-x-auto">
+                <table class="rtable w-full text-left font-bold min-w-[980px]">
+                    <caption class="sr-only">Pengaturan harga reseller dan buyer tiap produk Premku</caption>
+                    <thead class="bg-[#F4F4F0] text-[#0E0E0F] text-[10px] uppercase tracking-wider border-b-2 border-[#F4F4F0]">
                         <tr>
-                            <th class="px-6 py-4">Layanan & ID</th>
-                            <th class="px-6 py-4 text-center">API</th>
-                            <th class="px-6 py-4">Modal Pusat</th>
-                            <th class="px-6 py-4">Auto Harga (Markup)</th>
-                            <th class="px-6 py-4">Harga Manual Loe</th>
+                            <th scope="col" class="px-5 py-3">Layanan & ID</th>
+                            <th scope="col" class="px-5 py-3 text-center">Stok API</th>
+                            <th scope="col" class="px-5 py-3">Modal</th>
+                            <th scope="col" class="px-5 py-3">Auto Reseller</th>
+                            <th scope="col" class="px-5 py-3">Auto Buyer</th>
+                            <th scope="col" class="px-5 py-3">Harga Reseller</th>
+                            <th scope="col" class="px-5 py-3">Harga Buyer</th>
+                            <th scope="col" class="px-5 py-3 text-center">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y-2 divide-black text-sm">
-                        <?php foreach($api_products as $p): 
-                            $id = $p['id']; $modal = (double)$p['price'];
-                            $auto = ($markup_type == 'nominal') ? ($modal + $markup_val) : ($modal + ($modal * ($markup_val/100)));
-                            $custom = $local_db[$id] ?? '';
+                    <tbody class="divide-y divide-[#2E2E33] text-sm">
+                        <?php foreach($api_products as $p):
+                            $id = (int)$p['id'];
+                            $modal = (double)$p['price'];
+                            $custom_res = isset($service_rows[$id]['price_reseller']) && (float)$service_rows[$id]['price_reseller'] > 0 ? (float)$service_rows[$id]['price_reseller'] : '';
+                            $custom_buy = isset($service_rows[$id]['price_buyer']) && (float)$service_rows[$id]['price_buyer'] > 0 ? (float)$service_rows[$id]['price_buyer'] : '';
+                            $bundle = ark_price_bundle($modal, $custom_res !== '' ? $custom_res : null, null);
+                            $auto_res = $bundle['reseller'];
+                            $auto_buy = $bundle['buyer'];
                             $badge = ($p['status'] == 'available' && $p['stock'] > 0) ? 'bg-emerald-300 text-black' : 'bg-red-400 text-black';
                         ?>
-                        <tr class="hover:bg-gray-100">
-                            <td class="px-6 py-4">
-                                <div class="font-black text-xs uppercase"><?= htmlspecialchars($p['name']) ?></div>
-                                <div class="text-[10px] text-gray-500">ID: <?= $id ?> | Stok: <?= $p['stock'] ?></div>
+                        <tr class="hover:bg-[#1F1F23]">
+                            <td class="px-5 py-4">
+                                <div class="font-black text-xs leading-snug"><?= htmlspecialchars($p['name']) ?></div>
+                                <div class="text-[10px] text-gray-400">ID: <?= $id ?> | <?= htmlspecialchars(ucfirst((string)$p['status'])) ?></div>
                             </td>
-                            <td class="px-6 py-4 text-center">
-                                <span class="px-2 py-1 text-[9px] font-black uppercase border-2 border-black <?= $badge ?>"><?= $p['stock'] < 1 ? 'KOSONG' : $p['status'] ?></span>
+                            <td class="px-5 py-4 text-center">
+                                <span class="px-2 py-1 text-[9px] font-black uppercase border-2 border-black <?= $badge ?>"><?= $p['stock'] < 1 ? 'Kosong' : (int)$p['stock'] ?></span>
                             </td>
-                            <td class="px-6 py-4 font-black">Rp<?= number_format($modal) ?></td>
-                            <td class="px-6 py-4 font-black text-blue-600">Rp<?= number_format($auto) ?></td>
-                            <td class="px-6 py-4">
-                                <form method="post" action="?tab=products" class="flex gap-2">
+                            <td class="px-5 py-4 font-black text-xs">Rp <?= number_format($modal, 0, ',', '.') ?></td>
+                            <td class="px-5 py-4 font-black text-xs text-blue-300">Rp <?= number_format($auto_res, 0, ',', '.') ?></td>
+                            <td class="px-5 py-4 font-black text-xs text-poppyCoral">Rp <?= number_format($auto_buy, 0, ',', '.') ?></td>
+                            <td colspan="2" class="px-5 py-4">
+                                <form method="post" action="?tab=products" class="flex flex-wrap items-center gap-2">
                                     <input type="hidden" name="id" value="<?= $id ?>">
-                                    <input type="number" name="price_jual" value="<?= $custom ?>" placeholder="Auto" class="w-28 bg-white border-2 border-black px-2 py-1 text-xs font-black outline-none focus:bg-yellow-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                                    <button name="update_price" class="bg-black text-white px-3 py-1 font-black text-xs shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-gray-800 border-2 border-black">SAVE</button>
+                                    <div>
+                                        <label for="pr-<?= $id ?>" class="sr-only">Harga reseller produk <?= $id ?></label>
+                                        <input id="pr-<?= $id ?>" type="number" name="price_reseller" value="<?= $custom_res ?>" placeholder="Auto" class="w-28 border-2 border-[#34343A] px-2 py-1.5 text-xs font-black">
+                                    </div>
+                                    <div>
+                                        <label for="pb-<?= $id ?>" class="sr-only">Harga buyer produk <?= $id ?></label>
+                                        <input id="pb-<?= $id ?>" type="number" name="price_buyer" value="<?= $custom_buy ?>" placeholder="Auto" class="w-28 border-2 border-[#34343A] px-2 py-1.5 text-xs font-black">
+                                    </div>
+                                    <button name="save_prices" class="bg-[#F4F4F0] text-black px-3 py-1.5 font-black text-[10px] border-2 border-black hover:bg-lime-300 transition-colors uppercase">Simpan</button>
                                 </form>
                             </td>
                         </tr>
                         <?php endforeach; ?>
+                        <?php if(empty($api_products)): ?>
+                        <tr><td colspan="8" class="px-5 py-10 text-center">
+                            <p class="text-xs font-black uppercase">Katalog Premku tidak bisa dibaca</p>
+                            <p class="text-[11px] text-gray-400 font-bold mt-1">Cek API key dan koneksi server. Harga manual yang sudah ada tetap tersimpan di database.</p>
+                        </td></tr>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <div id="coupons" class="tab-content hidden">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div class="lg:col-span-1 bg-pink-200 brutal-border shadow-brutal-lg p-6 transform -rotate-1 self-start">
-                    <h2 class="text-xl font-black uppercase mb-4 border-b-4 border-black pb-2"><i class="fa-solid fa-ticket"></i> Buat Kupon</h2>
+        <!-- ================= COUPONS ================= -->
+        <div id="coupons" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-coupons">
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                <div class="xl:col-span-1 bg-[#17171A] border-2 border-[#F4F4F0] p-6 self-start">
+                    <h2 class="text-lg font-black uppercase mb-4 border-b-2 border-[#F4F4F0] pb-2"><i class="fa-solid fa-ticket"></i> Buat Kupon</h2>
                     <form method="POST" action="?tab=coupons" class="space-y-3">
-                        <div><label class="text-[10px] font-black uppercase">Kode Kupon (Tanpa Spasi)</label><input type="text" name="code" required class="w-full border-2 border-black px-3 py-2 font-bold uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none"></div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div><label class="text-[10px] font-black uppercase">Diskon (%)</label><input type="number" name="discount_percent" required min="1" max="100" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none"></div>
-                            <div><label class="text-[10px] font-black uppercase">Kuota Limit</label><input type="number" name="quota" required min="1" class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none"></div>
+                        <div>
+                            <label for="cp-code" class="text-[10px] font-black uppercase tracking-wider">Kode Kupon (tanpa spasi)</label>
+                            <input id="cp-code" type="text" name="code" required class="w-full border-2 border-[#34343A] px-3 py-2 font-bold uppercase mt-1">
                         </div>
-                        <div><label class="text-[10px] font-black uppercase">Maks Potongan (Rp)</label><input type="number" name="max_discount" required class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none"></div>
-                        <div><label class="text-[10px] font-black uppercase">Min Belanja (Rp)</label><input type="number" name="min_order" required class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none"></div>
-                        <div><label class="text-[10px] font-black uppercase">Expired Date</label><input type="date" name="expired_at" required class="w-full border-2 border-black px-3 py-2 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] outline-none cursor-pointer"></div>
-                        <button type="submit" name="add_coupon" class="w-full bg-black text-white font-black py-3 mt-4 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] uppercase hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all">Tambah Kupon</button>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="cp-disc" class="text-[10px] font-black uppercase tracking-wider">Diskon (%)</label>
+                                <input id="cp-disc" type="number" name="discount_percent" required min="1" max="100" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                            </div>
+                            <div>
+                                <label for="cp-quota" class="text-[10px] font-black uppercase tracking-wider">Kuota</label>
+                                <input id="cp-quota" type="number" name="quota" required min="1" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="cp-max" class="text-[10px] font-black uppercase tracking-wider">Maks Potongan (Rp)</label>
+                            <input id="cp-max" type="number" name="max_discount" required class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                        </div>
+                        <div>
+                            <label for="cp-min" class="text-[10px] font-black uppercase tracking-wider">Min Belanja (Rp)</label>
+                            <input id="cp-min" type="number" name="min_order" required class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                        </div>
+                        <div>
+                            <label for="cp-exp" class="text-[10px] font-black uppercase tracking-wider">Expired Date</label>
+                            <input id="cp-exp" type="date" name="expired_at" required class="w-full border-2 border-[#34343A] px-3 py-2 font-bold mt-1">
+                        </div>
+                        <button type="submit" name="add_coupon" class="w-full bg-[#F4F4F0] text-black font-black py-3 mt-2 border-2 border-black hover:bg-lime-300 transition-colors uppercase">Tambah Kupon</button>
                     </form>
                 </div>
-                <div class="lg:col-span-2 bg-white brutal-border shadow-brutal-lg overflow-x-auto self-start">
-                    <table class="w-full text-left font-bold min-w-[600px]">
-                        <thead class="bg-black text-white text-[10px] uppercase border-b-4 border-black">
+
+                <div class="xl:col-span-2 bg-[#17171A] border-2 border-[#F4F4F0] self-start overflow-x-auto">
+                    <table class="rtable w-full text-left font-bold min-w-[640px]">
+                        <caption class="sr-only">Daftar kupon promo</caption>
+                        <thead class="bg-[#F4F4F0] text-[#0E0E0F] text-[10px] uppercase tracking-wider border-b-2 border-[#F4F4F0]">
                             <tr>
-                                <th class="px-4 py-3">KODE KUPON</th><th class="px-4 py-3 text-center">DISKON %</th><th class="px-4 py-3">MAKS POTONGAN</th><th class="px-4 py-3">SISA KUOTA</th><th class="px-4 py-3 text-center">EXPIRED</th><th class="px-4 py-3 text-center">AKSI</th>
+                                <th scope="col" class="px-4 py-3">Kode</th>
+                                <th scope="col" class="px-4 py-3 text-center">Diskon</th>
+                                <th scope="col" class="px-4 py-3">Maks Potongan</th>
+                                <th scope="col" class="px-4 py-3 text-center">Sisa Kuota</th>
+                                <th scope="col" class="px-4 py-3 text-center">Expired</th>
+                                <th scope="col" class="px-4 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y-2 divide-black text-sm">
-                            <?php 
+                        <tbody class="divide-y divide-[#2E2E33] text-sm">
+                            <?php
                             $q_coup = mysqli_query($conn, "SELECT * FROM coupons ORDER BY id DESC");
-                            if(mysqli_num_rows($q_coup) > 0): while($c = mysqli_fetch_assoc($q_coup)): 
+                            if($q_coup && mysqli_num_rows($q_coup) > 0): while($c = mysqli_fetch_assoc($q_coup)):
                                 $is_active = ($c['status'] == 'active' && strtotime($c['expired_at']) >= strtotime('today') && $c['quota'] > 0);
                             ?>
-                            <tr class="hover:bg-gray-100 <?= !$is_active ? 'opacity-50' : '' ?>">
-                                <td class="px-4 py-3 font-black text-blue-600 uppercase"><?= htmlspecialchars($c['code']) ?></td>
-                                <td class="px-4 py-3 text-center bg-yellow-200 border-x-2 border-black font-black"><?= $c['discount_percent'] ?>%</td>
-                                <td class="px-4 py-3"><div>Max: Rp <?= number_format($c['max_discount']) ?></div><div class="text-[9px] text-gray-500 uppercase mt-0.5">Min: Rp <?= number_format($c['min_order']) ?></div></td>
-                                <td class="px-4 py-3 font-black text-center"><?= $c['quota'] ?></td>
-                                <td class="px-4 py-3 text-xs text-center font-bold text-red-500"><?= date('d M Y', strtotime($c['expired_at'])) ?></td>
+                            <tr class="hover:bg-[#1F1F23] <?= !$is_active ? 'opacity-50' : '' ?>">
+                                <td class="px-4 py-3 font-black text-blue-300 uppercase"><?= htmlspecialchars($c['code']) ?></td>
+                                <td class="px-4 py-3 text-center bg-[#F4F4F0] text-black border-x-2 border-black font-black"><?= (int)$c['discount_percent'] ?>%</td>
+                                <td class="px-4 py-3">
+                                    <div class="text-xs">Max: Rp <?= number_format((float)$c['max_discount'], 0, ',', '.') ?></div>
+                                    <div class="text-[9px] text-gray-400 uppercase mt-0.5">Min: Rp <?= number_format((float)$c['min_order'], 0, ',', '.') ?></div>
+                                </td>
+                                <td class="px-4 py-3 font-black text-center"><?= (int)$c['quota'] ?></td>
+                                <td class="px-4 py-3 text-xs text-center font-bold text-red-300"><?= date('d M Y', strtotime($c['expired_at'])) ?></td>
                                 <td class="px-4 py-3 text-center">
-                                    <form method="post" action="?tab=coupons" class="m-0"><input type="hidden" name="coupon_id" value="<?= $c['id'] ?>"><button name="delete_coupon" onclick="return confirm('Hapus kupon ini?')" class="bg-red-500 text-black px-3 py-1 font-black text-xs border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-black hover:text-white transition-colors">HAPUS</button></form>
+                                    <form method="post" action="?tab=coupons" class="m-0">
+                                        <input type="hidden" name="coupon_id" value="<?= (int)$c['id'] ?>">
+                                        <button name="delete_coupon" onclick="return confirm('Hapus kupon ini?')" class="bg-red-400 text-black px-3 py-1 font-black text-[10px] border-2 border-black hover:bg-white uppercase">Hapus</button>
+                                    </form>
                                 </td>
                             </tr>
                             <?php endwhile; else: ?>
-                            <tr><td colspan="6" class="px-4 py-6 text-center uppercase font-black text-gray-500">Belum ada kupon bro.</td></tr>
+                            <tr><td colspan="6" class="px-4 py-8 text-center uppercase font-black text-gray-500 text-xs">Belum ada kupon.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -589,45 +918,113 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
             </div>
         </div>
 
-        <div id="settings" class="tab-content hidden">
+        <!-- ================= SETTINGS ================= -->
+        <div id="settings" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-settings">
             <form method="post" action="?tab=settings" enctype="multipart/form-data">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-                <div class="bg-white brutal-border shadow-brutal-lg p-6 md:p-8 space-y-5">
-                    <h2 class="text-xl md:text-2xl font-black uppercase border-b-4 border-black pb-2">Web Settings</h2>
-                    <div class="bg-pink-200 border-2 border-black p-4">
-                        <label class="text-xs font-black uppercase block mb-2">Upload Logo / Favicon (.png/svg)</label>
-                        <input type="file" name="logo_file" accept="image/*" class="w-full bg-white border-2 border-black py-2 px-2 font-bold text-xs md:text-sm shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer">
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+                <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-6 space-y-5">
+                    <h2 class="text-lg font-black uppercase border-b-2 border-[#F4F4F0] pb-2">Identitas & Koneksi</h2>
+
+                    <div class="bg-[#0E0E0F] border-2 border-[#34343A] p-4">
+                        <label for="logoFile" class="text-[10px] font-black uppercase tracking-wider block mb-2">Upload Logo / Favicon (.png/svg)</label>
+                        <input id="logoFile" type="file" name="logo_file" accept="image/*" class="w-full text-xs font-bold">
                     </div>
-                    <div><label class="text-xs font-black uppercase block mb-2">Nama Website</label><input type="text" name="web_name" value="<?= htmlspecialchars($val_web_name) ?>" class="w-full bg-white border-2 border-black py-3 px-4 font-bold shadow-brutal"></div>
-                    <div><label class="text-xs font-black uppercase block mb-2">WA Admin (CS)</label><input type="text" name="wa" value="<?= htmlspecialchars($set['nomor_admin'] ?? '') ?>" class="w-full bg-white border-2 border-black py-3 px-4 font-bold shadow-brutal"></div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-100 p-4 border-2 border-black">
-                        <div>
-                            <label class="text-[10px] font-black uppercase block mb-2">Tipe Auto Markup</label>
-                            <select name="markup_type" class="w-full bg-white border-2 border-black py-3 px-2 font-black cursor-pointer shadow-brutal">
-                                <option value="percent" <?= $markup_type == 'percent' ? 'selected' : '' ?>>Persen (%)</option>
-                                <option value="nominal" <?= $markup_type == 'nominal' ? 'selected' : '' ?>>Nominal (Rp)</option>
-                            </select>
-                        </div>
-                        <div><label class="text-[10px] font-black uppercase block mb-2">Jumlah Markup</label><input type="number" step="any" name="markup" value="<?= $markup_val ?>" class="w-full bg-white border-2 border-black py-3 px-4 font-black shadow-brutal"></div>
+
+                    <div>
+                        <label for="webName" class="text-[10px] font-black uppercase tracking-wider block mb-1">Nama Website</label>
+                        <input id="webName" type="text" name="web_name" value="<?= htmlspecialchars($val_web_name) ?>" class="w-full border-2 border-[#34343A] py-3 px-4 font-bold">
                     </div>
-                    <div><label class="text-xs font-black uppercase block mb-2">Password Admin</label><input type="text" name="pass" value="<?= htmlspecialchars($set['admin_password'] ?? '') ?>" class="w-full bg-white border-2 border-black py-3 px-4 font-bold shadow-brutal text-sm"></div>
-                    <div><label class="text-xs font-black uppercase block mb-2">API Key Premku</label><input type="text" name="api" value="<?= htmlspecialchars($set['api_key'] ?? '') ?>" class="w-full bg-white border-2 border-black py-3 px-4 text-xs font-black shadow-brutal"></div>
+                    <div>
+                        <label for="waAdmin" class="text-[10px] font-black uppercase tracking-wider block mb-1">WA Admin (CS)</label>
+                        <input id="waAdmin" type="text" name="wa" value="<?= htmlspecialchars(ark_setting('nomor_admin', '')) ?>" class="w-full border-2 border-[#34343A] py-3 px-4 font-bold">
+                    </div>
+                    <div>
+                        <label for="adminPass" class="text-[10px] font-black uppercase tracking-wider block mb-1">Password Admin</label>
+                        <input id="adminPass" type="text" name="pass" value="<?= htmlspecialchars(ark_setting('admin_password', '')) ?>" class="w-full border-2 border-[#34343A] py-3 px-4 font-bold text-sm">
+                    </div>
+                    <div>
+                        <label for="apiKey" class="text-[10px] font-black uppercase tracking-wider block mb-1">API Key Premku</label>
+                        <input id="apiKey" type="text" name="api" value="<?= htmlspecialchars(ark_setting('api_key', '')) ?>" class="w-full border-2 border-[#34343A] py-3 px-4 text-xs font-black">
+                    </div>
                 </div>
 
-                <div class="bg-blue-200 brutal-border shadow-brutal-lg p-6 md:p-8 space-y-5">
-                    <h2 class="text-xl md:text-2xl font-black uppercase border-b-4 border-black pb-2">Koneksi WA & Pesan</h2>
-                    
-                    <div class="mb-6">
-                        <p class="font-black text-xs uppercase mb-2">Manual Cron Trigger (Kalo Server Nyantol):</p>
-                        <div class="flex gap-2">
-                            <button type="button" onclick="runCron('depo')" class="flex-1 bg-neoYellow border-2 border-black px-2 py-2 font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all text-[10px]"><i class="fa-solid fa-money-bill"></i> Cek Depo</button>
-                            <button type="button" onclick="runCron('order')" class="flex-1 bg-neoGreen border-2 border-black px-2 py-2 font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all text-[10px]"><i class="fa-solid fa-truck-fast"></i> Cek Order</button>
+                <div class="space-y-6">
+                    <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-6">
+                        <h2 class="text-lg font-black uppercase border-b-2 border-[#F4F4F0] pb-2 mb-4">Auto Markup Ganda</h2>
+                        <p class="text-[11px] font-bold text-gray-400 mb-4 leading-relaxed">
+                            Harga Reseller dihitung dari modal API. Harga Buyer dihitung dari harga reseller yang aktif, jadi margin buyer selalu di atas harga modal reseller.
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="border-2 border-lime-300/60 p-4">
+                                <h3 class="text-[11px] font-black uppercase tracking-wider text-lime-300 mb-3">Auto Markup Reseller</h3>
+                                <label for="mkResType" class="text-[10px] font-black uppercase block mb-1">Tipe</label>
+                                <select id="mkResType" name="markup_type_reseller" class="w-full border-2 border-[#34343A] py-2 px-2 font-black text-xs mb-3">
+                                    <option value="percent" <?= $mk_res_type === 'percent' ? 'selected' : '' ?>>Persen (%)</option>
+                                    <option value="nominal" <?= $mk_res_type === 'nominal' ? 'selected' : '' ?>>Nominal (Rp)</option>
+                                </select>
+                                <label for="mkResVal" class="text-[10px] font-black uppercase block mb-1">Jumlah Markup</label>
+                                <input id="mkResVal" type="number" step="any" name="markup_reseller" value="<?= htmlspecialchars((string)$mk_res_val) ?>" class="w-full border-2 border-[#34343A] py-2 px-3 font-black">
+                            </div>
+
+                            <div class="border-2 border-poppyCoral/60 p-4">
+                                <h3 class="text-[11px] font-black uppercase tracking-wider text-poppyCoral mb-3">Auto Markup Buyer</h3>
+                                <label for="mkBuyType" class="text-[10px] font-black uppercase block mb-1">Tipe</label>
+                                <select id="mkBuyType" name="markup_type_buyer" class="w-full border-2 border-[#34343A] py-2 px-2 font-black text-xs mb-3">
+                                    <option value="percent" <?= $mk_buy_type === 'percent' ? 'selected' : '' ?>>Persen (%)</option>
+                                    <option value="nominal" <?= $mk_buy_type === 'nominal' ? 'selected' : '' ?>>Nominal (Rp)</option>
+                                </select>
+                                <label for="mkBuyVal" class="text-[10px] font-black uppercase block mb-1">Jumlah Markup</label>
+                                <input id="mkBuyVal" type="number" step="any" name="markup_buyer" value="<?= htmlspecialchars((string)$mk_buy_val) ?>" class="w-full border-2 border-[#34343A] py-2 px-3 font-black">
+                            </div>
                         </div>
                     </div>
 
-
-                    <button name="save_settings" class="w-full bg-black hover:bg-gray-800 text-white font-black py-4 border-2 border-black shadow-brutal transition-all uppercase tracking-widest mt-4">SIMPAN SEMUA SETTING 💾</button>
+                    <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-6">
+                        <h2 class="text-lg font-black uppercase border-b-2 border-[#F4F4F0] pb-2 mb-4">Template WhatsApp</h2>
+                        <label for="waJoin" class="text-[10px] font-black uppercase block mb-1">Pendaftaran Reseller</label>
+                        <textarea id="waJoin" name="wa_template_reseller_join" rows="4" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold text-xs mb-4"><?= htmlspecialchars(ark_setting('wa_template_reseller_join', '')) ?></textarea>
+                        <label for="waManual" class="text-[10px] font-black uppercase block mb-1">Order Manual (variable: {produk} {paket} {role} {harga})</label>
+                        <textarea id="waManual" name="wa_template_manual_order" rows="5" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold text-xs"><?= htmlspecialchars(ark_setting('wa_template_manual_order', '')) ?></textarea>
+                    </div>
                 </div>
+            </div>
+
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-6 mt-6">
+                <h2 class="text-lg font-black uppercase border-b-2 border-[#F4F4F0] pb-2 mb-4">Syarat & Ketentuan Reseller</h2>
+                <p class="text-[11px] font-bold text-gray-400 mb-4 leading-relaxed">Teks ini tampil di halaman Join Reseller. Kosongkan satu poin bila tidak ingin ditampilkan.</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <?php for($i = 1; $i <= 4; $i++): ?>
+                    <div class="border-2 border-[#34343A] p-4">
+                        <label for="term<?= $i ?>Title" class="text-[10px] font-black uppercase tracking-wider block mb-1">Poin <?= $i ?>: Judul</label>
+                        <input id="term<?= $i ?>Title" type="text" name="reseller_term_<?= $i ?>_title" value="<?= htmlspecialchars(ark_setting('reseller_term_' . $i . '_title', '')) ?>" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold text-xs mb-2">
+                        <label for="term<?= $i ?>Body" class="text-[10px] font-black uppercase tracking-wider block mb-1">Isi</label>
+                        <textarea id="term<?= $i ?>Body" name="reseller_term_<?= $i ?>_body" rows="4" class="w-full border-2 border-[#34343A] px-3 py-2 font-bold text-xs"><?= htmlspecialchars(ark_setting('reseller_term_' . $i . '_body', '')) ?></textarea>
+                    </div>
+                    <?php endfor; ?>
+                </div>
+            </div>
+
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-6 mt-6">
+                <h2 class="text-lg font-black uppercase border-b-2 border-[#F4F4F0] pb-2 mb-4">Simpan Perubahan</h2>
+                <p class="text-[11px] font-bold text-gray-400 mb-4">Menyimpan sekaligus memperbarui markup reseller, markup buyer, template WhatsApp, dan ketentuan reseller di halaman Join.</p>
+                <button name="save_settings" class="w-full bg-[#F4F4F0] text-black font-black py-4 border-2 border-black hover:bg-lime-300 transition-colors uppercase tracking-widest">
+                    Simpan Semua Setting
+                </button>
+            </div>
+
+            <div class="bg-[#17171A] border-2 border-[#F4F4F0] p-6 mt-6">
+                <h2 class="text-lg font-black uppercase border-b-2 border-[#F4F4F0] pb-2 mb-4">Cron Manual</h2>
+                <p class="font-black text-[11px] uppercase mb-2 text-gray-400">Kalau server cron nyantol, jalankan dari sini.</p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="runCron('depo')" class="bg-yellow-300 text-black border-2 border-black px-3 py-2 font-black uppercase text-[10px] hover:bg-white transition-colors">
+                        <i class="fa-solid fa-money-bill"></i> Cek Depo
+                    </button>
+                    <button type="button" onclick="runCron('order')" class="bg-lime-300 text-black border-2 border-black px-3 py-2 font-black uppercase text-[10px] hover:bg-white transition-colors">
+                        <i class="fa-solid fa-truck-fast"></i> Cek Order
+                    </button>
+                </div>
+                <p class="text-[10px] font-bold text-gray-500 mt-3">Tombol ini hanya memicu skrip cron, tidak mengubah setting apa pun.</p>
             </div>
             </form>
         </div>
@@ -635,7 +1032,15 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
     </div>
 
     <?php if($alert): ?>
-    <script> Swal.fire({ icon: '<?= $alert['type'] ?>', title: '<?= $alert['title'] ?>', text: `<?= $alert['text'] ?>`, confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-brutal'} }); </script>
+    <script>
+        Swal.fire({
+            icon: '<?= $alert['type'] ?>',
+            title: '<?= htmlspecialchars($alert['title'], ENT_QUOTES) ?>',
+            text: `<?= htmlspecialchars($alert['text'], ENT_QUOTES) ?>`,
+            confirmButtonColor: '#BEF264',
+            customClass: { popup: 'rounded-none border-2 border-black' }
+        });
+    </script>
     <?php endif; ?>
 
     <script>
@@ -648,13 +1053,11 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
                 showCancelButton: true,
                 confirmButtonText: 'RESET SEKARANG',
                 cancelButtonText: 'BATAL',
-                confirmButtonColor: '#000',
-                cancelButtonColor: '#ef4444',
-                customClass: { popup: 'brutal-border rounded-none shadow-brutal', input: 'border-2 border-black font-bold' },
+                confirmButtonColor: '#BEF264',
+                cancelButtonColor: '#EF4444',
                 inputValidator: (value) => {
-                    if (!value) {
-                        return 'Password baru wajib diisi bro!';
-                    }
+                    if (!value) return 'Password baru wajib diisi.';
+                    return null;
                 }
             }).then((result) => {
                 if (result.isConfirmed && result.value) {
@@ -666,35 +1069,52 @@ while($row = mysqli_fetch_assoc($q_local)) { $local_db[$row['id']] = $row['price
         }
 
         async function runCron(type) {
-            let url = type === 'depo' ? 'cron_depo.php' : 'cron_ord.php?key=GANTI_DENGAN_SECRET_PANJANG_RANDOM';
-            Swal.fire({ title: 'Jalanin Skrip...', allowOutsideClick: false, customClass: {popup: 'brutal-border rounded-none shadow-brutal'}, didOpen: () => { Swal.showLoading(); } });
+            const url = type === 'depo' ? 'cron_depo.php' : 'cron_ord.php?key=GANTI_DENGAN_SECRET_PANJANG_RANDOM';
+            Swal.fire({ title: 'Menjalankan skrip...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
             try {
                 const response = await fetch(url);
                 if (response.ok) {
-                    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Perintah dieksekusi.', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-brutal'} }).then(() => window.location.reload());
-                } else throw new Error('Error');
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Perintah dieksekusi.', confirmButtonColor: '#BEF264' }).then(() => window.location.reload());
+                } else {
+                    throw new Error('Error');
+                }
             } catch (error) {
-                Swal.fire({ icon: 'error', title: 'Gagal', text: 'File cron nggak ketemu bro.', confirmButtonColor: '#000', customClass: {popup: 'brutal-border rounded-none shadow-brutal'} });
+                Swal.fire({ icon: 'error', title: 'Gagal', text: 'File cron tidak merespons.', confirmButtonColor: '#BEF264' });
             }
         }
 
         function switchTab(tabId) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('button[id^="tab-"]').forEach(btn => {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.remove('tab-active');
-                btn.classList.replace('text-white', 'text-black');
-                btn.classList.replace('bg-black', 'bg-white');
+                btn.setAttribute('aria-selected', 'false');
             });
-            document.getElementById(tabId).classList.remove('hidden');
-            let activeBtn = document.getElementById('tab-' + tabId);
-            activeBtn.classList.add('tab-active');
-            activeBtn.classList.replace('bg-white', 'bg-black');
-            activeBtn.classList.replace('text-black', 'text-white');
-            
-            const url = new URL(window.location); url.searchParams.set('tab', tabId); window.history.pushState({}, '', url);
+            const target = document.getElementById(tabId);
+            if (target) target.classList.remove('hidden');
+            const activeBtn = document.getElementById('tab-' + tabId);
+            if (activeBtn) {
+                activeBtn.classList.add('tab-active');
+                activeBtn.setAttribute('aria-selected', 'true');
+            }
+            const url = new URL(window.location);
+            url.searchParams.set('tab', tabId);
+            window.history.pushState({}, '', url);
         }
+
         const urlParams = new URLSearchParams(window.location.search);
         switchTab(urlParams.get('tab') || 'orders');
+
+        // Tabel lebar otomatis jadi kartu di layar sempit; label diambil dari header.
+        document.querySelectorAll('table.rtable').forEach(function (table) {
+            const heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) {
+                return th.textContent.trim();
+            });
+            table.querySelectorAll('tbody tr').forEach(function (row) {
+                Array.prototype.forEach.call(row.children, function (cell, index) {
+                    if (cell.tagName === 'TD') cell.setAttribute('data-label', heads[index] || '');
+                });
+            });
+        });
     </script>
 </body>
 </html>

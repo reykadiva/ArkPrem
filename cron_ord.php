@@ -1,5 +1,6 @@
 <?php
 require 'config.php';
+require 'core.php';
 error_reporting(0);
 set_time_limit(0);
 
@@ -73,11 +74,13 @@ function normalizeWa($no) {
    ===================================================== */
 $limit = (int)$BATCH_LIMIT;
 
-// Query diubah dengan JOIN agar bisa mengambil nama produk dari tabel services
-$sql = "SELECT t.*, s.name as product_name 
+// Query diubah dengan JOIN agar bisa mengambil nama produk dari tabel services.
+// Order berjenis manual tidak pernah dibuat sebagai transaksi, jadi aman untuk dilewati.
+$sql = "SELECT t.*, COALESCE(NULLIF(t.product_name, ''), s.name) as product_name
         FROM transactions t
         LEFT JOIN services s ON t.service_id = s.id
         WHERE t.status IN ('WAITING','PAID','PROCESSING')
+          AND (t.order_kind IS NULL OR t.order_kind <> 'manual')
         ORDER BY t.id ASC
         LIMIT $limit";
 

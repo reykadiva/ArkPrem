@@ -9,68 +9,15 @@
  * ====================================================================
  */
 require 'config.php';
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-// Fallback jika config.php di server belum terupdate fungsi check_reseller_auth
-if (!function_exists('check_reseller_auth')) {
-    function check_reseller_auth($is_ajax = false) {
-        global $conn;
-        
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        if (!isset($_SESSION['reseller_id'])) {
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Sesi berakhir atau Anda belum login. Silakan login kembali.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php");
-                exit;
-            }
-        }
-
-        $reseller_id = (int)$_SESSION['reseller_id'];
-        $reseller = null;
-        try {
-            $q_reseller = mysqli_query($conn, "SELECT id, name, username, whatsapp, status FROM resellers WHERE id='$reseller_id' LIMIT 1");
-            if ($q_reseller) {
-                $reseller = mysqli_fetch_assoc($q_reseller);
-            }
-        } catch (Throwable $e) {
-            error_log("Reseller auth query error: " . $e->getMessage());
-        }
-
-        if (!$reseller || $reseller['status'] !== 'active') {
-            unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name']);
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_destroy();
-            }
-
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Akun reseller Anda dinonaktifkan atau tidak ditemukan.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php?error=inactive");
-                exit;
-            }
-        }
-
-        return $reseller;
-    }
-}
+require 'core.php';
 
 // ============================================================
-// STRICT RESELLER AUTHENTICATION CHECK
+// DUAL MODE: BUYER (tanpa login) / RESELLER (login)
 // ============================================================
+$current_reseller = ark_reseller();
+$role = $current_reseller ? 'reseller' : 'buyer';
+$reseller_id = $current_reseller ? (int)$current_reseller['id'] : 0;
 $is_ajax = ($_SERVER['REQUEST_METHOD'] === 'POST');
-$current_reseller = check_reseller_auth($is_ajax);
-$reseller_id = (int)$current_reseller['id'];
 
 // ==============================================
 // 0. HANDLE NON-POST REQUEST (BROWSER VIEW)
@@ -423,9 +370,9 @@ $q_set = mysqli_query($conn, "SELECT setting_key, setting_value FROM settings");
 $settings = [];
 while($s = mysqli_fetch_assoc($q_set)) { $settings[$s['setting_key']] = $s['setting_value']; }
 
-$web_name    = $settings['web_name'] ?? 'ArkPrem';
-$markup_val  = (float)($settings['profit_markup'] ?? 10);
-$markup_type = $settings['markup_type'] ?? 'percent';
+$web_name    = ark_setting('web_name', 'ArkPrem');
+$markup_val  = (float)ark_setting('markup_reseller', ark_setting('profit_markup', 10));
+$markup_type = ark_setting('markup_type_reseller', ark_setting('markup_type', 'percent'));
 
 // ==============================================
 // 2. HELPERS
@@ -458,12 +405,14 @@ if ($qty < 1) $qty = 1;
 $wa = normalizeWa($wa);
 if (!isValidWa($wa)) { echo json_encode(['success' => false, 'message' => 'Nomor WhatsApp tidak valid. Gunakan format yang benar!']); exit; }
 
-$q_prod = mysqli_query($conn, "SELECT * FROM services WHERE id='$sid'");
-$prod = mysqli_fetch_assoc($q_prod);
+$q_prod = mysqli_query($conn, "SELECT * FROM services WHERE id='$sid' LIMIT 1");
+$prod = $q_prod ? mysqli_fetch_assoc($q_prod) : null;
+$order_type = $prod ? (($prod['order_type'] ?? 'automatic') === 'manual' ? 'manual' : 'automatic') : 'automatic';
 
 $res_api = requestAPI('products', []);
 $api_price = 0; 
 $prod_name = "Produk #".$sid; 
+$package_name = '';
 $stok_pusat = 0;
 
 if (isset($res_api['success']) && $res_api['success']) {
@@ -477,10 +426,21 @@ if (isset($res_api['success']) && $res_api['success']) {
     }
 }
 
+if ($order_type === 'manual' || ($prod && $api_price == 0 && ($prod['price_buyer'] ?? 0) > 0)) {
+    echo json_encode(['success' => false, 'message' => 'Produk ini termasuk Manual Order. Silakan order lewat WhatsApp Admin dari halaman katalog.']);
+    exit;
+}
+
 if ($api_price == 0) { echo json_encode(['success' => false, 'message' => 'Produk tidak ditemukan!']); exit; }
 if ($stok_pusat < $qty) { echo json_encode(['success' => false, 'message' => 'Mohon maaf, stok tersisa '.$stok_pusat.' akun!']); exit; }
 
-$price_jual = isset($prod['price_jual']) && $prod['price_jual'] > 0 ? (double)$prod['price_jual'] : (($markup_type == 'nominal') ? ($api_price + $markup_val) : ($api_price + ($api_price * ($markup_val / 100))));
+$price_jual = (float)ark_variant_price([
+    'price' => $api_price,
+    'price_reseller' => $prod['price_reseller'] ?? null,
+    'price_buyer' => $prod['price_buyer'] ?? null,
+    'price_jual' => $prod['price_jual'] ?? 0,
+    'order_type' => 'automatic',
+], $role);
 $subtotal = $price_jual * $qty;
 $discount = 0; 
 $final_coupon = null;
@@ -508,9 +468,13 @@ $total_final = (int)($res_pay['data']['total_bayar'] ?? $total_pay);
 $trx_local = "TRX-" . time() . rand(100,999);
 $wa_esc = mysqli_real_escape_string($conn, $wa);
 $coupon_esc = $final_coupon ? "'$final_coupon'" : "NULL";
+$reseller_sql = $reseller_id > 0 ? (string)$reseller_id : "NULL";
+$prod_name_esc = mysqli_real_escape_string($conn, $prod_name);
+$package_esc = mysqli_real_escape_string($conn, $package_name);
+$role_esc = mysqli_real_escape_string($conn, $role);
 
-$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status)
-        VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, '$reseller_id', 'WAITING')";
+$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status, product_name, package_name, role_type, order_kind)
+        VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, $reseller_sql, 'WAITING', '$prod_name_esc', '$package_esc', '$role_esc', '$order_type')";
 
 if (mysqli_query($conn, $sql)) {
     if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");

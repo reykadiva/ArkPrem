@@ -1,77 +1,22 @@
 <?php
 require 'config.php';
+require 'core.php';
 header('Content-Type: application/json');
 error_reporting(0);
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-// Fallback jika config.php di server belum terupdate fungsi check_reseller_auth
-if (!function_exists('check_reseller_auth')) {
-    function check_reseller_auth($is_ajax = false) {
-        global $conn;
-        
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        if (!isset($_SESSION['reseller_id'])) {
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Sesi berakhir atau Anda belum login. Silakan login kembali.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php");
-                exit;
-            }
-        }
-
-        $reseller_id = (int)$_SESSION['reseller_id'];
-        $reseller = null;
-        try {
-            $q_reseller = mysqli_query($conn, "SELECT id, name, username, whatsapp, status FROM resellers WHERE id='$reseller_id' LIMIT 1");
-            if ($q_reseller) {
-                $reseller = mysqli_fetch_assoc($q_reseller);
-            }
-        } catch (Throwable $e) {
-            error_log("Reseller auth query error: " . $e->getMessage());
-        }
-
-        if (!$reseller || $reseller['status'] !== 'active') {
-            unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name']);
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_destroy();
-            }
-
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Akun reseller Anda dinonaktifkan atau tidak ditemukan.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php?error=inactive");
-                exit;
-            }
-        }
-
-        return $reseller;
-    }
-}
-
-// ==============================================
-// STRICT RESELLER AUTHENTICATION CHECK
-// ==============================================
-$current_reseller = check_reseller_auth(true);
-$reseller_id = (int)$current_reseller['id'];
+$current_reseller = ark_reseller();
+$role = $current_reseller ? 'reseller' : 'buyer';
+$reseller_id = $current_reseller ? (int)$current_reseller['id'] : 0;
+$scope_sql = $current_reseller
+    ? "t.reseller_id='$reseller_id'"
+    : "(t.reseller_id IS NULL OR t.role_type='buyer')";
 
 // ==============================================
 // 1. AMBIL SEMUA SETTING DARI DATABASE
 // ==============================================
-$q_set = mysqli_query($conn, "SELECT setting_key, setting_value FROM settings");
-$settings = [];
-while($s = mysqli_fetch_assoc($q_set)) { $settings[$s['setting_key']] = $s['setting_value']; }
+$settings = ark_settings(true);
 
-$web_name   = $settings['web_name'] ?? 'Sarang Digital';
+$web_name   = ark_setting('web_name', 'ArkPrem');
 
 // ==============================================
 // 2. HELPERS
@@ -92,10 +37,16 @@ function normalizeWa($no) {
 $trx = isset($_POST['trx']) ? mysqli_real_escape_string($conn, $_POST['trx']) : '';
 if ($trx === '') { echo json_encode(['status' => 'ERROR', 'msg' => 'ID tidak valid']); exit; }
 
-$q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx' AND t.reseller_id='$reseller_id'");
+$q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx' AND $scope_sql");
 $d = mysqli_fetch_assoc($q);
 
 if(!$d) { echo json_encode(['status' => 'ERROR', 'msg' => 'ID tidak ditemukan atau bukan milik akun Anda']); exit; }
+
+if (trim((string)($d['product_name'] ?? '')) === '') {
+    $np = mysqli_query($conn, "SELECT name FROM services WHERE id='" . (int)$d['service_id'] . "' LIMIT 1");
+    $nr = $np ? mysqli_fetch_assoc($np) : null;
+    $d['product_name'] = $nr['name'] ?? '';
+}
 
 $cust_wa = normalizeWa($d['target_wa']);
 $qty = (int)($d['qty'] ?? 1);

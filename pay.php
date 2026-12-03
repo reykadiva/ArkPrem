@@ -9,68 +9,40 @@
  * ====================================================================
  */
 require 'config.php';
+require 'core.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+// ============================================================
+// DUAL MODE: BUYER (tanpa login) / RESELLER (login)
+// ============================================================
+$current_reseller = ark_reseller();
+$role = $current_reseller ? 'reseller' : 'buyer';
+$reseller_id = $current_reseller ? (int)$current_reseller['id'] : 0;
+$is_ajax = isset($_POST['action']);
 
-// Fallback jika config.php di server belum terupdate fungsi check_reseller_auth
-if (!function_exists('check_reseller_auth')) {
-    function check_reseller_auth($is_ajax = false) {
-        global $conn;
-        
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+// Scope query invoice: reseller hanya boleh melihat order miliknya,
+// buyer hanya order yang dibuat tanpa akun reseller.
+$scope_sql = $current_reseller
+    ? "reseller_id='$reseller_id'"
+    : "(reseller_id IS NULL OR role_type='buyer')";
 
-        if (!isset($_SESSION['reseller_id'])) {
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Sesi berakhir atau Anda belum login. Silakan login kembali.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php");
-                exit;
-            }
-        }
-
-        $reseller_id = (int)$_SESSION['reseller_id'];
-        $reseller = null;
-        try {
-            $q_reseller = mysqli_query($conn, "SELECT id, name, username, whatsapp, status FROM resellers WHERE id='$reseller_id' LIMIT 1");
-            if ($q_reseller) {
-                $reseller = mysqli_fetch_assoc($q_reseller);
-            }
-        } catch (Throwable $e) {
-            error_log("Reseller auth query error: " . $e->getMessage());
-        }
-
-        if (!$reseller || $reseller['status'] !== 'active') {
-            unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name']);
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_destroy();
-            }
-
-            if ($is_ajax) {
-                http_response_code(401);
-                echo json_encode(['success' => false, 'message' => 'Akun reseller Anda dinonaktifkan atau tidak ditemukan.', 'status' => 'UNAUTHORIZED']);
-                exit;
-            } else {
-                header("Location: login.php?error=inactive");
-                exit;
-            }
-        }
-
-        return $reseller;
+if (!function_exists('ark_find_trx')) {
+    function ark_find_trx($trx) {
+        global $conn, $scope_sql;
+        $trx_esc = mysqli_real_escape_string($conn, $trx);
+        $q = mysqli_query($conn, "SELECT t.*, s.name AS service_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx_esc' AND $scope_sql LIMIT 1");
+        return $q ? mysqli_fetch_assoc($q) : null;
     }
 }
 
-// ============================================================
-// STRICT RESELLER AUTHENTICATION CHECK
-// ============================================================
-$is_ajax = (isset($_POST['action']) && $_POST['action'] == 'manual_check');
-$current_reseller = check_reseller_auth($is_ajax);
-$reseller_id = (int)$current_reseller['id'];
+if (!function_exists('ark_trx_product_name')) {
+    function ark_trx_product_name(array $row) {
+        return ark_resolve_product_name(
+            (int)($row['service_id'] ?? 0),
+            (string)($row['product_name'] ?? ''),
+            (string)($row['package_name'] ?? '')
+        );
+    }
+}
 
 // ============================================================
 // Handler AJAX Cek Manual (Taruh Paling Atas Biar Mulus)
@@ -79,9 +51,8 @@ if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
     error_reporting(0);
     ob_start();
     
-    $trx_ajax = mysqli_real_escape_string($conn, $_GET['trx']);
-    $q_now = mysqli_query($conn, "SELECT status, inv_deposit FROM transactions WHERE trx_local='$trx_ajax' AND reseller_id='$reseller_id'");
-    $d_now = mysqli_fetch_assoc($q_now);
+    $trx_ajax = mysqli_real_escape_string($conn, $_GET['trx'] ?? '');
+    $d_now = ark_find_trx($trx_ajax);
     
     if(!$d_now) {
         ob_end_clean();
@@ -107,6 +78,102 @@ if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
     } else {
         echo json_encode(['success' => false, 'msg' => 'Pembayaran belum terdeteksi. Silakan tunggu beberapa saat atau pastikan nominal transfer tepat.']);
     }
+    exit;
+}
+
+// ============================================================
+// Handler AJAX Proses Order (pengganti worker.php, aman untuk buyer)
+// ============================================================
+if(isset($_POST['action']) && $_POST['action'] == 'order_check') {
+    header('Content-Type: application/json');
+    error_reporting(0);
+
+    $trx_ajax = mysqli_real_escape_string($conn, $_POST['trx'] ?? ($_GET['trx'] ?? ''));
+    $d = ark_find_trx($trx_ajax);
+    if(!$d) { echo json_encode(['status' => 'ERROR', 'msg' => 'ID tidak ditemukan atau bukan milik akun Anda']); exit; }
+
+    if($d['status'] == 'COMPLETED') { echo json_encode(['status' => 'COMPLETED', 'akun' => $d['account_data']]); exit; }
+    if($d['status'] == 'FAILED') { echo json_encode(['status' => 'FAILED', 'msg' => $d['account_data']]); exit; }
+
+    $qty = max(1, (int)($d['qty'] ?? 1));
+
+    if($d['status'] == 'WAITING') {
+        $res = requestAPI('pay_status', ['invoice' => $d['inv_deposit']]);
+        if(isset($res['data']['status']) && $res['data']['status'] == 'success') {
+            mysqli_query($conn, "UPDATE transactions SET status='PAID' WHERE id='{$d['id']}'");
+            $d['status'] = 'PAID';
+        }
+    }
+
+    if($d['status'] == 'PAID') {
+        $res_ord = requestAPI('order', [
+            'product_id' => (int)$d['service_id'],
+            'qty'        => $qty,
+            'ref_id'     => $trx_ajax
+        ]);
+
+        if(isset($res_ord['success']) && $res_ord['success'] == true) {
+            $inv_ord = mysqli_real_escape_string($conn, (string)($res_ord['invoice'] ?? ''));
+            mysqli_query($conn, "UPDATE transactions SET status='PROCESSING', inv_order='$inv_ord' WHERE id='{$d['id']}'");
+            $d['inv_order'] = $inv_ord;
+            $d['status'] = 'PROCESSING';
+        } else {
+            $error_msg = $res_ord['message'] ?? 'Produk tidak tersedia di pusat.';
+            $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $error_msg);
+            mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err' WHERE id='{$d['id']}'");
+            echo json_encode(['status' => 'FAILED', 'msg' => $error_msg]);
+            exit;
+        }
+    }
+
+    if($d['status'] == 'PROCESSING' && !empty($d['inv_order'])) {
+        $res_stat = requestAPI('status', ['invoice' => $d['inv_order']]);
+
+        if(isset($res_stat['success']) && $res_stat['success'] == true) {
+            $pusat = strtolower((string)($res_stat['status'] ?? ''));
+
+            if($pusat == 'success') {
+                $akun_txt = '';
+                if (!empty($res_stat['accounts']) && is_array($res_stat['accounts'])) {
+                    foreach($res_stat['accounts'] as $index => $acc) {
+                        $akun_txt .= "Data Akun " . ($index + 1) . "\n";
+                        $akun_txt .= "User : " . ($acc['username'] ?? '-') . "\n";
+                        $akun_txt .= "Pass : " . ($acc['password'] ?? '-') . "\n\n";
+                    }
+                } else {
+                    $akun_txt = (string)($d['account_data'] ?? 'Akun telah siap. Silakan cek invoice ini kembali.');
+                }
+
+                $akun_clean = mysqli_real_escape_string($conn, $akun_txt);
+                mysqli_query($conn, "UPDATE transactions SET status='COMPLETED', account_data='$akun_clean' WHERE id='{$d['id']}'");
+                echo json_encode(['status' => 'COMPLETED', 'akun' => $akun_txt]);
+                exit;
+            }
+
+            if(in_array($pusat, ['failed', 'canceled', 'error'], true)) {
+                $error_msg = $res_stat['message'] ?? 'Dibatalkan oleh pusat.';
+                $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $error_msg);
+                mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err' WHERE id='{$d['id']}'");
+                echo json_encode(['status' => 'FAILED', 'msg' => $error_msg]);
+                exit;
+            }
+        }
+    }
+
+    echo json_encode(['status' => $d['status']]);
+    exit;
+}
+
+// ============================================================
+// Handler AJAX Polling Status (pengganti check_trx.php)
+// ============================================================
+if(isset($_GET['action']) && $_GET['action'] == 'status_check') {
+    header('Content-Type: application/json');
+    error_reporting(0);
+    $trx_ajax = mysqli_real_escape_string($conn, $_GET['trx'] ?? '');
+    $d = ark_find_trx($trx_ajax);
+    if(!$d) { echo json_encode(['status' => 'NOT_FOUND']); exit; }
+    echo json_encode(['status' => $d['status']]);
     exit;
 }
 
@@ -142,13 +209,27 @@ if($admin_wa_link !== '') {
     }
 }
 
-$trx = mysqli_real_escape_string($conn, $_GET['trx']);
-$q = mysqli_query($conn, "SELECT t.*, s.name as prod_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx' AND t.reseller_id='$reseller_id'");
-$d = mysqli_fetch_assoc($q);
+$trx = mysqli_real_escape_string($conn, $_GET['trx'] ?? '');
+if ($trx === '') {
+    header('Location: index.php');
+    exit;
+}
 
-if(!$d) die("Transaksi tidak ditemukan atau bukan milik akun Anda.");
+$d = ark_find_trx($trx);
 
+if(!$d) {
+    http_response_code(404);
+    echo '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Invoice tidak ditemukan</title></head>'
+       . '<body style="background:#121212;color:#F4F4F0;font-family:system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center">'
+       . '<div><h1 style="font-size:20px;margin:0 0 8px">Invoice tidak ditemukan</h1>'
+       . '<p style="font-size:13px;color:#A1A1AA;margin:0 0 16px">Link invoice tidak valid untuk sesi ini. Jika kamu reseller, login dulu lalu buka link dari riwayat order.</p>'
+       . '<a href="index.php" style="color:#0E9594;font-weight:700;text-decoration:none">Kembali ke katalog</a></div></body></html>';
+    exit;
+}
+
+$d['prod_name'] = ark_trx_product_name($d);
 $status = $d['status'];
+$is_buyer_order = ($d['role_type'] ?? 'reseller') === 'buyer' || empty($d['reseller_id']);
 
 // --- LOGIC AUTO CANCEL JIKA EXPIRED ---
 if($status == 'WAITING') {
@@ -244,6 +325,12 @@ if($status == 'WAITING') {
                 <div class="text-center sm:text-right">
                     <span class="text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Item Produk</span>
                     <h2 class="text-sm font-bold text-deepTeal dark:text-[#38b2ac]"><?= htmlspecialchars($d['prod_name']) ?></h2>
+                    <div class="mt-1.5 flex items-center gap-1.5 justify-center sm:justify-end">
+                        <span class="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase <?= $is_buyer_order ? 'bg-poppyCoral/15 text-poppyCoral border border-poppyCoral/30' : 'bg-deepTeal/15 text-deepTeal border border-deepTeal/30' ?>">
+                            <?= $is_buyer_order ? 'Buyer' : 'Reseller' ?>
+                        </span>
+                        <span class="text-[10px] font-semibold text-gray-400"><?= (int)$d['qty'] ?> unit</span>
+                    </div>
                 </div>
             </div>
 
@@ -574,7 +661,7 @@ if($status == 'WAITING') {
                     if(data.success && data.status === 'PAID') {
                         $('#status-text').text('PEMBAYARAN DITERIMA! MENYIAPKAN AKUN...');
                         
-                        $.post('worker.php', {trx: '<?= $trx ?>'}, function(workerData) {
+                        $.post('pay.php?trx=<?= urlencode($trx) ?>', {action: 'order_check', trx: '<?= $trx ?>'}, function(workerData) {
                             if(workerData.status === 'COMPLETED') {
                                 Swal.fire({ 
                                     icon: 'success', 
@@ -624,9 +711,9 @@ if($status == 'WAITING') {
             btn.prop('disabled', true).html('<i class="fa-solid fa-spinner animate-spin"></i><span>Mengecek Pusat...</span>');
 
             $.ajax({
-                url: 'worker.php',
+                url: 'pay.php?trx=<?= urlencode($trx) ?>',
                 type: 'POST',
-                data: { trx: '<?= $trx ?>' },
+                data: { action: 'order_check', trx: '<?= $trx ?>' },
                 dataType: 'json',
                 success: function(workerData) {
                     if(workerData.status === 'COMPLETED') {
@@ -668,7 +755,7 @@ if($status == 'WAITING') {
         <?php if($is_pending): ?>
         // Interval auto check tiap 5 detik jalan di background
         setInterval(function() {
-            $.get('check_trx.php?trx=<?= $trx ?>', function(res) {
+            $.get('pay.php?action=status_check&trx=<?= urlencode($trx) ?>', function(res) {
                 if(res.status === 'COMPLETED' || res.status === 'FAILED' || (res.status === 'PAID' && '<?= $status ?>' === 'WAITING')) {
                     location.reload();
                 }

@@ -1,0 +1,706 @@
+<?php
+/**
+ * ====================================================================
+ * ArkPrem - CORE (dual role, dual pricing, persistent reseller session)
+ * ====================================================================
+ * Dimuat setelah config.php oleh setiap halaman yang membutuhkannya.
+ * Semua perubahan database di sini bersifat aditif: tidak ada DROP,
+ * TRUNCATE, atau UPDATE yang menghapus data lama.
+ * ====================================================================
+ */
+
+if (!defined('ARK_CORE_LOADED')) {
+    define('ARK_CORE_LOADED', true);
+    define('ARK_SCHEMA_VERSION', '2');
+    define('ARK_REMEMBER_COOKIE', 'arkprem_remember');
+    define('ARK_MODE_COOKIE', 'arkprem_mode');
+    define('ARK_REMEMBER_DAYS', 7);
+}
+
+if (session_status() === PHP_SESSION_NONE) {
+    @ini_set('session.gc_maxlifetime', (string)(ARK_REMEMBER_DAYS * 86400));
+    session_start();
+}
+
+// ============================================================
+// HELPER DASAR
+// ============================================================
+if (!function_exists('ark_is_https')) {
+    function ark_is_https() {
+        if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') return true;
+        if (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443) return true;
+        if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https') return true;
+        return false;
+    }
+}
+
+if (!function_exists('ark_settings')) {
+    function ark_settings($fresh = false) {
+        global $conn, $settings;
+        static $cache = null;
+        if ($fresh || $cache === null) {
+            $cache = [];
+            try {
+                $q = mysqli_query($conn, "SELECT setting_key, setting_value FROM settings");
+                if ($q) {
+                    while ($r = mysqli_fetch_assoc($q)) {
+                        $cache[$r['setting_key']] = $r['setting_value'];
+                    }
+                }
+            } catch (Throwable $e) {
+                error_log('ark_settings: ' . $e->getMessage());
+            }
+            if (is_array($settings)) {
+                $cache = array_merge($settings, $cache);
+            }
+            $settings = $cache;
+        }
+        return $cache;
+    }
+}
+
+if (!function_exists('ark_setting')) {
+    function ark_setting($key, $default = null) {
+        $s = ark_settings();
+        return (isset($s[$key]) && $s[$key] !== '') ? $s[$key] : $default;
+    }
+}
+
+if (!function_exists('ark_save_setting')) {
+    function ark_save_setting($key, $value) {
+        global $conn;
+        $k = mysqli_real_escape_string($conn, $key);
+        $v = mysqli_real_escape_string($conn, (string)$value);
+        $q = mysqli_query($conn, "SELECT id FROM settings WHERE setting_key='$k' LIMIT 1");
+        if ($q && mysqli_num_rows($q) > 0) {
+            mysqli_query($conn, "UPDATE settings SET setting_value='$v' WHERE setting_key='$k'");
+        } else {
+            mysqli_query($conn, "INSERT INTO settings (setting_key, setting_value) VALUES ('$k', '$v')");
+        }
+        ark_settings(true);
+    }
+}
+
+if (!function_exists('ark_wa_digits')) {
+    function ark_wa_digits($number) {
+        $n = preg_replace('/\D+/', '', (string)$number);
+        if ($n === '') return '';
+        if (substr($n, 0, 1) === '0') return '62' . substr($n, 1);
+        if (substr($n, 0, 1) === '8') return '62' . $n;
+        return $n;
+    }
+}
+
+if (!function_exists('ark_admin_wa')) {
+    function ark_admin_wa() {
+        return ark_wa_digits(ark_setting('nomor_admin', ''));
+    }
+}
+
+if (!function_exists('ark_wa_link')) {
+    function ark_wa_link($message = '', $number = null) {
+        $n = ark_wa_digits($number === null ? ark_setting('nomor_admin', '') : $number);
+        if ($n === '') return '';
+        $url = 'https://wa.me/' . $n;
+        if ($message !== '') $url .= '?text=' . rawurlencode($message);
+        return $url;
+    }
+}
+
+if (!function_exists('ark_format_wa')) {
+    function ark_format_wa($number) {
+        $n = ark_wa_digits($number);
+        if ($n === '') return '';
+        if (substr($n, 0, 2) === '62') {
+            $rest = substr($n, 2);
+            if (strlen($rest) >= 9) {
+                return '+62 ' . substr($rest, 0, 3) . '-' . substr($rest, 3, 4) . (strlen($rest) > 7 ? '-' . substr($rest, 7) : '');
+            }
+            return '+62 ' . $rest;
+        }
+        return '+' . $n;
+    }
+}
+
+if (!function_exists('ark_rupiah')) {
+    function ark_rupiah($n) {
+        return 'Rp ' . number_format((float)$n, 0, ',', '.');
+    }
+}
+
+// ============================================================
+// MIGRASI ADITIF (aman untuk data lama)
+// ============================================================
+if (!function_exists('ark_column_exists')) {
+    function ark_column_exists($table, $column) {
+        global $conn;
+        $t = str_replace('`', '', $table);
+        $c = mysqli_real_escape_string($conn, $column);
+        $q = @mysqli_query($conn, "SHOW COLUMNS FROM `$t` LIKE '$c'");
+        return ($q && mysqli_num_rows($q) > 0);
+    }
+}
+
+if (!function_exists('ark_add_column')) {
+    function ark_add_column($table, $column, $definition) {
+        global $conn;
+        if (ark_column_exists($table, $column)) return;
+        try {
+            mysqli_query($conn, "ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+        } catch (Throwable $e) {
+            $msg = $e->getMessage();
+            // MariaDB membolehkan label ENUM duplikat, MySQL menolaknya.
+            // Normalisasi sekali lalu ulangi ALTER yang sama.
+            if (stripos($msg, 'duplicated value') !== false || stripos($msg, 'ENUM') !== false) {
+                if ($table === 'services') ark_normalize_enum('services', 'status', "ENUM('available','unavailable','') DEFAULT 'available'");
+                if ($table === 'transactions') ark_normalize_enum('transactions', 'status', "ENUM('WAITING','PAID','PROCESSING','COMPLETED','FAILED') DEFAULT 'WAITING'");
+                try {
+                    mysqli_query($conn, "ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+                    return;
+                } catch (Throwable $e2) {
+                    $msg = $e2->getMessage();
+                }
+            }
+            error_log("ark_add_column $table.$column: " . $msg);
+        }
+    }
+}
+
+if (!function_exists('ark_normalize_enum')) {
+    function ark_normalize_enum($table, $column, $definition) {
+        global $conn;
+        try {
+            mysqli_query($conn, "ALTER TABLE `$table` MODIFY COLUMN `$column` $definition");
+        } catch (Throwable $e) {
+            error_log("ark_normalize_enum $table.$column: " . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists('ark_migrate')) {
+    function ark_migrate() {
+        global $conn;
+        if (!$conn) return;
+
+        $current = ark_setting('ark_schema_version', '0');
+        if ($current === ARK_SCHEMA_VERSION) return;
+
+        // Normalisasi ENUM duplikat warisan dump MariaDB supaya ALTER jalan di MySQL 8.
+        ark_normalize_enum('services', 'status', "ENUM('available','unavailable','') DEFAULT 'available'");
+        ark_normalize_enum('transactions', 'status', "ENUM('WAITING','PAID','PROCESSING','COMPLETED','FAILED') DEFAULT 'WAITING'");
+
+        // --- produk: tipe order, harga ganda, stok manual ---
+        ark_add_column('services', 'order_type', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
+        ark_add_column('services', 'price_reseller', "DOUBLE NULL DEFAULT NULL");
+        ark_add_column('services', 'price_buyer', "DOUBLE NULL DEFAULT NULL");
+        ark_add_column('services', 'stock', "INT NOT NULL DEFAULT 0");
+
+        // --- transaksi: snapshot produk, role pembeli, jenis order ---
+        ark_add_column('transactions', 'product_name', "VARCHAR(255) NULL DEFAULT NULL");
+        ark_add_column('transactions', 'package_name', "VARCHAR(255) NULL DEFAULT NULL");
+        ark_add_column('transactions', 'role_type', "VARCHAR(20) NOT NULL DEFAULT 'reseller'");
+        ark_add_column('transactions', 'order_kind', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
+
+        // --- reseller: token sesi persisten ---
+        ark_add_column('resellers', 'remember_selector', "VARCHAR(64) NULL DEFAULT NULL");
+        ark_add_column('resellers', 'remember_hash', "VARCHAR(255) NULL DEFAULT NULL");
+        ark_add_column('resellers', 'remember_expires', "DATETIME NULL DEFAULT NULL");
+        ark_add_column('resellers', 'last_login_at', "DATETIME NULL DEFAULT NULL");
+
+        // Harga manual lama adalah harga reseller. Pertahankan nilainya.
+        try {
+            mysqli_query($conn, "UPDATE services SET price_reseller = price_jual
+                                  WHERE price_reseller IS NULL AND price_jual > 0 AND order_type <> 'manual'");
+            mysqli_query($conn, "UPDATE services SET order_type='automatic' WHERE order_type IS NULL OR order_type=''");
+        } catch (Throwable $e) {
+            error_log('ark_migrate backfill services: ' . $e->getMessage());
+        }
+
+        // Order lama tanpa reseller adalah pembeli umum.
+        try {
+            mysqli_query($conn, "UPDATE transactions SET role_type='buyer'
+                                  WHERE reseller_id IS NULL AND (role_type IS NULL OR role_type='reseller')");
+        } catch (Throwable $e) {
+            error_log('ark_migrate backfill transactions: ' . $e->getMessage());
+        }
+
+        $defaults = [
+                'markup_reseller'       => ark_setting('profit_markup', '50'),
+                'markup_type_reseller'  => ark_setting('markup_type', 'percent'),
+                'markup_buyer'          => '20',
+                'markup_type_buyer'     => 'percent',
+                'reseller_term_1_title' => 'Target Penjualan dan Evaluasi Keaktifan',
+                'reseller_term_1_body'  => 'Reseller wajib memenuhi target penjualan minimal 5 transaksi per minggu. Evaluasi dilakukan secara berkala, dan apabila akun tidak mencapai target selama 2 minggu berturut-turut tanpa konfirmasi yang jelas kepada admin, status akun akan diturunkan kembali menjadi akun Buyer reguler.',
+                'reseller_term_2_title' => 'Kerahasiaan Harga Modal dan Akses Akun',
+                'reseller_term_2_body'  => 'Reseller dilarang keras menyebarluaskan tangkapan layar maupun daftar harga modal ArkPrem ke publik, serta dilarang membagikan atau meminjamkan akses login portal kepada pihak lain. Pelanggaran atas ketentuan ini akan dikenakan sanksi pemblokiran akun permanen.',
+                'reseller_term_3_title' => 'Tanggung Jawab Layanan dan Prosedur Klaim Garansi',
+                'reseller_term_3_body'  => 'Reseller wajib memberikan edukasi dasar kepada pembelinya terkait aturan penggunaan akun (seperti larangan mengubah email atau kata sandi). Setiap pengajuan klaim garansi wajib menyertakan ID Invoice resmi ArkPrem beserta bukti tangkapan layar atau rekaman layar kendala yang valid.',
+                'reseller_term_4_title' => 'Kebijakan Transaksi Final',
+                'reseller_term_4_body'  => 'Seluruh pesanan yang telah berhasil dibayar dan diproses oleh sistem otomatis bersifat final serta tidak dapat dibatalkan atau diajukan pengembalian dana akibat kesalahan pemilihan paket oleh reseller maupun pembatalan sepihak dari pembeli.',
+                'wa_template_reseller_join' => "Halo Admin {web_name}, saya ingin mendaftar sebagai reseller.\n\nNama: \nNama Usaha / Konter: \nDomisili: \n\nMohon informasi harga modal dan ketentuan reseller. Terima kasih.",
+                'wa_template_manual_order'  => "Halo Admin {web_name}, saya mau order produk Manual Order.\n\nProduk: {produk}\nPaket: {paket}\nRole: {role}\nHarga: {harga}\n\nMohon dibantu proses ordernya. Terima kasih.",
+            ];
+
+        try {
+            foreach ($defaults as $key => $val) {
+                $exists = mysqli_query($conn, "SELECT id FROM settings WHERE setting_key='" . mysqli_real_escape_string($conn, $key) . "' LIMIT 1");
+                if (!$exists || mysqli_num_rows($exists) === 0) {
+                    $k = mysqli_real_escape_string($conn, $key);
+                    $v = mysqli_real_escape_string($conn, $val);
+                    mysqli_query($conn, "INSERT INTO settings (setting_key, setting_value) VALUES ('$k', '$v')");
+                }
+            }
+
+            // Tandai versi hanya kalau semua kolom wajib sudah benar-benar ada.
+            $required = [
+                'services'     => ['order_type', 'price_reseller', 'price_buyer', 'stock'],
+                'transactions' => ['product_name', 'package_name', 'role_type', 'order_kind'],
+                'resellers'    => ['remember_selector', 'remember_hash', 'remember_expires'],
+            ];
+            $complete = true;
+            foreach ($required as $table => $columns) {
+                foreach ($columns as $column) {
+                    if (!ark_column_exists($table, $column)) {
+                        $complete = false;
+                        break 2;
+                    }
+                }
+            }
+            if ($complete) {
+                ark_save_setting('ark_schema_version', ARK_SCHEMA_VERSION);
+                ark_settings(true);
+            }
+        } catch (Throwable $e) {
+            error_log('ark_migrate defaults: ' . $e->getMessage());
+        }
+    }
+}
+
+// ============================================================
+// SESI RESELLER PERSISTEN (cookie HttpOnly + SameSite=Lax + token DB)
+// ============================================================
+if (!function_exists('ark_fetch_reseller')) {
+    function ark_fetch_reseller($id) {
+        global $conn;
+        $id = (int)$id;
+        if ($id < 1) return null;
+        try {
+            $q = mysqli_query($conn, "SELECT id, name, username, whatsapp, status FROM resellers WHERE id='$id' LIMIT 1");
+            if ($q) {
+                $row = mysqli_fetch_assoc($q);
+                if ($row) return $row;
+            }
+        } catch (Throwable $e) {
+            error_log('ark_fetch_reseller: ' . $e->getMessage());
+        }
+        return null;
+    }
+}
+
+if (!function_exists('ark_cookie_set')) {
+    function ark_cookie_set($name, $value, $days, $http_only = true) {
+        $options = [
+            'expires'  => time() + ($days * 86400),
+            'path'     => '/',
+            'secure'   => ark_is_https(),
+            'httponly' => $http_only,
+            'samesite' => 'Lax',
+        ];
+        if (PHP_VERSION_ID >= 70300) {
+            setcookie($name, $value, $options);
+        } else {
+            setcookie($name, $value, $options['expires'], '/; samesite=Lax', '', $options['secure'], $http_only);
+        }
+        $_COOKIE[$name] = $value;
+    }
+}
+
+if (!function_exists('ark_cookie_clear')) {
+    function ark_cookie_clear($name) {
+        setcookie($name, '', [
+            'expires'  => time() - 3600,
+            'path'     => '/',
+            'secure'   => ark_is_https(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        unset($_COOKIE[$name]);
+    }
+}
+
+if (!function_exists('ark_remember_issue')) {
+    function ark_remember_issue($reseller_id) {
+        global $conn;
+        $reseller_id = (int)$reseller_id;
+        if ($reseller_id < 1) return;
+        try {
+            $selector = bin2hex(random_bytes(12));
+            $validator = bin2hex(random_bytes(32));
+            $hash = hash('sha256', $validator);
+            $expires = date('Y-m-d H:i:s', time() + (ARK_REMEMBER_DAYS * 86400));
+            $s = mysqli_real_escape_string($conn, $selector);
+            $h = mysqli_real_escape_string($conn, $hash);
+            mysqli_query($conn, "UPDATE resellers SET remember_selector='$s', remember_hash='$h', remember_expires='$expires', last_login_at=NOW() WHERE id='$reseller_id'");
+            ark_cookie_set(ARK_REMEMBER_COOKIE, $selector . ':' . $validator, ARK_REMEMBER_DAYS);
+        } catch (Throwable $e) {
+            error_log('ark_remember_issue: ' . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists('ark_remember_clear')) {
+    function ark_remember_clear() {
+        global $conn;
+        $sel = $_COOKIE[ARK_REMEMBER_COOKIE] ?? '';
+        if (is_string($sel) && strpos($sel, ':') !== false) {
+            $selector = explode(':', $sel, 2)[0];
+            $s = mysqli_real_escape_string($conn, $selector);
+            try {
+                mysqli_query($conn, "UPDATE resellers SET remember_selector=NULL, remember_hash=NULL, remember_expires=NULL WHERE remember_selector='$s'");
+            } catch (Throwable $e) {
+                error_log('ark_remember_clear: ' . $e->getMessage());
+            }
+        }
+        if (!empty($_SESSION['reseller_id'])) {
+            $id = (int)$_SESSION['reseller_id'];
+            try {
+                mysqli_query($conn, "UPDATE resellers SET remember_selector=NULL, remember_hash=NULL, remember_expires=NULL WHERE id='$id'");
+            } catch (Throwable $e) {
+                error_log('ark_remember_clear session: ' . $e->getMessage());
+            }
+        }
+        ark_cookie_clear(ARK_REMEMBER_COOKIE);
+    }
+}
+
+if (!function_exists('ark_remember_login')) {
+    function ark_remember_login() {
+        global $conn;
+        $raw = $_COOKIE[ARK_REMEMBER_COOKIE] ?? '';
+        if (!is_string($raw) || strpos($raw, ':') === false) return null;
+        list($selector, $validator) = explode(':', $raw, 2);
+        if ($selector === '' || $validator === '') return null;
+        $s = mysqli_real_escape_string($conn, $selector);
+        try {
+            $q = mysqli_query($conn, "SELECT id, name, username, whatsapp, status, remember_hash, remember_expires FROM resellers WHERE remember_selector='$s' LIMIT 1");
+            if (!$q) return null;
+            $row = mysqli_fetch_assoc($q);
+            if (!$row) {
+                ark_cookie_clear(ARK_REMEMBER_COOKIE);
+                return null;
+            }
+            $valid = hash_equals((string)$row['remember_hash'], hash('sha256', $validator));
+            $alive = !empty($row['remember_expires']) && strtotime($row['remember_expires']) > time();
+            if (!$valid || !$alive || $row['status'] !== 'active') {
+                ark_remember_clear();
+                return null;
+            }
+            // Sliding expiry: perpanjang hanya kalau sisa masa berlaku kurang dari 6 hari.
+            if (strtotime($row['remember_expires']) < time() + (ARK_REMEMBER_DAYS - 1) * 86400) {
+                $new = date('Y-m-d H:i:s', time() + (ARK_REMEMBER_DAYS * 86400));
+                $id = (int)$row['id'];
+                mysqli_query($conn, "UPDATE resellers SET remember_expires='$new', last_login_at=NOW() WHERE id='$id'");
+            }
+            return $row;
+        } catch (Throwable $e) {
+            error_log('ark_remember_login: ' . $e->getMessage());
+        }
+        return null;
+    }
+}
+
+if (!function_exists('ark_login_reseller')) {
+    function ark_login_reseller(array $reseller) {
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            session_regenerate_id(true);
+        }
+        $_SESSION['reseller_id'] = (int)$reseller['id'];
+        $_SESSION['reseller_username'] = $reseller['username'];
+        $_SESSION['reseller_name'] = $reseller['name'];
+        $_SESSION['ark_login_at'] = time();
+        ark_remember_issue((int)$reseller['id']);
+    }
+}
+
+if (!function_exists('ark_reseller')) {
+    function ark_reseller() {
+        static $resolved = false;
+        static $value = null;
+        if ($resolved) return $value;
+        $resolved = true;
+
+        $row = null;
+        if (!empty($_SESSION['reseller_id'])) {
+            $row = ark_fetch_reseller((int)$_SESSION['reseller_id']);
+            if ($row && $row['status'] !== 'active') $row = null;
+        }
+        $from_cookie = false;
+        if (!$row) {
+            $row = ark_remember_login();
+            $from_cookie = (bool)$row;
+        }
+        if ($row) {
+            if (empty($_SESSION['reseller_id']) || (int)$_SESSION['reseller_id'] !== (int)$row['id']) {
+                if ($from_cookie && session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+                    session_regenerate_id(true);
+                }
+                $_SESSION['reseller_id'] = (int)$row['id'];
+                $_SESSION['reseller_username'] = $row['username'];
+                $_SESSION['reseller_name'] = $row['name'];
+            }
+        } else {
+            unset($_SESSION['reseller_id'], $_SESSION['reseller_username'], $_SESSION['reseller_name']);
+        }
+        $value = $row;
+        return $value;
+    }
+}
+
+if (!function_exists('ark_role')) {
+    function ark_role() {
+        return ark_reseller() ? 'reseller' : 'buyer';
+    }
+}
+
+if (!function_exists('ark_role_label')) {
+    function ark_role_label($role) {
+        return $role === 'reseller' ? 'Reseller' : 'Buyer';
+    }
+}
+
+if (!function_exists('ark_require_reseller')) {
+    function ark_require_reseller($is_ajax = false) {
+        $reseller = ark_reseller();
+        if ($reseller) return $reseller;
+
+        ark_cookie_clear(ARK_REMEMBER_COOKIE);
+        if ($is_ajax) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => false,
+                'message' => 'Sesi berakhir atau Anda belum login. Silakan login kembali.',
+                'status'  => 'UNAUTHORIZED',
+            ]);
+            exit;
+        }
+        header('Location: login.php');
+        exit;
+    }
+}
+
+// ============================================================
+// DUAL PRICING
+// ============================================================
+if (!function_exists('ark_markup')) {
+    function ark_markup($role) {
+        $s = ark_settings();
+        if ($role === 'reseller') {
+            $type = $s['markup_type_reseller'] ?? ($s['markup_type'] ?? 'percent');
+            $value = (float)($s['markup_reseller'] ?? ($s['profit_markup'] ?? 0));
+        } else {
+            $type = $s['markup_type_buyer'] ?? 'percent';
+            $value = (float)($s['markup_buyer'] ?? 0);
+        }
+        return [$type === 'nominal' ? 'nominal' : 'percent', $value];
+    }
+}
+
+if (!function_exists('ark_auto_price')) {
+    function ark_auto_price($modal, $role) {
+        $modal = (float)$modal;
+        list($type, $value) = ark_markup($role);
+        if ($modal <= 0) return 0;
+        if ($type === 'nominal') return $modal + $value;
+        return $modal + ($modal * ($value / 100));
+    }
+}
+
+if (!function_exists('ark_markup_on')) {
+    function ark_markup_on($base, $role) {
+        $base = (float)$base;
+        list($type, $value) = ark_markup($role);
+        if ($base <= 0) return 0;
+        if ($type === 'nominal') return $base + $value;
+        return $base + ($base * ($value / 100));
+    }
+}
+
+if (!function_exists('ark_price_bundle')) {
+    /**
+     * Hitung harga reseller dan buyer dalam satu langkah.
+     * Harga buyer dihitung dari harga reseller efektif supaya margin buyer
+     * selalu di atas harga modal reseller, termasuk untuk harga manual lama.
+     */
+    function ark_price_bundle($modal, $price_reseller = null, $price_buyer = null, $order_type = 'automatic', $legacy_price = 0) {
+        $modal = (float)$modal;
+        $reseller_manual = (float)$price_reseller;
+        $buyer_manual = (float)$price_buyer;
+
+        if ($order_type === 'manual') {
+            $reseller = $reseller_manual > 0 ? $reseller_manual : (float)$legacy_price;
+            $buyer = $buyer_manual > 0 ? $buyer_manual : $reseller;
+            return ['reseller' => $reseller, 'buyer' => $buyer];
+        }
+
+        $reseller = $reseller_manual > 0 ? $reseller_manual : ark_auto_price($modal, 'reseller');
+        $buyer = $buyer_manual > 0 ? $buyer_manual : ark_markup_on($reseller, 'buyer');
+
+        return ['reseller' => $reseller, 'buyer' => $buyer];
+    }
+}
+
+if (!function_exists('ark_variant_price')) {
+    /**
+     * Harga satu varian untuk role tertentu.
+     * $row wajib punya kunci: price (modal API), price_reseller, price_buyer, order_type.
+     */
+    function ark_variant_price(array $row, $role) {
+        $bundle = ark_price_bundle(
+            (float)($row['price'] ?? 0),
+            $row['price_reseller'] ?? null,
+            $row['price_buyer'] ?? null,
+            ($row['order_type'] ?? 'automatic') === 'manual' ? 'manual' : 'automatic',
+            (float)($row['price_jual'] ?? 0)
+        );
+        return $role === 'reseller' ? $bundle['reseller'] : $bundle['buyer'];
+    }
+}
+
+if (!function_exists('ark_load_service_overrides')) {
+    function ark_load_service_overrides() {
+        global $conn;
+        static $rows = null;
+        if ($rows !== null) return $rows;
+        $rows = [];
+        try {
+            $q = mysqli_query($conn, "SELECT * FROM services");
+            if ($q) {
+                while ($r = mysqli_fetch_assoc($q)) {
+                    $rows[(int)$r['id']] = $r;
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('ark_load_service_overrides: ' . $e->getMessage());
+        }
+        return $rows;
+    }
+}
+
+if (!function_exists('ark_manual_products')) {
+    function ark_manual_products() {
+        $out = [];
+        foreach (ark_load_service_overrides() as $row) {
+            if (($row['order_type'] ?? 'automatic') === 'manual') $out[] = $row;
+        }
+        usort($out, function ($a, $b) {
+            return strcasecmp((string)$a['name'], (string)$b['name']);
+        });
+        return $out;
+    }
+}
+
+// ============================================================
+// TEMPLATE WHATSAPP & KETENTUAN RESELLER
+// ============================================================
+if (!function_exists('ark_wa_fill')) {
+    function ark_wa_fill($template, array $vars) {
+        $out = (string)$template;
+        foreach ($vars as $key => $val) {
+            $out = str_replace('{' . $key . '}', (string)$val, $out);
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('ark_manual_order_link')) {
+    function ark_manual_order_link(array $product, $role, $package = '', $price = 0) {
+        $template = ark_setting('wa_template_manual_order', "Halo Admin {web_name}, saya mau order produk Manual Order.\n\nProduk: {produk}\nPaket: {paket}\nRole: {role}\nHarga: {harga}");
+        $role_label = ark_role_label($role);
+        $reseller = $role === 'reseller' ? ark_reseller() : null;
+        if ($reseller) $role_label .= ' (' . $reseller['username'] . ')';
+        $message = ark_wa_fill($template, [
+            'web_name' => ark_setting('web_name', 'ArkPrem'),
+            'produk'   => $product['name'] ?? '',
+            'paket'    => $package !== '' ? $package : '-',
+            'role'     => $role_label,
+            'harga'    => ark_rupiah($price),
+        ]);
+        return ark_wa_link($message);
+    }
+}
+
+if (!function_exists('ark_reseller_terms')) {
+    function ark_reseller_terms() {
+        $terms = [];
+        for ($i = 1; $i <= 4; $i++) {
+            $title = ark_setting('reseller_term_' . $i . '_title', '');
+            $body = ark_setting('reseller_term_' . $i . '_body', '');
+            if ($title === '' && $body === '') continue;
+            $terms[] = ['title' => $title, 'body' => $body];
+        }
+        return $terms;
+    }
+}
+
+// ============================================================
+// PRODUK: LABEL & SNAPSHOT
+// ============================================================
+if (!function_exists('ark_product_snapshot')) {
+    function ark_product_snapshot($name, $package = '') {
+        $name = trim((string)$name);
+        $package = trim((string)$package);
+        if ($name === '') $name = 'Produk';
+        if ($package === '' || strcasecmp($package, $name) === 0) {
+            return [$name, ''];
+        }
+        return [$name, $package];
+    }
+}
+
+if (!function_exists('ark_api_product_names')) {
+    function ark_api_product_names() {
+        static $map = null;
+        if ($map !== null) return $map;
+        $map = [];
+        $res = requestAPI('products', []);
+        if (!empty($res['products']) && is_array($res['products'])) {
+            foreach ($res['products'] as $p) {
+                if (isset($p['id'])) $map[(int)$p['id']] = (string)($p['name'] ?? '');
+            }
+        }
+        return $map;
+    }
+}
+
+if (!function_exists('ark_resolve_product_name')) {
+    function ark_resolve_product_name($service_id, $stored = '', $package = '') {
+        $name = trim((string)$stored);
+        if ($name === '') {
+            $map = ark_api_product_names();
+            $name = trim((string)($map[(int)$service_id] ?? ''));
+        }
+        if ($name === '') $name = 'Produk #' . (int)$service_id;
+        $package = trim((string)$package);
+        if ($package !== '' && strcasecmp($package, $name) !== 0) {
+            return $name . ' - ' . $package;
+        }
+        return $name;
+    }
+}
+
+if (!function_exists('ark_order_product_label')) {
+    function ark_order_product_label($product_name, $package_name, $qty, $fallback_id = 0) {
+        $name = trim((string)$product_name);
+        if ($name === '') $name = 'Produk #' . (int)$fallback_id;
+        $package = trim((string)$package_name);
+        $label = $name;
+        if ($package !== '' && strcasecmp($package, $name) !== 0) {
+            $label .= ' - ' . $package;
+        }
+        return $label . ' (x' . max(1, (int)$qty) . ')';
+    }
+}
+
+// Jalankan migrasi sekali per request, hanya kalau versi belum cocok.
+ark_migrate();
