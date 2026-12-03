@@ -61,7 +61,7 @@ $admin_wa_formatted = ark_format_wa($admin_wa_link);
 $web_logo = ark_setting('web_logo', '');
 $og_image = "logo_kit/masters/arkprem-horizontal.svg";
 $join_wa_link = ark_wa_link(ark_wa_fill(
-    ark_setting('wa_template_reseller_join', "Halo Admin {web_name}, saya ingin mendaftar sebagai reseller."),
+    ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM_TEMPLATE),
     ['web_name' => $web_name]
 ));
 

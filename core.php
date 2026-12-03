@@ -11,10 +11,11 @@
 
 if (!defined('ARK_CORE_LOADED')) {
     define('ARK_CORE_LOADED', true);
-    define('ARK_SCHEMA_VERSION', '2');
+    define('ARK_SCHEMA_VERSION', '3');
     define('ARK_REMEMBER_COOKIE', 'arkprem_remember');
     define('ARK_MODE_COOKIE', 'arkprem_mode');
     define('ARK_REMEMBER_DAYS', 7);
+    define('ARK_RESELLER_FORM_TEMPLATE', "FORM PENDAFTARAN ARKPREM PORTAL\n\nSilakan isi data di bawah ini buat dibikinin akun akses ke arkprem.web.id\n\nNama Lengkap / Nama Store(nama display):\nUsername(dipakai untuk login wajib huruf kecil):\nPassword Awal:\nNomor WhatsApp Aktif:");
 }
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -185,10 +186,6 @@ if (!function_exists('ark_migrate')) {
         $current = ark_setting('ark_schema_version', '0');
         if ($current === ARK_SCHEMA_VERSION) return;
 
-        // Normalisasi ENUM duplikat warisan dump MariaDB supaya ALTER jalan di MySQL 8.
-        ark_normalize_enum('services', 'status', "ENUM('available','unavailable','') DEFAULT 'available'");
-        ark_normalize_enum('transactions', 'status', "ENUM('WAITING','PAID','PROCESSING','COMPLETED','FAILED') DEFAULT 'WAITING'");
-
         // --- produk: tipe order, harga ganda, stok manual ---
         ark_add_column('services', 'order_type', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
         ark_add_column('services', 'price_reseller', "DOUBLE NULL DEFAULT NULL");
@@ -237,7 +234,7 @@ if (!function_exists('ark_migrate')) {
                 'reseller_term_3_body'  => 'Reseller wajib memberikan edukasi dasar kepada pembelinya terkait aturan penggunaan akun (seperti larangan mengubah email atau kata sandi). Setiap pengajuan klaim garansi wajib menyertakan ID Invoice resmi ArkPrem beserta bukti tangkapan layar atau rekaman layar kendala yang valid.',
                 'reseller_term_4_title' => 'Kebijakan Transaksi Final',
                 'reseller_term_4_body'  => 'Seluruh pesanan yang telah berhasil dibayar dan diproses oleh sistem otomatis bersifat final serta tidak dapat dibatalkan atau diajukan pengembalian dana akibat kesalahan pemilihan paket oleh reseller maupun pembatalan sepihak dari pembeli.',
-                'wa_template_reseller_join' => "Halo Admin {web_name}, saya ingin mendaftar sebagai reseller.\n\nNama: \nNama Usaha / Konter: \nDomisili: \n\nMohon informasi harga modal dan ketentuan reseller. Terima kasih.",
+                'wa_template_reseller_join' => ARK_RESELLER_FORM_TEMPLATE,
                 'wa_template_manual_order'  => "Halo Admin {web_name}, saya mau order produk Manual Order.\n\nProduk: {produk}\nPaket: {paket}\nRole: {role}\nHarga: {harga}\n\nMohon dibantu proses ordernya. Terima kasih.",
             ];
 
@@ -249,6 +246,11 @@ if (!function_exists('ark_migrate')) {
                     $v = mysqli_real_escape_string($conn, $val);
                     mysqli_query($conn, "INSERT INTO settings (setting_key, setting_value) VALUES ('$k', '$v')");
                 }
+            }
+
+            // Template pendaftaran reseller versi baru: format formulir siap kirim.
+            if (trim((string)ark_setting('wa_template_reseller_join', '')) !== trim(ARK_RESELLER_FORM_TEMPLATE)) {
+                ark_save_setting('wa_template_reseller_join', ARK_RESELLER_FORM_TEMPLATE);
             }
 
             // Tandai versi hanya kalau semua kolom wajib sudah benar-benar ada.

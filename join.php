@@ -16,10 +16,8 @@ $admin_wa = ark_admin_wa();
 $admin_wa_formatted = ark_format_wa($admin_wa);
 
 $terms = ark_reseller_terms();
-$join_message = ark_wa_fill(
-    ark_setting('wa_template_reseller_join', "Halo Admin {web_name}, saya ingin mendaftar sebagai reseller.\n\nNama: \nNama Usaha / Konter: \nDomisili: \n\nMohon informasi harga modal dan ketentuan reseller. Terima kasih."),
-    ['web_name' => $web_name]
-);
+$reseller_form = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM_TEMPLATE);
+$join_message = ark_wa_fill($reseller_form, ['web_name' => $web_name]);
 $join_wa = ark_wa_link($join_message);
 
 // ============================================================
