@@ -663,6 +663,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <button type="button" role="tab" onclick="switchTab('orders')" id="tab-orders" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Orders</button>
             <button type="button" role="tab" onclick="switchTab('resellers')" id="tab-resellers" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Reseller & Tracker</button>
             <button type="button" role="tab" onclick="switchTab('products')" id="tab-products" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Harga</button>
+            <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
             <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
             <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
         </div>
@@ -909,14 +910,14 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             </form>
         </div>
 
-        <!-- ================= PRODUCTS ================= -->
-        <div id="products" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-products">
+        <!-- ================= MANUAL PRODUCTS ================= -->
+        <div id="manual" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-manual">
             <div class="bg-[#1E1E20] border border-[#323236] p-6 mb-6">
                 <h2 class="text-lg font-bold border-b border-[#323236] pb-2 mb-4"><i class="fa-solid fa-plus"></i> Produk Manual Order</h2>
                 <p class="text-[11px] text-[#A1A1AA] mb-4 leading-relaxed">
                     Produk manual tampil di tab Manual Order dan prosesnya diarahkan ke WhatsApp admin. Setiap produk bisa punya beberapa paket dan sampai 5 foto pratinjau. Sinkronisasi Premku tidak menyentuh data ini.
                 </p>
-                <form method="POST" action="?tab=products" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <form method="POST" action="?tab=manual" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
                     <div class="lg:col-span-6">
                         <label for="mp-name" class="text-[10px] font-bold tracking-wide block mb-1">Nama Produk</label>
                         <input id="mp-name" type="text" name="name" required placeholder="Contoh: Jasa Setup Akun" class="w-full border border-[#323236] px-3 py-2 font-bold">
@@ -963,7 +964,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         $mp_packages = $mp['packages'] ?? [];
                         $mp_images = $mp['images'] ?? [];
                     ?>
-                    <form method="POST" action="?tab=products" enctype="multipart/form-data" class="p-4 sm:p-5 space-y-4">
+                    <form method="POST" action="?tab=manual" enctype="multipart/form-data" class="p-4 sm:p-5 space-y-4">
                         <input type="hidden" name="manual_id" value="<?= $mp_id ?>">
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
                             <div class="md:col-span-6">
@@ -1025,6 +1026,10 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <?php endif; ?>
             </div>
 
+        </div>
+
+        <!-- ================= PRODUCTS ================= -->
+        <div id="products" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-products">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
                 <div>
                     <h2 class="text-lg font-bold">Harga Produk Sinkron Premku</h2>
