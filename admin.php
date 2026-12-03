@@ -124,6 +124,126 @@ if (!isset($_SESSION['admin_logged'])) {
 <?php exit; } }
 
 // ============================================================
+// HELPER PRODUK MANUAL: PAKET & GALERI FOTO
+// ============================================================
+if (!function_exists('admin_manual_collect_packages')) {
+    function admin_manual_collect_packages() {
+        $names = $_POST['package_name'] ?? [];
+        $prices_reseller = $_POST['package_price_reseller'] ?? [];
+        $prices_buyer = $_POST['package_price_buyer'] ?? [];
+        $out = [];
+        $error = null;
+
+        foreach ((array)$names as $i => $raw_name) {
+            $name = trim((string)$raw_name);
+            $pr = max(0, (float)($prices_reseller[$i] ?? 0));
+            $pb = max(0, (float)($prices_buyer[$i] ?? 0));
+            if ($name === '' && $pr <= 0 && $pb <= 0) continue;
+            if ($name === '') {
+                $error = 'Nama paket wajib diisi.';
+                break;
+            }
+            if ($pr <= 0 || $pb <= 0) {
+                $error = 'Harga reseller dan buyer setiap paket wajib lebih dari 0.';
+                break;
+            }
+            $out[] = ['name' => $name, 'price_reseller' => $pr, 'price_buyer' => $pb, 'sort_order' => count($out)];
+        }
+
+        if ($error === null && empty($out)) $error = 'Minimal satu paket harus diisi.';
+        return [$out, $error];
+    }
+}
+
+if (!function_exists('admin_manual_save_packages')) {
+    function admin_manual_save_packages($service_id, array $packages) {
+        global $conn;
+        $service_id = (int)$service_id;
+        mysqli_query($conn, "DELETE FROM service_packages WHERE service_id='$service_id'");
+        foreach ($packages as $pkg) {
+            $name = mysqli_real_escape_string($conn, $pkg['name']);
+            $pr = (float)$pkg['price_reseller'];
+            $pb = (float)$pkg['price_buyer'];
+            $sort = (int)$pkg['sort_order'];
+            mysqli_query($conn, "INSERT INTO service_packages (service_id, name, price_reseller, price_buyer, sort_order)
+                                 VALUES ('$service_id', '$name', '$pr', '$pb', '$sort')");
+        }
+    }
+}
+
+if (!function_exists('admin_manual_upload_images')) {
+    function admin_manual_upload_images($service_id, $existing_count = 0) {
+        global $conn;
+        $service_id = (int)$service_id;
+        $saved = 0;
+        $skipped = 0;
+        $count = (int)$existing_count;
+
+        if (empty($_FILES['manual_images']) || !is_array($_FILES['manual_images']['name'] ?? null)) {
+            return [$saved, $skipped];
+        }
+
+        $dir = __DIR__ . '/assets/manual';
+        if (!is_dir($dir)) @mkdir($dir, 0777, true);
+        $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+
+        foreach ($_FILES['manual_images']['name'] as $i => $original) {
+            if ($count >= 5) {
+                $skipped++;
+                continue;
+            }
+            $error_code = (int)($_FILES['manual_images']['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+            if ($error_code !== UPLOAD_ERR_OK) continue;
+            $tmp = $_FILES['manual_images']['tmp_name'][$i] ?? '';
+            $size = (int)($_FILES['manual_images']['size'][$i] ?? 0);
+            if ($tmp === '' || $size <= 0 || $size > 3 * 1024 * 1024) {
+                $skipped++;
+                continue;
+            }
+            $info = @getimagesize($tmp);
+            if (!$info || !isset($allowed[$info['mime']])) {
+                $skipped++;
+                continue;
+            }
+            $filename = 'manual_' . $service_id . '_' . bin2hex(random_bytes(5)) . '.' . $allowed[$info['mime']];
+            if (!move_uploaded_file($tmp, $dir . '/' . $filename)) {
+                $skipped++;
+                continue;
+            }
+            $path = mysqli_real_escape_string($conn, 'assets/manual/' . $filename);
+            mysqli_query($conn, "INSERT INTO service_images (service_id, file_path, sort_order) VALUES ('$service_id', '$path', '$count')");
+            $saved++;
+            $count++;
+        }
+
+        return [$saved, $skipped];
+    }
+}
+
+if (!function_exists('admin_manual_delete_images')) {
+    function admin_manual_delete_images($service_id, array $image_ids) {
+        global $conn;
+        $service_id = (int)$service_id;
+        $remaining = 0;
+        foreach ($image_ids as $raw_id) {
+            $image_id = (int)$raw_id;
+            if ($image_id < 1) continue;
+            $q = mysqli_query($conn, "SELECT file_path FROM service_images WHERE id='$image_id' AND service_id='$service_id' LIMIT 1");
+            $row = $q ? mysqli_fetch_assoc($q) : null;
+            if (!$row) continue;
+            $path = (string)$row['file_path'];
+            if (strpos($path, 'assets/manual/') === 0) {
+                $full = __DIR__ . '/' . $path;
+                if (is_file($full)) @unlink($full);
+            }
+            mysqli_query($conn, "DELETE FROM service_images WHERE id='$image_id' AND service_id='$service_id'");
+            $remaining++;
+        }
+        return $remaining;
+    }
+}
+
+// ============================================================
 // 2. LOGIC TRANSAKSI
 // ============================================================
 if(isset($_POST['update_trx_status'])) {
@@ -172,24 +292,30 @@ if(isset($_POST['save_prices'])) {
 if(isset($_POST['add_manual_product'])) {
     $name = trim((string)($_POST['name'] ?? ''));
     $desc = trim((string)($_POST['description'] ?? ''));
-    $pr = max(0, (float)($_POST['price_reseller'] ?? 0));
-    $pb = max(0, (float)($_POST['price_buyer'] ?? 0));
     $stock = max(0, (int)($_POST['stock'] ?? 0));
+    list($packages, $package_error) = admin_manual_collect_packages();
 
     if ($name === '') {
         $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama produk manual wajib diisi.'];
-    } elseif ($pr <= 0 || $pb <= 0) {
-        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Harga Reseller dan Harga Buyer wajib lebih dari 0.'];
+    } elseif ($package_error !== null) {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => $package_error];
     } else {
+        $min_reseller = min(array_column($packages, 'price_reseller'));
+        $min_buyer = min(array_column($packages, 'price_buyer'));
         $max_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT MAX(id) AS mx FROM services"));
         $new_id = max(900001, (int)($max_row['mx'] ?? 0) + 1);
 
         $n = mysqli_real_escape_string($conn, $name);
         $d = mysqli_real_escape_string($conn, $desc);
         $sql = "INSERT INTO services (id, name, description, price_modal, price_jual, price_reseller, price_buyer, stock, order_type, status, category)
-                VALUES ('$new_id', '$n', '$d', 0, '$pb', '$pr', '$pb', '$stock', 'manual', 'available', 'Manual Order')";
+                VALUES ('$new_id', '$n', '$d', 0, '$min_buyer', '$min_reseller', '$min_buyer', '$stock', 'manual', 'available', 'Manual Order')";
         if (mysqli_query($conn, $sql)) {
-            $alert = ['type' => 'success', 'title' => 'Produk manual dibuat', 'text' => $name . ' sudah tampil di katalog Manual Order.'];
+            admin_manual_save_packages($new_id, $packages);
+            list($saved, $skipped) = admin_manual_upload_images($new_id, 0);
+            $text = $name . ' sudah tampil di katalog Manual Order dengan ' . count($packages) . ' paket.';
+            if ($saved > 0) $text .= ' ' . $saved . ' foto tersimpan.';
+            if ($skipped > 0) $text .= ' ' . $skipped . ' foto dilewati (maksimal 5 foto, format jpg/png/webp/gif, maksimal 3MB).';
+            $alert = ['type' => 'success', 'title' => 'Produk manual dibuat', 'text' => $text];
         } else {
             $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Produk manual gagal disimpan. Coba lagi.'];
         }
@@ -200,24 +326,59 @@ if(isset($_POST['update_manual_product'])) {
     $id = (int)$_POST['manual_id'];
     $name = trim((string)($_POST['name'] ?? ''));
     $desc = trim((string)($_POST['description'] ?? ''));
-    $pr = max(0, (float)($_POST['price_reseller'] ?? 0));
-    $pb = max(0, (float)($_POST['price_buyer'] ?? 0));
     $stock = max(0, (int)($_POST['stock'] ?? 0));
+    list($packages, $package_error) = admin_manual_collect_packages();
+    $existing = $id > 0 ? mysqli_fetch_assoc(mysqli_query($conn, "SELECT id FROM services WHERE id='$id' AND order_type='manual' LIMIT 1")) : null;
 
-    if ($id > 0 && $name !== '' && $pr > 0 && $pb > 0) {
+    if (!$existing) {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Produk manual tidak ditemukan.'];
+    } elseif ($name === '') {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama produk wajib diisi.'];
+    } elseif ($package_error !== null) {
+        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => $package_error];
+    } else {
+        $min_reseller = min(array_column($packages, 'price_reseller'));
+        $min_buyer = min(array_column($packages, 'price_buyer'));
         $n = mysqli_real_escape_string($conn, $name);
         $d = mysqli_real_escape_string($conn, $desc);
-        mysqli_query($conn, "UPDATE services SET name='$n', description='$d', price_reseller='$pr', price_buyer='$pb', price_jual='$pb', stock='$stock' WHERE id='$id' AND order_type='manual'");
-        $alert = ['type' => 'success', 'title' => 'Produk manual diupdate', 'text' => $name . ' sudah diperbarui.'];
-    } else {
-        $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama dan kedua harga wajib diisi.'];
+
+        try {
+            mysqli_begin_transaction($conn);
+            mysqli_query($conn, "UPDATE services SET name='$n', description='$d', price_reseller='$min_reseller', price_buyer='$min_buyer', price_jual='$min_buyer', stock='$stock' WHERE id='$id' AND order_type='manual'");
+            admin_manual_save_packages($id, $packages);
+            mysqli_commit($conn);
+
+            $removed = admin_manual_delete_images($id, (array)($_POST['delete_image_ids'] ?? []));
+            $remaining = (int)mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS c FROM service_images WHERE service_id='$id'"))['c'];
+            list($saved, $skipped) = admin_manual_upload_images($id, $remaining);
+
+            $text = $name . ' sudah diperbarui dengan ' . count($packages) . ' paket.';
+            if ($removed > 0) $text .= ' ' . $removed . ' foto dihapus.';
+            if ($saved > 0) $text .= ' ' . $saved . ' foto ditambahkan.';
+            if ($skipped > 0) $text .= ' ' . $skipped . ' foto dilewati (maksimal 5 foto per produk).';
+            $alert = ['type' => 'success', 'title' => 'Produk manual diupdate', 'text' => $text];
+        } catch (Throwable $e) {
+            mysqli_rollback($conn);
+            error_log('update manual: ' . $e->getMessage());
+            $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Produk manual gagal disimpan. Coba lagi.'];
+        }
     }
 }
 
 if(isset($_POST['delete_manual_product'])) {
     $id = (int)$_POST['manual_id'];
+    $images = mysqli_query($conn, "SELECT file_path FROM service_images WHERE service_id='$id'");
+    while ($images && ($img = mysqli_fetch_assoc($images))) {
+        $path = (string)$img['file_path'];
+        if (strpos($path, 'assets/manual/') === 0) {
+            $full = __DIR__ . '/' . $path;
+            if (is_file($full)) @unlink($full);
+        }
+    }
+    mysqli_query($conn, "DELETE FROM service_images WHERE service_id='$id'");
+    mysqli_query($conn, "DELETE FROM service_packages WHERE service_id='$id'");
     mysqli_query($conn, "DELETE FROM services WHERE id='$id' AND order_type='manual'");
-    $alert = ['type' => 'success', 'title' => 'Produk manual dihapus', 'text' => 'Harga dan produk sinkron tidak tersentuh.'];
+    $alert = ['type' => 'success', 'title' => 'Produk manual dihapus', 'text' => 'Paket, foto, dan produk manual dihapus. Produk sinkron tidak tersentuh.'];
 }
 
 // Reset hanya harga manual produk sinkron. Produk Manual Order tetap aman.
@@ -370,7 +531,7 @@ if (isset($res_profile['success']) && $res_profile['success']) {
 }
 
 $service_rows = ark_load_service_overrides();
-$manual_products = ark_manual_products();
+$manual_products = ark_manual_catalog();
 $terms_admin = ark_reseller_terms();
 $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM_TEMPLATE);
 ?>
@@ -750,87 +911,118 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
 
         <!-- ================= PRODUCTS ================= -->
         <div id="products" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-products">
-            <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8 items-start">
-                <div class="xl:col-span-1 bg-[#1E1E20] border border-[#323236] p-6">
-                    <h2 class="text-lg font-bold border-b-2 border-[#323236] pb-2 mb-4"><i class="fa-solid fa-plus"></i> Produk Manual Order</h2>
-                    <p class="text-[11px] font-bold text-[#A1A1AA] mb-4 leading-relaxed">
-                        Produk manual tampil di tab Manual Order dan prosesnya diarahkan ke WhatsApp admin. Sinkronisasi Premku tidak menyentuh data ini.
-                    </p>
-                    <form method="POST" action="?tab=products" class="space-y-3">
-                        <div>
-                            <label for="mp-name" class="text-[10px] font-bold tracking-wide">Nama Produk</label>
-                            <input id="mp-name" type="text" name="name" required placeholder="Contoh: Jasa Setup Akun" class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
+            <div class="bg-[#1E1E20] border border-[#323236] p-6 mb-6">
+                <h2 class="text-lg font-bold border-b border-[#323236] pb-2 mb-4"><i class="fa-solid fa-plus"></i> Produk Manual Order</h2>
+                <p class="text-[11px] text-[#A1A1AA] mb-4 leading-relaxed">
+                    Produk manual tampil di tab Manual Order dan prosesnya diarahkan ke WhatsApp admin. Setiap produk bisa punya beberapa paket dan sampai 5 foto pratinjau. Sinkronisasi Premku tidak menyentuh data ini.
+                </p>
+                <form method="POST" action="?tab=products" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="lg:col-span-6">
+                        <label for="mp-name" class="text-[10px] font-bold tracking-wide block mb-1">Nama Produk</label>
+                        <input id="mp-name" type="text" name="name" required placeholder="Contoh: Jasa Setup Akun" class="w-full border border-[#323236] px-3 py-2 font-bold">
+                    </div>
+                    <div class="lg:col-span-2">
+                        <label for="mp-stock" class="text-[10px] font-bold tracking-wide block mb-1">Stok</label>
+                        <input id="mp-stock" type="number" name="stock" min="0" value="0" class="w-full border border-[#323236] px-3 py-2 font-bold">
+                    </div>
+                    <div class="lg:col-span-4">
+                        <label for="mp-images" class="text-[10px] font-bold tracking-wide block mb-1">Foto Pratinjau (1 sampai 5)</label>
+                        <input id="mp-images" type="file" name="manual_images[]" accept="image/*" multiple class="w-full text-xs font-bold">
+                        <p class="text-[10px] text-[#71717A] mt-1">JPG, PNG, WEBP, atau GIF. Maksimal 3MB per foto.</p>
+                    </div>
+                    <div class="lg:col-span-12">
+                        <label for="mp-desc" class="text-[10px] font-bold tracking-wide block mb-1">Deskripsi Produk</label>
+                        <textarea id="mp-desc" name="description" rows="3" placeholder="Contoh: Akun legal bergaransi, proses pengerjaan 1x24 jam oleh admin." class="w-full border border-[#323236] px-3 py-2 font-bold"></textarea>
+                    </div>
+                    <div class="lg:col-span-12">
+                        <div class="flex items-center justify-between gap-3 mb-2">
+                            <label class="text-[10px] font-bold tracking-wide">Daftar Paket</label>
+                            <button type="button" onclick="addPackageRow('addPackages')" class="px-3 py-1.5 rounded-lg bg-[#27272A] hover:bg-[#323236] border border-[#323236] text-[11px] font-bold">
+                                <i class="fa-solid fa-plus text-[10px]"></i> Tambah Paket
+                            </button>
                         </div>
-                        <div>
-                            <label for="mp-desc" class="text-[10px] font-bold tracking-wide">Nama Paket / Keterangan</label>
-                            <textarea id="mp-desc" name="description" rows="2" placeholder="Contoh: 1 Bulan Bergaransi" class="w-full border border-[#323236] px-3 py-2 font-bold mt-1"></textarea>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label for="mp-pr" class="text-[10px] font-bold tracking-wide">Harga Reseller</label>
-                                <input id="mp-pr" type="number" name="price_reseller" min="1" required class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
-                            </div>
-                            <div>
-                                <label for="mp-pb" class="text-[10px] font-bold tracking-wide">Harga Buyer</label>
-                                <input id="mp-pb" type="number" name="price_buyer" min="1" required class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
-                            </div>
-                        </div>
-                        <div>
-                            <label for="mp-stock" class="text-[10px] font-bold tracking-wide">Stok</label>
-                            <input id="mp-stock" type="number" name="stock" min="0" value="0" class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
-                        </div>
-                        <button type="submit" name="add_manual_product" class="w-full bg-[#0E9594] text-[#FFFFFF] font-bold py-3 hover:brightness-110 transition-colors">
+                        <div id="addPackages" class="package-list space-y-2"></div>
+                    </div>
+                    <div class="lg:col-span-12">
+                        <button type="submit" name="add_manual_product" class="w-full bg-[#0E9594] hover:bg-[#0B7B7A] text-white font-bold py-3 rounded-xl transition-colors">
                             Tambah Produk Manual
                         </button>
-                    </form>
-                </div>
-
-                <div class="xl:col-span-2 bg-[#1E1E20] border border-[#323236]">
-                    <div class="bg-[#27272A] text-[#E4E4E7] border-b border-[#323236] p-4 text-[10px] font-bold tracking-wide flex items-center justify-between">
-                        <span><i class="fa-solid fa-list-check"></i> Daftar Produk Manual Order</span>
-                        <span><?= count($manual_products) ?> produk</span>
                     </div>
-                    <?php if(!empty($manual_products)): ?>
-                    <div class="divide-y divide-[#27272A]">
-                        <?php foreach($manual_products as $mp): ?>
-                        <form method="POST" action="?tab=products" class="p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                            <input type="hidden" name="manual_id" value="<?= (int)$mp['id'] ?>">
-                            <div class="md:col-span-3 min-w-0">
-                                <label for="m-name-<?= (int)$mp['id'] ?>" class="text-[9px] font-bold tracking-wide text-[#A1A1AA]">Produk</label>
-                                <input id="m-name-<?= (int)$mp['id'] ?>" type="text" name="name" value="<?= htmlspecialchars($mp['name']) ?>" required class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs mt-1">
+                </form>
+            </div>
+
+            <div class="bg-[#1E1E20] border border-[#323236]">
+                <div class="bg-[#27272A] text-[#E4E4E7] border-b border-[#323236] p-4 text-[10px] font-bold tracking-wide flex items-center justify-between">
+                    <span><i class="fa-solid fa-list-check"></i> Daftar Produk Manual Order</span>
+                    <span><?= count($manual_products) ?> produk</span>
+                </div>
+                <?php if(!empty($manual_products)): ?>
+                <div class="divide-y divide-[#323236]">
+                    <?php foreach($manual_products as $mp):
+                        $mp_id = (int)$mp['id'];
+                        $mp_packages = $mp['packages'] ?? [];
+                        $mp_images = $mp['images'] ?? [];
+                    ?>
+                    <form method="POST" action="?tab=products" enctype="multipart/form-data" class="p-4 sm:p-5 space-y-4">
+                        <input type="hidden" name="manual_id" value="<?= $mp_id ?>">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                            <div class="md:col-span-6">
+                                <label class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Nama Produk</label>
+                                <input type="text" name="name" value="<?= htmlspecialchars($mp['name']) ?>" required class="w-full border border-[#323236] px-2 py-1.5 font-bold text-xs">
                             </div>
-                            <div class="md:col-span-2 min-w-0">
-                                <label for="m-desc-<?= (int)$mp['id'] ?>" class="text-[9px] font-bold tracking-wide text-[#A1A1AA]">Paket</label>
-                                <input id="m-desc-<?= (int)$mp['id'] ?>" type="text" name="description" value="<?= htmlspecialchars((string)$mp['description']) ?>" class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs mt-1">
+                            <div class="md:col-span-2">
+                                <label class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Stok</label>
+                                <input type="number" name="stock" value="<?= (int)($mp['stock'] ?? 0) ?>" min="0" class="w-full border border-[#323236] px-2 py-1.5 font-bold text-xs">
                             </div>
-                            <div class="md:col-span-2 min-w-0">
-                                <label for="m-pr-<?= (int)$mp['id'] ?>" class="text-[9px] font-bold tracking-wide text-[#A1A1AA]">H. Reseller</label>
-                                <input id="m-pr-<?= (int)$mp['id'] ?>" type="number" name="price_reseller" value="<?= (int)($mp['price_reseller'] ?? 0) ?>" min="1" required class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs mt-1">
+                            <div class="md:col-span-4">
+                                <label class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Tambah Foto (maksimal 5 total)</label>
+                                <input type="file" name="manual_images[]" accept="image/*" multiple class="w-full text-[11px] font-bold">
                             </div>
-                            <div class="md:col-span-2 min-w-0">
-                                <label for="m-pb-<?= (int)$mp['id'] ?>" class="text-[9px] font-bold tracking-wide text-[#A1A1AA]">H. Buyer</label>
-                                <input id="m-pb-<?= (int)$mp['id'] ?>" type="number" name="price_buyer" value="<?= (int)($mp['price_buyer'] ?? 0) ?>" min="1" required class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs mt-1">
+                            <div class="md:col-span-12">
+                                <label class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Deskripsi Produk</label>
+                                <textarea name="description" rows="2" class="w-full border border-[#323236] px-2 py-1.5 font-bold text-xs"><?= htmlspecialchars((string)($mp['description'] ?? '')) ?></textarea>
                             </div>
-                            <div class="md:col-span-1 min-w-0">
-                                <label for="m-st-<?= (int)$mp['id'] ?>" class="text-[9px] font-bold tracking-wide text-[#A1A1AA]">Stok</label>
-                                <input id="m-st-<?= (int)$mp['id'] ?>" type="number" name="stock" value="<?= (int)($mp['stock'] ?? 0) ?>" min="0" class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs mt-1">
-                            </div>
-                            <div class="md:col-span-2 min-w-0 flex gap-1.5">
-                                <button type="submit" name="update_manual_product" class="flex-1 bg-[#0E9594] text-[#FFFFFF] px-2 py-2 text-[10px] font-bold hover:brightness-110" title="Simpan perubahan">Simpan</button>
-                                <button type="submit" name="delete_manual_product" onclick="return confirm('Hapus produk manual ini?')" class="bg-[#ED5535] text-[#FFFFFF] px-2 py-2 text-[10px] font-bold hover:brightness-110" title="Hapus produk">
-                                    <i class="fa-solid fa-trash"></i>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-2">
+                                <span class="text-[9px] font-bold tracking-wide text-[#A1A1AA]">Daftar Paket</span>
+                                <button type="button" onclick="addPackageRow('packages-<?= $mp_id ?>')" class="px-2.5 py-1 rounded-lg bg-[#27272A] hover:bg-[#323236] border border-[#323236] text-[10px] font-bold">
+                                    <i class="fa-solid fa-plus text-[9px]"></i> Tambah Paket
                                 </button>
                             </div>
-                        </form>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php else: ?>
-                    <div class="p-8 text-center">
-                        <p class="text-xs font-bold">Belum ada produk manual</p>
-                        <p class="text-[11px] text-[#A1A1AA] font-bold mt-1">Tambahkan lewat form di sebelah kiri. Produk ini tidak akan terhapus saat sinkronisasi.</p>
-                    </div>
-                    <?php endif; ?>
+                            <div id="packages-<?= $mp_id ?>" class="package-list space-y-2" data-existing="<?= htmlspecialchars(json_encode(array_values($mp_packages), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>"></div>
+                        </div>
+
+                        <?php if(!empty($mp_images)): ?>
+                        <div>
+                            <span class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-2">Foto Tersimpan (centang untuk hapus)</span>
+                            <div class="flex flex-wrap gap-2">
+                                <?php foreach($mp_images as $img): ?>
+                                <label class="relative block w-20 h-20 rounded-lg overflow-hidden border border-[#323236] bg-[#121212] cursor-pointer">
+                                    <img src="<?= htmlspecialchars($img['file_path']) ?>" alt="Foto produk" width="80" height="80" class="w-full h-full object-cover">
+                                    <input type="checkbox" name="delete_image_ids[]" value="<?= (int)$img['id'] ?>" class="absolute top-1.5 left-1.5 w-4 h-4 accent-[#ED5535]" aria-label="Hapus foto ini">
+                                </label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+
+                        <div class="flex flex-wrap gap-2 justify-end">
+                            <button type="submit" name="update_manual_product" class="bg-[#0E9594] hover:bg-[#0B7B7A] text-white px-4 py-2 rounded-xl text-[11px] font-bold transition-colors" title="Simpan perubahan">Simpan Perubahan</button>
+                            <button type="submit" name="delete_manual_product" onclick="return confirm('Hapus produk manual ini beserta paket dan fotonya?')" class="bg-[#ED5535] hover:bg-[#D44425] text-white px-3 py-2 rounded-xl text-[11px] font-bold transition-colors" title="Hapus produk">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </form>
+                    <?php endforeach; ?>
                 </div>
+                <?php else: ?>
+                <div class="p-8 text-center">
+                    <p class="text-xs font-bold">Belum ada produk manual</p>
+                    <p class="text-[11px] text-[#A1A1AA] font-bold mt-1">Tambahkan lewat form di atas. Produk ini tidak akan terhapus saat sinkronisasi.</p>
+                </div>
+                <?php endif; ?>
             </div>
 
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
@@ -1159,6 +1351,59 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             }
         }
 
+        function packageEsc(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function addPackageRow(containerId, data) {
+            const list = document.getElementById(containerId);
+            if (!list) return;
+            const item = data || {};
+            const row = document.createElement('div');
+            row.className = 'package-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-end';
+            row.innerHTML =
+                '<label class="sm:col-span-5 block min-w-0">' +
+                    '<span class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Nama Paket</span>' +
+                    '<input type="text" name="package_name[]" value="' + packageEsc(item.name) + '" placeholder="Contoh: 1 Bulan" class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs">' +
+                '</label>' +
+                '<label class="sm:col-span-3 block min-w-0">' +
+                    '<span class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Harga Reseller</span>' +
+                    '<input type="number" name="package_price_reseller[]" value="' + packageEsc(item.price_reseller) + '" min="0" placeholder="0" class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs">' +
+                '</label>' +
+                '<label class="sm:col-span-3 block min-w-0">' +
+                    '<span class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Harga Buyer</span>' +
+                    '<input type="number" name="package_price_buyer[]" value="' + packageEsc(item.price_buyer) + '" min="0" placeholder="0" class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs">' +
+                '</label>' +
+                '<div class="sm:col-span-1">' +
+                    '<button type="button" onclick="removePackageRow(this)" title="Hapus paket" aria-label="Hapus paket" class="w-full h-[34px] rounded-lg bg-[#27272A] hover:bg-[#ED5535]/20 border border-[#323236] text-[#FF9B86] flex items-center justify-center">' +
+                        '<i class="fa-solid fa-trash text-[10px]"></i>' +
+                    '</button>' +
+                '</div>';
+            list.appendChild(row);
+        }
+
+        function removePackageRow(button) {
+            const list = button.closest('.package-list');
+            if (!list) return;
+            if (list.querySelectorAll('.package-row').length <= 1) return;
+            const row = button.closest('.package-row');
+            if (row) row.remove();
+        }
+
+        function initPackageLists() {
+            document.querySelectorAll('.package-list').forEach(function (list) {
+                let items = [];
+                try { items = JSON.parse(list.getAttribute('data-existing') || '[]'); } catch (err) { items = []; }
+                if (!Array.isArray(items) || items.length === 0) items = [{ name: '', price_reseller: '', price_buyer: '' }];
+                items.forEach(function (item) { addPackageRow(list.id, item); });
+            });
+            if (document.getElementById('addPackages') && !document.querySelector('#addPackages .package-row')) {
+                addPackageRow('addPackages', {});
+            }
+        }
+
         function promptResetPassword(resellerId, username) {            Swal.fire({
                 title: 'RESET PASSWORD',
                 html: `Masukkan password baru untuk reseller <strong>@${username}</strong>:`,
@@ -1217,6 +1462,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
 
         const urlParams = new URLSearchParams(window.location.search);
         switchTab(urlParams.get('tab') || 'orders');
+        initPackageLists();
 
         // Tabel lebar otomatis jadi kartu di layar sempit; label diambil dari header.
         document.querySelectorAll('table.rtable').forEach(function (table) {

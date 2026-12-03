@@ -190,39 +190,81 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
 // ============================================================
 // 3. KATALOG MANUAL ORDER (dikelola admin, tidak disentuh sinkronisasi Premku)
 // ============================================================
-foreach (ark_manual_products() as $mp) {
+foreach (ark_manual_catalog() as $mp) {
     $manual_id = (int)$mp['id'];
     $manual_name = trim((string)$mp['name']);
     if ($manual_name === '') continue;
-    $package = trim((string)($mp['description'] ?? ''));
     $manual_stock = max(0, (int)($mp['stock'] ?? 0));
-    $manual_price = (float)ark_variant_price([
-        'price' => (float)($mp['price_modal'] ?? 0),
-        'price_reseller' => $mp['price_reseller'] ?? 0,
-        'price_buyer' => $mp['price_buyer'] ?? 0,
-        'price_jual' => $mp['price_jual'] ?? 0,
-        'order_type' => 'manual',
-    ], $role);
+    $manual_description = trim((string)($mp['description'] ?? ''));
+    $manual_images = array_values(array_map(function ($img) { return $img['file_path']; }, $mp['images'] ?? []));
+    $manual_cover = $manual_images[0] ?? 'logo_kit/masters/arkprem-symbol.svg';
 
-    $library['manual-' . $manual_id] = [
-        'brand_name' => $manual_name,
-        'order_type' => 'manual',
-        'image' => 'logo_kit/masters/arkprem-symbol.svg',
-        'min_price' => $manual_price,
-        'total_stock' => $manual_stock,
-        'has_ready_stock' => $manual_stock > 0,
-        'products' => [[
-            'id' => $manual_id,
-            'name' => $package !== '' ? $package : $manual_name,
+    $variants = [];
+    $min_price = null;
+    foreach (($mp['packages'] ?? []) as $pkg) {
+        $pkg_name = trim((string)$pkg['name']);
+        if ($pkg_name === '') $pkg_name = $manual_name;
+        $pkg_price = (float)ark_variant_price([
+            'price' => 0,
+            'price_reseller' => $pkg['price_reseller'] ?? 0,
+            'price_buyer' => $pkg['price_buyer'] ?? 0,
+            'price_jual' => 0,
+            'order_type' => 'manual',
+        ], $role);
+        if ($pkg_price <= 0) continue;
+
+        $variants[] = [
+            'id' => (int)$pkg['id'],
+            'name' => $pkg_name,
             'description' => 'Proses manual via WhatsApp admin.',
-            'price_jual' => $manual_price,
+            'price_jual' => $pkg_price,
             'stock' => $manual_stock,
             'status' => $manual_stock > 0 ? 'available' : 'unavailable',
             'is_ready' => $manual_stock > 0,
             'order_type' => 'manual',
             'product_name' => $manual_name,
-            'package_name' => $package,
-        ]],
+            'package_name' => $pkg_name,
+            'product_description' => $manual_description,
+            'images' => $manual_images,
+        ];
+        if ($min_price === null || $pkg_price < $min_price) $min_price = $pkg_price;
+    }
+
+    if (empty($variants)) {
+        $fallback_price = (float)ark_variant_price([
+            'price' => (float)($mp['price_modal'] ?? 0),
+            'price_reseller' => $mp['price_reseller'] ?? 0,
+            'price_buyer' => $mp['price_buyer'] ?? 0,
+            'price_jual' => $mp['price_jual'] ?? 0,
+            'order_type' => 'manual',
+        ], $role);
+        $variants[] = [
+            'id' => $manual_id,
+            'name' => $manual_name,
+            'description' => 'Proses manual via WhatsApp admin.',
+            'price_jual' => $fallback_price,
+            'stock' => $manual_stock,
+            'status' => $manual_stock > 0 ? 'available' : 'unavailable',
+            'is_ready' => $manual_stock > 0,
+            'order_type' => 'manual',
+            'product_name' => $manual_name,
+            'package_name' => '',
+            'product_description' => $manual_description,
+            'images' => $manual_images,
+        ];
+        $min_price = $fallback_price;
+    }
+
+    $library['manual-' . $manual_id] = [
+        'brand_name' => $manual_name,
+        'order_type' => 'manual',
+        'image' => $manual_cover,
+        'images' => $manual_images,
+        'description' => $manual_description,
+        'min_price' => (float)$min_price,
+        'total_stock' => $manual_stock,
+        'has_ready_stock' => $manual_stock > 0,
+        'products' => $variants,
     ];
 }
 
@@ -549,7 +591,7 @@ uasort($library, function($a, $b) {
                         <!-- Thumbnail Area -->
                         <div class="py-5 sm:py-6 px-4 flex items-center justify-center relative bg-[#151517] border-b border-[#34343A]">
                             <img src="<?= htmlspecialchars($brand['image']) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" width="96" height="96" loading="lazy"
-                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover <?= $is_ready ? 'group-hover:scale-105' : 'grayscale-[35%]' ?> transition-transform duration-200">
+                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl <?= $is_manual ? 'object-contain bg-[#121212]' : 'object-cover' ?> <?= $is_ready ? 'group-hover:scale-105' : 'grayscale-[35%]' ?> transition-transform duration-200">
                             
                             <!-- Stock Status -->
                             <?php if($is_ready): ?>
@@ -579,9 +621,15 @@ uasort($library, function($a, $b) {
                                 <h3 class="font-bold text-xs sm:text-sm text-white truncate" title="<?= htmlspecialchars($brand['brand_name']) ?>">
                                     <?= htmlspecialchars($brand['brand_name']) ?>
                                 </h3>
+                                <?php if($is_manual && trim((string)($brand['description'] ?? '')) !== ''): ?>
+                                <p class="text-[10px] text-[#A1A1AA] mt-0.5 leading-snug truncate" title="<?= htmlspecialchars($brand['description']) ?>">
+                                    <?= htmlspecialchars($brand['description']) ?>
+                                </p>
+                                <?php else: ?>
                                 <div class="text-[10px] text-[#A1A1AA] mt-0.5 font-medium">
                                     <?= $is_manual ? 'Order via WhatsApp' : ($is_ready ? 'Mulai dari' : 'Harga mulai') ?>
                                 </div>
+                                <?php endif; ?>
                             </div>
                             
                             <div class="flex items-center justify-between gap-1 pt-2 border-t border-[#34343A]">
@@ -762,6 +810,26 @@ uasort($library, function($a, $b) {
                 <!-- Modal Body (Form) -->
                 <div class="p-5 sm:p-6 overflow-y-auto no-scrollbar flex-1">
                     <form id="buyForm" action="buy.php" method="POST">
+
+                        <!-- Galeri produk manual -->
+                        <div id="manualGallery" class="hidden mb-5">
+                            <div class="relative rounded-xl overflow-hidden border border-[#34343A] bg-[#151517]">
+                                <img id="galleryMain" src="" alt="Pratinjau produk" width="640" height="360" onclick="openLightbox()"
+                                     tabindex="0" role="button" aria-label="Perbesar foto produk"
+                                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox();}"
+                                     class="w-full h-52 sm:h-64 object-contain cursor-zoom-in">
+                                <button type="button" id="galleryPrev" onclick="galleryStep(-1)" aria-label="Foto sebelumnya"
+                                        class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center">
+                                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                                </button>
+                                <button type="button" id="galleryNext" onclick="galleryStep(1)" aria-label="Foto berikutnya"
+                                        class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center">
+                                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                                </button>
+                                <span id="galleryCounter" class="hidden absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-bold">1 / 1</span>
+                            </div>
+                            <p id="manualDescription" class="hidden text-[11px] text-[#A1A1AA] leading-relaxed mt-3 whitespace-pre-line"></p>
+                        </div>
                         
                         <!-- 1. Variant Radio List -->
                         <div class="mb-5">
@@ -833,6 +901,27 @@ uasort($library, function($a, $b) {
                     </form>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Lightbox Pratinjau Foto -->
+    <div id="imageLightbox" class="fixed inset-0 z-[70] hidden" role="dialog" aria-modal="true" aria-label="Pratinjau foto produk">
+        <div class="absolute inset-0 bg-black/90" onclick="closeLightbox()"></div>
+        <div class="relative h-full flex items-center justify-center p-4">
+            <img id="lightboxImg" src="" alt="Pratinjau foto produk" class="max-h-[85vh] max-w-[92vw] object-contain rounded-xl">
+            <button type="button" onclick="closeLightbox()" aria-label="Tutup pratinjau"
+                    class="absolute top-4 right-4 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <button type="button" id="lightboxPrev" onclick="lightboxStep(-1)" aria-label="Foto sebelumnya"
+                    class="hidden absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <button type="button" id="lightboxNext" onclick="lightboxStep(1)" aria-label="Foto berikutnya"
+                    class="hidden absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+            <span id="lightboxCounter" class="hidden absolute bottom-5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-lg bg-black/70 text-white text-xs font-bold">1 / 1</span>
         </div>
     </div>
 
@@ -1484,8 +1573,83 @@ uasort($library, function($a, $b) {
             }
         }
 
-        function buildManualMessage(pkg, qty, unitPrice, couponText, total) {
-            const template = ARK_MANUAL_TEMPLATE || '';
+        let galleryImages = [];
+        let galleryIndex = 0;
+
+        function updateGalleryUI() {
+            const main = document.getElementById('galleryMain');
+            const counter = document.getElementById('galleryCounter');
+            const prev = document.getElementById('galleryPrev');
+            const next = document.getElementById('galleryNext');
+            if (!main) return;
+            if (galleryImages.length) {
+                main.src = galleryImages[galleryIndex];
+                counter.textContent = (galleryIndex + 1) + ' / ' + galleryImages.length;
+                counter.classList.remove('hidden');
+                prev.classList.toggle('hidden', galleryImages.length < 2);
+                next.classList.toggle('hidden', galleryImages.length < 2);
+            }
+            const lightbox = document.getElementById('imageLightbox');
+            if (lightbox && !lightbox.classList.contains('hidden')) {
+                document.getElementById('lightboxImg').src = galleryImages[galleryIndex] || '';
+                const lbCounter = document.getElementById('lightboxCounter');
+                lbCounter.textContent = (galleryIndex + 1) + ' / ' + galleryImages.length;
+                lbCounter.classList.toggle('hidden', galleryImages.length < 2);
+                document.getElementById('lightboxPrev').classList.toggle('hidden', galleryImages.length < 2);
+                document.getElementById('lightboxNext').classList.toggle('hidden', galleryImages.length < 2);
+            }
+        }
+
+        function renderManualGallery(images, description) {
+            const wrap = document.getElementById('manualGallery');
+            if (!wrap) return;
+            const box = wrap.firstElementChild;
+            const desc = document.getElementById('manualDescription');
+            galleryImages = Array.isArray(images) ? images.filter(Boolean).slice(0, 5) : [];
+            galleryIndex = 0;
+
+            if (galleryImages.length) {
+                box.classList.remove('hidden');
+                updateGalleryUI();
+            } else {
+                box.classList.add('hidden');
+            }
+
+            const text = (description || '').trim();
+            if (text !== '') {
+                desc.textContent = text;
+                desc.classList.remove('hidden');
+            } else {
+                desc.textContent = '';
+                desc.classList.add('hidden');
+            }
+
+            wrap.classList.toggle('hidden', galleryImages.length === 0 && text === '');
+        }
+
+        function galleryStep(direction) {
+            if (galleryImages.length < 2) return;
+            galleryIndex = (galleryIndex + direction + galleryImages.length) % galleryImages.length;
+            updateGalleryUI();
+        }
+
+        function openLightbox() {
+            if (!galleryImages.length) return;
+            document.getElementById('lightboxImg').src = galleryImages[galleryIndex];
+            document.getElementById('imageLightbox').classList.remove('hidden');
+            updateGalleryUI();
+        }
+
+        function closeLightbox() {
+            document.getElementById('imageLightbox').classList.add('hidden');
+        }
+
+        function lightboxStep(direction) {
+            galleryStep(direction);
+            updateGalleryUI();
+        }
+
+        function buildManualMessage(pkg, qty, unitPrice, couponText, total) {            const template = ARK_MANUAL_TEMPLATE || '';
             const vars = {
                 web_name: ARK_WEB_NAME,
                 produk: modalProductName,
@@ -1541,6 +1705,10 @@ uasort($library, function($a, $b) {
             }
 
             document.getElementById('modalTitle').innerText = brandName;
+            renderManualGallery(
+                modalMode === 'manual' && products.length ? (products[0].images || []) : [],
+                modalMode === 'manual' && products.length ? (products[0].product_description || '') : ''
+            );
             document.getElementById('modalImg').src = brandImg;
             variantContainer.innerHTML = ''; 
             totalPriceEl.innerText = 'Rp 0';
@@ -1813,6 +1981,13 @@ uasort($library, function($a, $b) {
         }
 
         document.addEventListener('keydown', function (e) {
+            const lightbox = document.getElementById('imageLightbox');
+            if (lightbox && !lightbox.classList.contains('hidden')) {
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowLeft') lightboxStep(-1);
+                if (e.key === 'ArrowRight') lightboxStep(1);
+                return;
+            }
             if (e.key === 'Escape') {
                 const gate = document.getElementById('roleGate');
                 if (gate) dismissRoleGate();

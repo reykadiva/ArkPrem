@@ -54,31 +54,49 @@ if (isset($res_api['success']) && $res_api['success'] && !empty($res_api['produc
     }
 }
 
-foreach (ark_manual_products() as $mp) {
+foreach (ark_manual_catalog() as $mp) {
     $name = trim((string)$mp['name']);
     if ($name === '') continue;
-    $buyer_price = (float)ark_variant_price([
-        'price' => (float)($mp['price_modal'] ?? 0),
-        'price_reseller' => $mp['price_reseller'] ?? 0,
-        'price_buyer' => $mp['price_buyer'] ?? 0,
-        'price_jual' => $mp['price_jual'] ?? 0,
-        'order_type' => 'manual',
-    ], 'buyer');
-    $reseller_price = (float)ark_variant_price([
-        'price' => (float)($mp['price_modal'] ?? 0),
-        'price_reseller' => $mp['price_reseller'] ?? 0,
-        'price_buyer' => $mp['price_buyer'] ?? 0,
-        'price_jual' => $mp['price_jual'] ?? 0,
-        'order_type' => 'manual',
-    ], 'reseller');
+
+    $buyer_prices = [];
+    $reseller_prices = [];
+    foreach (($mp['packages'] ?? []) as $pkg) {
+        $buyer_prices[] = (float)ark_variant_price([
+            'price' => 0,
+            'price_reseller' => $pkg['price_reseller'] ?? 0,
+            'price_buyer' => $pkg['price_buyer'] ?? 0,
+            'price_jual' => 0,
+            'order_type' => 'manual',
+        ], 'buyer');
+        $reseller_prices[] = (float)ark_variant_price([
+            'price' => 0,
+            'price_reseller' => $pkg['price_reseller'] ?? 0,
+            'price_buyer' => $pkg['price_buyer'] ?? 0,
+            'price_jual' => 0,
+            'order_type' => 'manual',
+        ], 'reseller');
+    }
+
+    if (empty($buyer_prices)) {
+        $fallback_row = [
+            'price' => (float)($mp['price_modal'] ?? 0),
+            'price_reseller' => $mp['price_reseller'] ?? 0,
+            'price_buyer' => $mp['price_buyer'] ?? 0,
+            'price_jual' => $mp['price_jual'] ?? 0,
+            'order_type' => 'manual',
+        ];
+        $buyer_prices[] = (float)ark_variant_price($fallback_row, 'buyer');
+        $reseller_prices[] = (float)ark_variant_price($fallback_row, 'reseller');
+    }
+
     $stock = max(0, (int)($mp['stock'] ?? 0));
     $compare[] = [
         'name' => $name,
-        'buyer' => $buyer_price,
-        'reseller' => $reseller_price,
+        'buyer' => min($buyer_prices),
+        'reseller' => min($reseller_prices),
         'stock' => $stock,
         'ready' => $stock > 0,
-        'kind' => 'Manual',
+        'kind' => count($mp['packages'] ?? []) > 1 ? 'Manual (' . count($mp['packages']) . ' paket)' : 'Manual',
     ];
 }
 

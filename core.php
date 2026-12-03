@@ -11,7 +11,7 @@
 
 if (!defined('ARK_CORE_LOADED')) {
     define('ARK_CORE_LOADED', true);
-    define('ARK_SCHEMA_VERSION', '4');
+    define('ARK_SCHEMA_VERSION', '5');
     define('ARK_REMEMBER_COOKIE', 'arkprem_remember');
     define('ARK_MODE_COOKIE', 'arkprem_mode');
     define('ARK_REMEMBER_DAYS', 7);
@@ -187,6 +187,31 @@ if (!function_exists('ark_migrate')) {
         $current = ark_setting('ark_schema_version', '0');
         if ($current === ARK_SCHEMA_VERSION) return;
 
+        // --- paket ganda dan galeri foto untuk produk manual ---
+        try {
+            mysqli_query($conn, "CREATE TABLE IF NOT EXISTS service_packages (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                service_id INT NOT NULL,
+                name VARCHAR(255) NOT NULL,
+                price_reseller DOUBLE NOT NULL DEFAULT 0,
+                price_buyer DOUBLE NOT NULL DEFAULT 0,
+                sort_order INT NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_service (service_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            mysqli_query($conn, "CREATE TABLE IF NOT EXISTS service_images (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                service_id INT NOT NULL,
+                file_path VARCHAR(255) NOT NULL,
+                sort_order INT NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_service (service_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        } catch (Throwable $e) {
+            error_log('ark_migrate manual tables: ' . $e->getMessage());
+        }
+
         // --- produk: tipe order, harga ganda, stok manual ---
         ark_add_column('services', 'order_type', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
         ark_add_column('services', 'price_reseller', "DOUBLE NULL DEFAULT NULL");
@@ -212,6 +237,31 @@ if (!function_exists('ark_migrate')) {
             mysqli_query($conn, "UPDATE services SET order_type='automatic' WHERE order_type IS NULL OR order_type=''");
         } catch (Throwable $e) {
             error_log('ark_migrate backfill services: ' . $e->getMessage());
+        }
+
+        // Pindahkan paket lama produk manual (kolom description) ke tabel paket.
+        try {
+            $q_manual = mysqli_query($conn, "SELECT id, name, description, price_reseller, price_buyer, price_jual
+                                             FROM services WHERE order_type='manual'");
+            if ($q_manual) {
+                while ($s = mysqli_fetch_assoc($q_manual)) {
+                    $sid = (int)$s['id'];
+                    $count = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS c FROM service_packages WHERE service_id='$sid'"));
+                    if ((int)($count['c'] ?? 0) > 0) continue;
+
+                    $package_name = trim((string)$s['description']);
+                    if ($package_name === '') $package_name = trim((string)$s['name']);
+                    $pr = (float)$s['price_reseller'] > 0 ? (float)$s['price_reseller'] : (float)$s['price_jual'];
+                    $pb = (float)$s['price_buyer'] > 0 ? (float)$s['price_buyer'] : (float)$s['price_jual'];
+
+                    $nm = mysqli_real_escape_string($conn, $package_name);
+                    mysqli_query($conn, "INSERT INTO service_packages (service_id, name, price_reseller, price_buyer, sort_order)
+                                         VALUES ('$sid', '$nm', '$pr', '$pb', 0)");
+                    mysqli_query($conn, "UPDATE services SET description='' WHERE id='$sid'");
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('ark_migrate manual packages: ' . $e->getMessage());
         }
 
         // Order lama tanpa reseller adalah pembeli umum.
@@ -606,6 +656,73 @@ if (!function_exists('ark_manual_products')) {
         usort($out, function ($a, $b) {
             return strcasecmp((string)$a['name'], (string)$b['name']);
         });
+        return $out;
+    }
+}
+
+if (!function_exists('ark_service_packages')) {
+    function ark_service_packages($service_id) {
+        global $conn;
+        static $cache = [];
+        $id = (int)$service_id;
+        if (isset($cache[$id])) return $cache[$id];
+        $rows = [];
+        try {
+            $q = mysqli_query($conn, "SELECT id, name, price_reseller, price_buyer, sort_order
+                                      FROM service_packages WHERE service_id='$id'
+                                      ORDER BY sort_order ASC, id ASC");
+            if ($q) {
+                while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
+            }
+        } catch (Throwable $e) {
+            error_log('ark_service_packages: ' . $e->getMessage());
+        }
+        $cache[$id] = $rows;
+        return $rows;
+    }
+}
+
+if (!function_exists('ark_service_images')) {
+    function ark_service_images($service_id) {
+        global $conn;
+        static $cache = [];
+        $id = (int)$service_id;
+        if (isset($cache[$id])) return $cache[$id];
+        $rows = [];
+        try {
+            $q = mysqli_query($conn, "SELECT id, file_path, sort_order
+                                      FROM service_images WHERE service_id='$id'
+                                      ORDER BY sort_order ASC, id ASC");
+            if ($q) {
+                while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
+            }
+        } catch (Throwable $e) {
+            error_log('ark_service_images: ' . $e->getMessage());
+        }
+        $cache[$id] = $rows;
+        return $rows;
+    }
+}
+
+if (!function_exists('ark_manual_catalog')) {
+    function ark_manual_catalog() {
+        $out = [];
+        foreach (ark_manual_products() as $row) {
+            $sid = (int)$row['id'];
+            $packages = ark_service_packages($sid);
+            if (empty($packages)) {
+                $packages = [[
+                    'id' => $sid,
+                    'name' => trim((string)($row['description'] ?? '')) !== '' ? trim((string)$row['description']) : (string)$row['name'],
+                    'price_reseller' => (float)($row['price_reseller'] ?? 0) > 0 ? (float)$row['price_reseller'] : (float)($row['price_jual'] ?? 0),
+                    'price_buyer' => (float)($row['price_buyer'] ?? 0) > 0 ? (float)$row['price_buyer'] : (float)($row['price_jual'] ?? 0),
+                    'sort_order' => 0,
+                ]];
+            }
+            $row['packages'] = $packages;
+            $row['images'] = ark_service_images($sid);
+            $out[] = $row;
+        }
         return $out;
     }
 }

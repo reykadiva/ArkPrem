@@ -2,6 +2,9 @@
 config.php
 php.ini
 
+# Uploaded manual product images
+assets/manual/
+
 # Server logs and runtime locks
 _cron_orders.lock
 debug_log.txt
