@@ -1059,8 +1059,8 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         <h2 class="text-lg font-bold border-b-2 border-[#323236] pb-2 mb-4">Template WhatsApp</h2>
                         <label for="waJoin" class="text-[10px] font-bold block mb-1">Pendaftaran Reseller</label>
                         <textarea id="waJoin" name="wa_template_reseller_join" rows="10" class="w-full border border-[#323236] px-3 py-2 font-bold text-xs mb-4"><?= htmlspecialchars($reseller_form_text) ?></textarea>
-                        <label for="waManual" class="text-[10px] font-bold block mb-1">Order Manual (variable: {produk} {paket} {role} {harga})</label>
-                        <textarea id="waManual" name="wa_template_manual_order" rows="5" class="w-full border border-[#323236] px-3 py-2 font-bold text-xs"><?= htmlspecialchars(ark_setting('wa_template_manual_order', '')) ?></textarea>
+                        <label for="waManual" class="text-[10px] font-bold block mb-1">Order Manual (variable: {produk} {paket} {jenis} {qty} {role} {harga} {kupon} {total})</label>
+                        <textarea id="waManual" name="wa_template_manual_order" rows="7" class="w-full border border-[#323236] px-3 py-2 font-bold text-xs"><?= htmlspecialchars(ark_setting('wa_template_manual_order', ARK_MANUAL_ORDER_TEMPLATE)) ?></textarea>
                     </div>
                 </div>
             </div>

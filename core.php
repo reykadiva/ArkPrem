@@ -11,11 +11,12 @@
 
 if (!defined('ARK_CORE_LOADED')) {
     define('ARK_CORE_LOADED', true);
-    define('ARK_SCHEMA_VERSION', '3');
+    define('ARK_SCHEMA_VERSION', '4');
     define('ARK_REMEMBER_COOKIE', 'arkprem_remember');
     define('ARK_MODE_COOKIE', 'arkprem_mode');
     define('ARK_REMEMBER_DAYS', 7);
     define('ARK_RESELLER_FORM_TEMPLATE', "FORM PENDAFTARAN ARKPREM PORTAL\n\nSilakan isi data di bawah ini buat dibikinin akun akses ke arkprem.web.id\n\nNama Lengkap / Nama Store(nama display):\nUsername(dipakai untuk login wajib huruf kecil):\nPassword Awal:\nNomor WhatsApp Aktif:");
+    define('ARK_MANUAL_ORDER_TEMPLATE', "Halo Admin {web_name}, saya mau order produk Manual Order.\n\nProduk: {produk}\nPaket: {paket}\nJenis: {jenis}\nJumlah: {qty}\nHarga: {harga}\nKupon: {kupon}\nTotal: {total}\n\nMohon dibantu proses ordernya. Terima kasih.");
 }
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -235,7 +236,7 @@ if (!function_exists('ark_migrate')) {
                 'reseller_term_4_title' => 'Kebijakan Transaksi Final',
                 'reseller_term_4_body'  => 'Seluruh pesanan yang telah berhasil dibayar dan diproses oleh sistem otomatis bersifat final serta tidak dapat dibatalkan atau diajukan pengembalian dana akibat kesalahan pemilihan paket oleh reseller maupun pembatalan sepihak dari pembeli.',
                 'wa_template_reseller_join' => ARK_RESELLER_FORM_TEMPLATE,
-                'wa_template_manual_order'  => "Halo Admin {web_name}, saya mau order produk Manual Order.\n\nProduk: {produk}\nPaket: {paket}\nRole: {role}\nHarga: {harga}\n\nMohon dibantu proses ordernya. Terima kasih.",
+                'wa_template_manual_order'  => ARK_MANUAL_ORDER_TEMPLATE,
             ];
 
         try {
@@ -251,6 +252,13 @@ if (!function_exists('ark_migrate')) {
             // Template pendaftaran reseller versi baru: format formulir siap kirim.
             if (trim((string)ark_setting('wa_template_reseller_join', '')) !== trim(ARK_RESELLER_FORM_TEMPLATE)) {
                 ark_save_setting('wa_template_reseller_join', ARK_RESELLER_FORM_TEMPLATE);
+            }
+
+            // Template order manual versi baru: sertakan jumlah, kupon, dan total.
+            $old_manual_template = "Halo Admin {web_name}, saya mau order produk Manual Order.\n\nProduk: {produk}\nPaket: {paket}\nRole: {role}\nHarga: {harga}\n\nMohon dibantu proses ordernya. Terima kasih.";
+            $current_manual_template = trim((string)ark_setting('wa_template_manual_order', ''));
+            if ($current_manual_template === '' || $current_manual_template === trim($old_manual_template)) {
+                ark_save_setting('wa_template_manual_order', ARK_MANUAL_ORDER_TEMPLATE);
             }
 
             // Tandai versi hanya kalau semua kolom wajib sudah benar-benar ada.
@@ -617,7 +625,7 @@ if (!function_exists('ark_wa_fill')) {
 
 if (!function_exists('ark_manual_order_link')) {
     function ark_manual_order_link(array $product, $role, $package = '', $price = 0) {
-        $template = ark_setting('wa_template_manual_order', "Halo Admin {web_name}, saya mau order produk Manual Order.\n\nProduk: {produk}\nPaket: {paket}\nRole: {role}\nHarga: {harga}");
+        $template = ark_setting('wa_template_manual_order', ARK_MANUAL_ORDER_TEMPLATE);
         $role_label = ark_role_label($role);
         $reseller = $role === 'reseller' ? ark_reseller() : null;
         if ($reseller) $role_label .= ' (' . $reseller['username'] . ')';
