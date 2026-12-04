@@ -28,8 +28,6 @@ if (!flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);
 }
 
-$handled = false;
-
 try {
     $publisher = new Publisher($store, $logger);
     $now = new DateTimeImmutable('now');
@@ -68,7 +66,6 @@ try {
                     Str::len((string) $template['body']),
                     (string) ($template['image'] ?? '') !== '' ? ' + gambar' : ''
                 ));
-                $handled = true;
                 continue;
             }
 
@@ -92,7 +89,6 @@ try {
                     $e->getMessage()
                 ));
             }
-            $handled = true;
         }
     }
 
@@ -106,7 +102,4 @@ try {
 } finally {
     flock($lock, LOCK_UN);
     fclose($lock);
-    if (!$handled && !$dryRun) {
-        $logger->info('ga ada jadwal yang jatuh tempo');
-    }
 }

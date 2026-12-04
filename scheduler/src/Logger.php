@@ -33,6 +33,11 @@ final class Logger
     {
         $line = sprintf("[%s] %-5s %s\n", date('Y-m-d H:i:s'), $level, $message);
         file_put_contents($this->path, $line, FILE_APPEND | LOCK_EX);
-        fwrite($level === 'ERROR' ? STDERR : STDOUT, $line);
+
+        // manual di terminal harus kelihatan, cron ga perlu salinan kedua di stdout
+        $tty = defined('STDOUT') && function_exists('stream_isatty') && @stream_isatty(STDOUT);
+        if ($tty || getenv('ARKSCHED_ECHO')) {
+            fwrite($level === 'ERROR' ? STDERR : STDOUT, $line);
+        }
     }
 }
