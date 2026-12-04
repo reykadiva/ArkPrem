@@ -204,6 +204,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'consumer_secret' => trim((string) ($_POST['x_consumer_secret'] ?? '')),
                             'access_token' => trim((string) ($_POST['x_access_token'] ?? '')),
                             'access_token_secret' => trim((string) ($_POST['x_access_secret'] ?? '')),
+                            'oauth2_access_token' => trim((string) ($_POST['x_oauth2_access_token'] ?? '')),
+                            'oauth2_refresh_token' => trim((string) ($_POST['x_oauth2_refresh_token'] ?? '')),
+                            'oauth2_client_id' => trim((string) ($_POST['x_oauth2_client_id'] ?? '')),
+                            'oauth2_client_secret' => trim((string) ($_POST['x_oauth2_client_secret'] ?? '')),
                             'post_media' => !empty($_POST['x_media']),
                             'api_base' => trim((string) ($_POST['x_api_base'] ?? '')) ?: 'https://api.x.com/2',
                         ],
@@ -237,15 +241,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 go('settings');
 
             case 'test-x':
+                $bearer = trim((string) ($_POST['x_oauth2_access_token'] ?? ''));
                 $client = new X(
                     new Http(),
                     trim((string) ($_POST['x_consumer_key'] ?? '')),
                     trim((string) ($_POST['x_consumer_secret'] ?? '')),
                     trim((string) ($_POST['x_access_token'] ?? '')),
-                    trim((string) ($_POST['x_access_secret'] ?? ''))
+                    trim((string) ($_POST['x_access_secret'] ?? '')),
+                    'https://api.x.com/2',
+                    $bearer === '' ? null : $bearer
                 );
                 $me = $client->me();
-                flash('ok', 'x nyambung sebagai @' . $me['username']);
+                flash('ok', 'x nyambung sebagai @' . $me['username'] . ' pakai ' . ($bearer === '' ? 'OAuth 1.0a' : 'OAuth 2.0'));
                 go('settings');
 
             default:

@@ -65,29 +65,82 @@ final class Publisher
     private function sendX(array $template): string
     {
         $settings = $this->store->channel('x');
-        foreach (['consumer_key', 'consumer_secret', 'access_token', 'access_token_secret'] as $key) {
-            if (empty($settings[$key])) {
-                throw new RuntimeException('x: ' . $key . ' kosong di Pengaturan');
-            }
+        $bearer = (string) ($settings['oauth2_access_token'] ?? '');
+        $oauth1 = !empty($settings['consumer_key'])
+            && !empty($settings['consumer_secret'])
+            && !empty($settings['access_token'])
+            && !empty($settings['access_token_secret']);
+
+        if ($bearer === '' && !$oauth1) {
+            throw new RuntimeException('x: isi OAuth 2.0 access token, atau lengkapi 4 kunci OAuth 1.0a di Pengaturan');
+        }
+
+        if ($bearer !== '') {
+            $bearer = $this->freshBearer($settings);
         }
 
         $client = new X(
             $this->http,
-            (string) $settings['consumer_key'],
-            (string) $settings['consumer_secret'],
-            (string) $settings['access_token'],
-            (string) $settings['access_token_secret'],
+            (string) ($settings['consumer_key'] ?? ''),
+            (string) ($settings['consumer_secret'] ?? ''),
+            (string) ($settings['access_token'] ?? ''),
+            (string) ($settings['access_token_secret'] ?? ''),
             (string) ($settings['api_base'] ?? 'https://api.x.com/2'),
+            $bearer === '' ? null : $bearer,
         );
 
         $text = $this->bodyFor($template, 'x');
 
         $image = null;
-        if (!empty($settings['post_media']) && (string) ($template['image'] ?? '') !== '') {
+        if ($oauth1 && !empty($settings['post_media']) && (string) ($template['image'] ?? '') !== '') {
             $image = $this->manualUploadBytes($template);
         }
 
         return $client->tweet($text, $image);
+    }
+
+    /** token OAuth 2.0 X cuma hidup sekitar 2 jam, jadi diperbarui sendiri sebelum kirim */
+    private function freshBearer(array $settings): string
+    {
+        $access = (string) $settings['oauth2_access_token'];
+        $refresh = (string) ($settings['oauth2_refresh_token'] ?? '');
+        $clientId = (string) ($settings['oauth2_client_id'] ?? '') !== ''
+            ? (string) $settings['oauth2_client_id']
+            : (string) ($settings['consumer_key'] ?? '');
+
+        if ($refresh === '' || $clientId === '') {
+            return $access;
+        }
+
+        $issued = (int) strtotime((string) ($settings['oauth2_issued_at'] ?? ''));
+        if ($issued > 0 && (time() - $issued) < 3600) {
+            return $access;
+        }
+
+        try {
+            $fresh = (new X($this->http))->refreshOauth2(
+                $refresh,
+                $clientId,
+                (string) ($settings['oauth2_client_secret'] ?? '')
+            );
+            if ($fresh['access_token'] === '') {
+                return $access;
+            }
+
+            $this->store->applySettings(['channels' => ['x' => [
+                'oauth2_access_token' => $fresh['access_token'],
+                'oauth2_refresh_token' => $fresh['refresh_token'],
+                'oauth2_issued_at' => date('c'),
+            ]]]);
+            $this->store->save();
+            $this->logger->info('x: access token diperbarui otomatis');
+
+            return $fresh['access_token'];
+        } catch (Throwable $e) {
+            $this->logger->warn('x: refresh token gagal, pakai yang lama, ' . $e->getMessage());
+
+            return $access;
+        }
     }
 
     private function manualUploadBytes(array $template): ?string

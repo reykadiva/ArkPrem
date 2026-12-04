@@ -4,14 +4,16 @@ declare(strict_types=1);
 final class X
 {
     private const UPLOAD = 'https://upload.twitter.com/1.1/media/upload.json';
+    private const TOKEN = 'https://api.x.com/2/oauth2/token';
 
     public function __construct(
         private Http $http,
-        private string $consumerKey,
-        private string $consumerSecret,
-        private string $accessToken,
-        private string $accessSecret,
+        private ?string $consumerKey = null,
+        private ?string $consumerSecret = null,
+        private ?string $accessToken = null,
+        private ?string $accessSecret = null,
         private string $apiBase = 'https://api.x.com/2',
+        private ?string $bearer = null,
     ) {
     }
 
@@ -19,7 +21,7 @@ final class X
     {
         $payload = ['text' => $text];
 
-        if ($imageBinary !== null) {
+        if ($imageBinary !== null && (string) $this->accessSecret !== '') {
             $mediaId = $this->uploadMedia($imageBinary);
             if ($mediaId !== null) {
                 $payload['media'] = ['media_ids' => [$mediaId]];
@@ -29,14 +31,14 @@ final class X
         $url = $this->apiBase . '/tweets';
         $response = $this->http->request('POST', $url, [
             'headers' => [
-                'Authorization: ' . $this->authorization('POST', $url, []),
+                $this->authHeader('POST', $url, []),
                 'User-Agent: arkprem-scheduler',
             ],
             'json' => $payload,
         ]);
 
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            $detail = $response['json']['detail'] ?? $response['body'];
+            $detail = $response['json']['detail'] ?? $response['json']['title'] ?? $response['body'];
             throw new RuntimeException(sprintf('x tweet http %d: %s', $response['status'], $detail));
         }
 
@@ -54,13 +56,13 @@ final class X
         $url = $this->apiBase . '/users/me';
         $response = $this->http->request('GET', $url, [
             'headers' => [
-                'Authorization: ' . $this->authorization('GET', $url, []),
+                $this->authHeader('GET', $url, []),
                 'User-Agent: arkprem-scheduler',
             ],
         ]);
 
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            $detail = $response['json']['detail'] ?? $response['body'];
+            $detail = $response['json']['detail'] ?? $response['json']['title'] ?? $response['body'];
             throw new RuntimeException(sprintf('x cek kredensial http %d: %s', $response['status'], $detail));
         }
 
@@ -70,9 +72,51 @@ final class X
         ];
     }
 
+    /** @return array{access_token:string,refresh_token:string,expires_in:int} */
+    public function refreshOauth2(string $refreshToken, string $clientId, ?string $clientSecret = null): array
+    {
+        $headers = ['Content-Type: application/x-www-form-urlencoded'];
+        if ($clientSecret !== null && $clientSecret !== '') {
+            $headers[] = 'Authorization: Basic ' . base64_encode(rawurlencode($clientId) . ':' . rawurlencode($clientSecret));
+        }
+
+        $response = $this->http->request('POST', self::TOKEN, [
+            'headers' => $headers,
+            'form' => [
+                'grant_type' => 'refresh_token',
+                'refresh_token' => $refreshToken,
+                'client_id' => $clientId,
+            ],
+        ]);
+
+        if ($response['status'] < 200 || $response['status'] >= 300) {
+            $detail = $response['json']['error_description'] ?? $response['json']['error'] ?? $response['body'];
+            throw new RuntimeException(sprintf('refresh oauth2 http %d: %s', $response['status'], $detail));
+        }
+
+        return [
+            'access_token' => (string) ($response['json']['access_token'] ?? ''),
+            'refresh_token' => (string) ($response['json']['refresh_token'] ?? $refreshToken),
+            'expires_in' => (int) ($response['json']['expires_in'] ?? 0),
+        ];
+    }
+
+    private function authHeader(string $method, string $url, array $query): string
+    {
+        if ((string) $this->bearer !== '') {
+            return 'Authorization: Bearer ' . $this->bearer;
+        }
+
+        return 'Authorization: ' . $this->authorization($method, $url, $query);
+    }
+
     /** null artinya media dilewati, teks tetap dikirim */
     private function uploadMedia(string $binary): ?string
     {
+        if ((string) $this->accessSecret === '') {
+            return null;
+        }
+
         $response = $this->http->request('POST', self::UPLOAD, [
             'headers' => [
                 'Authorization: ' . $this->authorization('POST', self::UPLOAD, []),
@@ -99,11 +143,11 @@ final class X
     private function authorization(string $method, string $url, array $query): string
     {
         $params = [
-            'oauth_consumer_key' => $this->consumerKey,
+            'oauth_consumer_key' => (string) $this->consumerKey,
             'oauth_nonce' => bin2hex(random_bytes(16)),
             'oauth_signature_method' => 'HMAC-SHA1',
             'oauth_timestamp' => (string) time(),
-            'oauth_token' => $this->accessToken,
+            'oauth_token' => (string) $this->accessToken,
             'oauth_version' => '1.0',
         ];
 
@@ -119,7 +163,7 @@ final class X
             . '&' . rawurlencode($url)
             . '&' . rawurlencode(implode('&', $pairs));
 
-        $signingKey = rawurlencode($this->consumerSecret) . '&' . rawurlencode($this->accessSecret);
+        $signingKey = rawurlencode((string) $this->consumerSecret) . '&' . rawurlencode((string) $this->accessSecret);
         $params['oauth_signature'] = base64_encode(hash_hmac('sha1', $baseString, $signingKey, true));
 
         $header = [];

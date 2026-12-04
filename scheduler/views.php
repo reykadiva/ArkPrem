@@ -561,8 +561,31 @@ function renderSettings(Store $store): void
             </div>
             <label class="check">
                 <input type="checkbox" name="x_media" value="1" <?= !empty($x['post_media']) ? 'checked' : '' ?>>
-                <span>Upload gambar ke X (bisa ditolak di tier free)</span>
+                <span>Upload gambar ke X (cuma jalan dengan OAuth 1.0a)</span>
             </label>
+
+            <h2 style="margin-top:18px">OAuth 2.0</h2>
+            <p class="muted">Kalau app lo ngasih access token yang panjang plus refresh token, isi di sini. token ini cuma hidup sekitar 2 jam, scheduler memperbaruinya sendiri tiap mau kirim.</p>
+            <label class="field">
+                <span class="label">OAuth 2.0 access token</span>
+                <textarea class="input" name="x_oauth2_access_token" rows="2"><?= e($x['oauth2_access_token'] ?? '') ?></textarea>
+            </label>
+            <label class="field">
+                <span class="label">OAuth 2.0 refresh token</span>
+                <textarea class="input" name="x_oauth2_refresh_token" rows="2"><?= e($x['oauth2_refresh_token'] ?? '') ?></textarea>
+            </label>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">OAuth 2.0 client id</span>
+                    <input class="input" type="text" name="x_oauth2_client_id" value="<?= e($x['oauth2_client_id'] ?? '') ?>">
+                    <span class="hint">kosongin kalau sama dengan consumer key.</span>
+                </label>
+                <label class="field">
+                    <span class="label">OAuth 2.0 client secret</span>
+                    <input class="input" type="password" name="x_oauth2_client_secret" value="<?= e($x['oauth2_client_secret'] ?? '') ?>">
+                    <span class="hint">kosongin kalau app-nya public client.</span>
+                </label>
+            </div>
         </section>
 
         <section class="card">
@@ -595,6 +618,7 @@ function renderSettings(Store $store): void
             <input type="hidden" name="x_consumer_secret" value="<?= e($x['consumer_secret'] ?? '') ?>" data-mirror="x_consumer_secret">
             <input type="hidden" name="x_access_token" value="<?= e($x['access_token'] ?? '') ?>" data-mirror="x_access_token">
             <input type="hidden" name="x_access_secret" value="<?= e($x['access_token_secret'] ?? '') ?>" data-mirror="x_access_secret">
+            <input type="hidden" name="x_oauth2_access_token" value="<?= e($x['oauth2_access_token'] ?? '') ?>" data-mirror="x_oauth2_access_token">
             <h2>Tes koneksi X</h2>
             <p class="muted">Simpan dulu kredensialnya, lalu tes. hasilnya nama akun yang kebaca API.</p>
             <button class="btn" type="submit" <?= (string) ($x['consumer_key'] ?? '') === '' ? 'disabled' : '' ?>>Tes X</button>
