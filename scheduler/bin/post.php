@@ -13,7 +13,12 @@ $store = new Store();
 date_default_timezone_set((string) $store->setting('timezone', 'Asia/Jakarta'));
 $logger = new Logger('post');
 
-$lock = @fopen(APP_ROOT . '/storage/run.lock', 'c');
+$storage = APP_ROOT . '/storage';
+if (!is_dir($storage)) {
+    @mkdir($storage, 0775, true);
+}
+
+$lock = @fopen($storage . '/run.lock', 'c');
 if ($lock === false) {
     $logger->error('storage ga bisa ditulis, cek permission folder storage');
     exit(1);

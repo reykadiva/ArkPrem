@@ -9,7 +9,7 @@ final class Logger
     {
         $dir = APP_ROOT . '/storage/logs';
         if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
+            @mkdir($dir, 0775, true);
         }
         $this->path = $dir . '/' . $channel . '-' . date('Y-m') . '.log';
     }

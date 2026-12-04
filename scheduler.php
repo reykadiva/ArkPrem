@@ -43,7 +43,11 @@ if (isset($_GET['diag'])) {
     }
     $check('data bisa ditulis', $writable, is_dir($appRoot . '/data') ? $appRoot . '/data' : 'folder data belum ada');
     $check('store.json ada', is_file($appRoot . '/data/store.json'), is_file($appRoot . '/data/store.json') ? 'sudah pernah setup' : 'belum, wajar kalau baru');
-    $check('storage bisa ditulis', @is_writable($appRoot . '/storage') || @is_writable($appRoot . '/storage/logs'));
+    $storageDir = $appRoot . '/storage/logs';
+    if (!is_dir($storageDir)) {
+        @mkdir($storageDir, 0775, true);
+    }
+    $check('storage bisa ditulis', @is_writable($storageDir), $storageDir);
     echo "\n";
 
     $_SERVER['SCRIPT_NAME'] = $_SERVER['SCRIPT_NAME'] ?? '/scheduler.php';
