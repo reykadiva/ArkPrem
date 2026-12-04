@@ -198,11 +198,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'telegram_chat_id' => trim((string) ($_POST['telegram_chat_id'] ?? '')),
                 ]);
                 $store->save();
-                $sent = (new Notify($store, new Http(), new Logger('panel')))
-                    ->send('tes dari panel arkprem scheduler. kalau lo baca ini, notifikasi gagal bakal nyampe ke sini.');
+                $notify = new Notify($store, new Http(), new Logger('panel'));
+                $delivered = 0;
+                foreach ($notify->samples() as $sample) {
+                    if ($notify->send($sample)) {
+                        $delivered++;
+                    }
+                }
                 flash(
-                    $sent ? 'ok' : 'bad',
-                    $sent ? 'pesan tes kekirim ke telegram' : 'ga kekirim, cek token bot dan chat id di Pengaturan'
+                    $delivered === 2 ? 'ok' : 'bad',
+                    $delivered === 2
+                        ? 'dua contoh notifikasi kekirim, cek telegram'
+                        : 'cuma ' . $delivered . ' dari 2 pesan yang nyampe, cek token bot dan chat id'
                 );
                 go('settings');
 
@@ -213,6 +220,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'base_url' => rtrim(trim((string) ($_POST['base_url'] ?? '')), '/'),
                     'telegram_bot_token' => trim((string) ($_POST['telegram_bot_token'] ?? '')),
                     'telegram_chat_id' => trim((string) ($_POST['telegram_chat_id'] ?? '')),
+                    'telegram_notify_success' => !empty($_POST['telegram_notify_success']),
+                    'telegram_notify_failure' => !empty($_POST['telegram_notify_failure']),
+                    'telegram_mode' => (string) ($_POST['telegram_mode'] ?? 'detail') === 'ringkas' ? 'ringkas' : 'detail',
                     'channels' => [
                         'threads' => [
                             'enabled' => !empty($_POST['threads_enabled']),

@@ -85,6 +85,10 @@ function statusChips(Store $store): string
         [$cron !== '', 'Cron ' . ago($cron)],
     ];
 
+    $telegramOk = (string) $store->setting('telegram_bot_token', '') !== ''
+        && (string) $store->setting('telegram_chat_id', '') !== '';
+    $chips[] = [$telegramOk, 'Telegram ' . ($telegramOk ? 'siap' : 'belum diisi')];
+
     if ($store->setting('paused', false)) {
         array_unshift($chips, [false, 'Dijeda']);
     }
@@ -629,16 +633,34 @@ function renderSettings(Store $store): void
 
         <section class="card">
             <h2>Notifikasi Telegram</h2>
-            <p class="muted">Dipakai buat ngabarin kalau ada kiriman gagal. kosongin dua kolom ini kalau ga mau notifikasi.</p>
-            <label class="field">
-                <span class="label">Bot token</span>
-                <input class="input" type="text" name="telegram_bot_token" value="<?= e($store->setting('telegram_bot_token')) ?>" placeholder="123456789:AA...">
-                <span class="hint">dari @BotFather di telegram.</span>
+            <p class="muted">Tiap kiriman ngabarin lo ke telegram: yang berhasil lengkap sama hasil validasinya, yang gagal lengkap sama tahap dan alasannya. kosongin token dan chat id kalau ga mau notifikasi.</p>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Bot token</span>
+                    <input class="input" type="text" name="telegram_bot_token" value="<?= e($store->setting('telegram_bot_token')) ?>" placeholder="123456789:AA...">
+                    <span class="hint">dari @BotFather di telegram.</span>
+                </label>
+                <label class="field">
+                    <span class="label">Chat id</span>
+                    <input class="input tab" type="text" name="telegram_chat_id" value="<?= e($store->setting('telegram_chat_id')) ?>" placeholder="123456789">
+                    <span class="hint">kirim /start ke bot lo, lalu buka api.telegram.org/bot&lt;token&gt;/getUpdates, chat id ada di sana.</span>
+                </label>
+            </div>
+            <label class="check">
+                <input type="checkbox" name="telegram_notify_success" value="1" <?= $store->setting('telegram_notify_success', true) !== false ? 'checked' : '' ?>>
+                Kabarin tiap kiriman berhasil
+            </label>
+            <label class="check">
+                <input type="checkbox" name="telegram_notify_failure" value="1" <?= $store->setting('telegram_notify_failure', true) !== false ? 'checked' : '' ?>>
+                Kabarin tiap kiriman gagal
             </label>
             <label class="field">
-                <span class="label">Chat id</span>
-                <input class="input tab" type="text" name="telegram_chat_id" value="<?= e($store->setting('telegram_chat_id')) ?>" placeholder="123456789">
-                <span class="hint">kirim /start ke bot lo, lalu buka api.telegram.org/bot&lt;token&gt;/getUpdates, chat id ada di sana.</span>
+                <span class="label">Bentuk laporan</span>
+                <select class="input" name="telegram_mode">
+                    <option value="detail" <?= $store->setting('telegram_mode', 'detail') !== 'ringkas' ? 'selected' : '' ?>>detail, satu pesan per kiriman</option>
+                    <option value="ringkas" <?= $store->setting('telegram_mode', 'detail') === 'ringkas' ? 'selected' : '' ?>>ringkas, satu pesan per putaran cron</option>
+                </select>
+                <span class="hint">detail: sekitar 8 pesan sehari buat 4 jadwal di 2 platform. ringkas: sekitar 4 pesan sehari.</span>
             </label>
         </section>
 
@@ -676,7 +698,7 @@ function renderSettings(Store $store): void
             <input type="hidden" name="telegram_bot_token" value="<?= e($store->setting('telegram_bot_token')) ?>" data-mirror="telegram_bot_token">
             <input type="hidden" name="telegram_chat_id" value="<?= e($store->setting('telegram_chat_id')) ?>" data-mirror="telegram_chat_id">
             <h2>Tes notifikasi</h2>
-            <p class="muted">Kirim satu pesan percobaan ke telegram. kalau masuk, jalur gagal-nya udah nyambung.</p>
+            <p class="muted">Kirim dua contoh ke telegram: satu format kiriman berhasil, satu format kiriman gagal. isinya cuma contoh, ga ada post yang beneran jalan.</p>
             <button class="btn" type="submit" <?= (string) $store->setting('telegram_bot_token') === '' ? 'disabled' : '' ?>>Kirim tes</button>
         </form>
     </div>

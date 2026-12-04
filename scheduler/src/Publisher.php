@@ -12,13 +12,42 @@ final class Publisher
         $this->threads = new Threads($this->http);
     }
 
-    public function send(string $channel, string $text, string $image): string
+    /**
+     * @return array{channel:string,id:string,chars:int,limit:int,media:string,ms:int}
+     * @throws PublishException
+     */
+    public function send(string $channel, string $text, string $image): array
     {
-        return match ($channel) {
-            'threads' => $this->sendThreads($text, $image),
-            'x' => $this->sendX($text, $image),
-            default => throw new RuntimeException('channel ga didukung: ' . $channel),
-        };
+        $started = microtime(true);
+        $limit = self::limit($channel);
+        $chars = Str::len($text);
+        $this->assertLength($chars, $channel);
+
+        try {
+            [$id, $media] = match ($channel) {
+                'threads' => $this->publishThreads($text, $image),
+                'x' => $this->publishX($text, $image),
+                default => throw new PublishException(PublishException::CREDENTIALS, 'channel ga didukung: ' . $channel),
+            };
+        } catch (PublishException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            throw new PublishException(PublishException::NETWORK, $e->getMessage());
+        }
+
+        return [
+            'channel' => $channel,
+            'id' => $id,
+            'chars' => $chars,
+            'limit' => $limit,
+            'media' => $media,
+            'ms' => (int) round((microtime(true) - $started) * 1000),
+        ];
+    }
+
+    public static function limit(string $channel): int
+    {
+        return $channel === 'x' ? 280 : 500;
     }
 
     public function imageUrl(string $image, string $baseUrl): ?string
@@ -29,11 +58,11 @@ final class Publisher
         if (str_starts_with($image, 'upload:')) {
             $key = substr($image, 7);
             if ($this->store->uploadFile($key) === null) {
-                return null;
+                throw new PublishException(PublishException::VALIDATION, 'gambar yang ditautkan udah ga ada di server, upload ulang atau kosongin');
             }
             $base = rtrim($this->store->setting('base_url', '') ?: $baseUrl, '/');
             if ($base === '') {
-                throw new RuntimeException('isi base URL di Pengaturan dulu, Threads butuh link gambar publik');
+                throw new PublishException(PublishException::CREDENTIALS, 'isi base URL di Pengaturan dulu, Threads butuh link gambar publik');
             }
 
             return $base . '/scheduler.php?r=pimg&k=' . rawurlencode($key);
@@ -42,36 +71,38 @@ final class Publisher
         return $image;
     }
 
-    private function sendThreads(string $text, string $image): string
+    /** @return array{0:string,1:string} */
+    private function publishThreads(string $text, string $image): array
     {
         $settings = $this->store->channel('threads');
-        $userId = (string) ($settings['user_id'] ?? '');
+        $userId = trim((string) ($settings['user_id'] ?? ''));
         if ($userId === '') {
-            throw new RuntimeException('threads: user id belum diisi di Pengaturan');
+            throw new PublishException(PublishException::CREDENTIALS, 'user id threads belum keisi, klik Tes Threads di Pengaturan');
         }
 
-        $token = (string) ($settings['access_token'] ?? '');
+        $token = trim((string) ($settings['access_token'] ?? ''));
         if ($token === '') {
-            throw new RuntimeException('threads: access token kosong, isi di Pengaturan lalu tes koneksi');
+            throw new PublishException(PublishException::CREDENTIALS, 'access token threads kosong, isi di Pengaturan');
         }
 
-        $this->assertLength($text, 'threads');
         $url = $this->imageUrl($image, (string) $this->store->setting('base_url', ''));
+        $media = $url === null ? '' : $this->mediaLabel($image);
 
-        return $this->threads->publish($userId, $token, $text, $url);
+        return [$this->threads->publish($userId, $token, $text, $url), $media];
     }
 
-    private function sendX(string $text, string $image): string
+    /** @return array{0:string,1:string} */
+    private function publishX(string $text, string $image): array
     {
         $settings = $this->store->channel('x');
-        $bearer = (string) ($settings['oauth2_access_token'] ?? '');
+        $bearer = trim((string) ($settings['oauth2_access_token'] ?? ''));
         $oauth1 = !empty($settings['consumer_key'])
             && !empty($settings['consumer_secret'])
             && !empty($settings['access_token'])
             && !empty($settings['access_token_secret']);
 
         if ($bearer === '' && !$oauth1) {
-            throw new RuntimeException('x: isi OAuth 2.0 access token, atau lengkapi 4 kunci OAuth 1.0a di Pengaturan');
+            throw new PublishException(PublishException::CREDENTIALS, 'x: isi OAuth 2.0 access token, atau lengkapi 4 kunci OAuth 1.0a di Pengaturan');
         }
 
         if ($bearer !== '') {
@@ -88,15 +119,17 @@ final class Publisher
             $bearer === '' ? null : $bearer,
         );
 
-        $this->assertLength($text, 'x');
-
-        // gambar cuma bisa lewat OAuth 1.0a, dan app baru ga punya opsi itu
-        $image = null;
+        // media X cuma jalan lewat OAuth 1.0a, app baru ga punya opsi itu
+        $binary = null;
+        $media = '';
         if ($oauth1 && !empty($settings['post_media']) && $image !== '') {
-            $image = $this->fetchImageBytes($image);
+            $binary = $this->fetchImageBytes($image);
+            if ($binary !== null) {
+                $media = self::humanBytes(strlen($binary));
+            }
         }
 
-        return $client->tweet($text, $image);
+        return [$client->tweet($text, $binary), $media];
     }
 
     private function fetchImageBytes(string $image): ?string
@@ -160,15 +193,32 @@ final class Publisher
         }
     }
 
-    private function assertLength(string $text, string $channel): void
+    private function mediaLabel(string $image): string
     {
-        $limit = $channel === 'x' ? 280 : 500;
-        $length = Str::len($text);
-        if ($length > $limit) {
-            throw new RuntimeException(sprintf(
-                '%s: teks %d char, batasnya %d. pendekin dulu di panel',
-                $channel,
-                $length,
+        if (str_starts_with($image, 'upload:')) {
+            $path = $this->store->uploadFile(substr($image, 7));
+
+            return $path === null ? 'gambar' : self::humanBytes((int) filesize($path));
+        }
+
+        return 'gambar dari url';
+    }
+
+    private static function humanBytes(int $bytes): string
+    {
+        return $bytes >= 1048576
+            ? number_format($bytes / 1048576, 1, ',', '.') . ' MB'
+            : number_format(max(1, (int) round($bytes / 1024)), 0, ',', '.') . ' KB';
+    }
+
+    private function assertLength(int $chars, string $channel): void
+    {
+        $limit = self::limit($channel);
+        if ($chars > $limit) {
+            throw new PublishException(PublishException::VALIDATION, sprintf(
+                'teks %d char, batas %s %d char. pendekin dulu di panel',
+                $chars,
+                strtoupper($channel),
                 $limit
             ));
         }

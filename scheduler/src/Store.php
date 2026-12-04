@@ -360,6 +360,9 @@ final class Store
                 'paused' => false,
                 'telegram_bot_token' => '',
                 'telegram_chat_id' => '',
+                'telegram_notify_success' => true,
+                'telegram_notify_failure' => true,
+                'telegram_mode' => 'detail',
                 'channels' => [
                     'threads' => [
                         'enabled' => true,

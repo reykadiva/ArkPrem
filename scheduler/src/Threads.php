@@ -25,7 +25,7 @@ final class Threads
         $this->assertOk($created, 'bikin container');
         $creationId = $created['json']['id'] ?? null;
         if ($creationId === null) {
-            throw new RuntimeException('container ga balikin id: ' . $created['body']);
+            throw new PublishException(PublishException::API, 'container ga balikin id', (string) $created['body']);
         }
 
         $this->awaitContainer($userId, $token, (string) $creationId, $timeout);
@@ -36,7 +36,7 @@ final class Threads
         $this->assertOk($published, 'publish container');
         $id = $published['json']['id'] ?? null;
         if ($id === null) {
-            throw new RuntimeException('publish ga balikin id: ' . $published['body']);
+            throw new PublishException(PublishException::API, 'publish ga balikin id', (string) $published['body']);
         }
 
         return (string) $id;
@@ -85,8 +85,8 @@ final class Threads
                 return;
             }
             if ($phase === 'ERROR' || $phase === 'EXPIRED') {
-                $message = $status['json']['error_message'] ?? $phase;
-                throw new RuntimeException('container gagal: ' . $message);
+                $message = (string) ($status['json']['error_message'] ?? $phase);
+                throw new PublishException(PublishException::API, 'container ' . $phase . ' di threads', $message);
             }
             sleep(3);
         }
@@ -97,7 +97,12 @@ final class Threads
         if ($response['status'] >= 200 && $response['status'] < 300) {
             return;
         }
-        $detail = $response['json']['error']['message'] ?? $response['body'];
-        throw new RuntimeException(sprintf('threads %s http %d: %s', $stage, $response['status'], $detail));
+        $detail = (string) ($response['json']['error']['message'] ?? $response['body']);
+        throw new PublishException(
+            PublishException::API,
+            sprintf('threads gagal di tahap %s', $stage),
+            $detail,
+            $response['status']
+        );
     }
 }

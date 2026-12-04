@@ -38,13 +38,13 @@ final class X
         ]);
 
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            $detail = $response['json']['detail'] ?? $response['json']['title'] ?? $response['body'];
-            throw new RuntimeException(sprintf('x tweet http %d: %s', $response['status'], $detail));
+            $detail = (string) ($response['json']['detail'] ?? $response['json']['title'] ?? $response['body']);
+            throw new PublishException(PublishException::API, 'x nolak tweet', $detail, $response['status']);
         }
 
         $id = $response['json']['data']['id'] ?? null;
         if ($id === null) {
-            throw new RuntimeException('x ga balikin tweet id: ' . $response['body']);
+            throw new PublishException(PublishException::API, 'x ga balikin tweet id', (string) $response['body']);
         }
 
         return (string) $id;
@@ -62,8 +62,8 @@ final class X
         ]);
 
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            $detail = $response['json']['detail'] ?? $response['json']['title'] ?? $response['body'];
-            throw new RuntimeException(sprintf('x cek kredensial http %d: %s', $response['status'], $detail));
+            $detail = (string) ($response['json']['detail'] ?? $response['json']['title'] ?? $response['body']);
+            throw new PublishException(PublishException::API, 'x nolak kredensial', $detail, $response['status']);
         }
 
         return [
@@ -90,8 +90,8 @@ final class X
         ]);
 
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            $detail = $response['json']['error_description'] ?? $response['json']['error'] ?? $response['body'];
-            throw new RuntimeException(sprintf('refresh oauth2 http %d: %s', $response['status'], $detail));
+            $detail = (string) ($response['json']['error_description'] ?? $response['json']['error'] ?? $response['body']);
+            throw new PublishException(PublishException::CREDENTIALS, 'refresh oauth2 x ditolak', $detail, $response['status']);
         }
 
         return [

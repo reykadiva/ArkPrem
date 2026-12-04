@@ -84,7 +84,7 @@ Konsekuensi OAuth 2.0: upload gambar ke X belum bisa, karena endpoint media X ma
 
 - **tombol jeda semua** di Dasbor menghentikan seluruh jadwal tanpa menyentuh cron. cron tetap jalan tiap 5 menit, cuma ga ngirim apa pun. klik lagi buat lanjut.
 - **halaman Log** nampilin isi `storage/logs` dari panel, lengkap dengan filter "hanya masalah" biar baris gagal langsung kelihatan.
-- **notifikasi Telegram** ngirim pesan kalau ada kiriman gagal. isi bot token dan chat id di Pengaturan, lalu klik Kirim tes buat mastiin jalurnya nyambung.
+- **notifikasi Telegram** ngabarin tiap kiriman, berhasil maupun gagal, lengkap dengan validasi dan alasannya. isi bot token dan chat id di Pengaturan, lalu klik Kirim tes buat lihat dua contoh formatnya.
 - **jam bentrok berarti numpuk.** Kalau tiga template semuanya jam 09:00, ketiganya posting di menit yang sama. Geser jam atau gedein jeda.
 - **batas karakter beda per channel.** Threads 500, X 280. Panel nolak nyimpen kalau kelebihan, ga motong teks diam-diam.
 - **gambar Threads harus publik.** Upload lewat panel aman, asal base URL di Pengaturan bener, karena Threads ngambil gambarnya dari URL itu.
@@ -97,10 +97,28 @@ Konsekuensi OAuth 2.0: upload gambar ke X belum bisa, karena endpoint media X ma
 php scheduler/bin/post.php --dry-run          # lihat apa yang bakal dikirim, tanpa network
 php scheduler/bin/post.php --dry-run --force  # abaikan jam, tampilkan semua template
 php scheduler/bin/post.php --force --simulate # uji alur kirim tanpa nyentuh API
+php scheduler/bin/post.php --no-notify        # jalan tanpa ngirim notifikasi
 php scheduler/bin/post.php --id=tpl_xxxx      # kirim satu template saja, ikut jamnya
 php scheduler/bin/preview.php --count=3       # jadwal berikutnya per template
+php scheduler/bin/telegram-preview.php        # lihat contoh pesan notifikasi di terminal
 php scheduler/bin/refresh-token.php           # refresh token Threads manual
 ```
+
+## notifikasi telegram
+
+Tiga kolom di Pengaturan: bot token, chat id, dan bentuk laporan. Token dari `@BotFather`, chat id dari `api.telegram.org/bot<token>/getUpdates` setelah lo kirim `/start` ke botnya.
+
+**pesan berhasil** nyebut template, jam jadwal, posisi teks di rotasi, panjang teks terhadap batas channel, ukuran gambar, id post, dan durasi kirim.
+
+**pesan gagal** nyebut hal yang sama plus tahap yang bikin gagal (`validasi`, `kredensial`, `api`, `jaringan`), alasan singkat, kode HTTP kalau ada, dan potongan respons API-nya. Jadi kalau Threads nolak, keliatan persis penolakannya, ga cuma "gagal".
+
+**bentuk laporan** ada dua. `detail` ngirim satu pesan per kiriman, jadi sekitar 8 pesan sehari buat 4 jadwal di 2 platform. `ringkas` ngumpulin satu putaran cron jadi satu pesan berisi daftar terkirim dan gagal, sekitar 4 pesan sehari.
+
+Dua checkbox di atasnya bisa matiin notifikasi sukses atau gagal sendiri-sendiri. Kalau yang dicari cuma alarm, matiin yang sukses.
+
+Notifikasi juga dipakai buat laporan fatal: kalau `bin/post.php` mati di tengah jalan, pesannya masuk ke telegram, bukan cuma ke log.
+
+`bin/telegram-preview.php` nampilin contoh dua format itu di terminal tanpa ngirim apa pun. berguna kalau mau ngedit kata-katanya.
 
 ## keamanan
 
