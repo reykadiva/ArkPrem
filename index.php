@@ -51,7 +51,7 @@ if(isset($_POST['action']) && $_POST['action'] == 'check_coupon') {
 }
 
 // ============================================================
-// 1. PENGATURAN & LACAK PESANAN
+// 1. PENGATURAN WEB
 // ============================================================
 $settings = ark_settings(true);
 $web_name = ark_setting('web_name', 'ArkPrem');
@@ -64,23 +64,6 @@ $join_wa_link = ark_wa_link(ark_wa_fill(
     ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM_TEMPLATE),
     ['web_name' => $web_name]
 ));
-
-$error_msg = null;
-if(isset($_GET['search_invoice'])) {
-    $inv = mysqli_real_escape_string($conn, trim((string)$_GET['search_invoice']));
-    $scope = $is_reseller
-        ? "AND reseller_id='$reseller_id'"
-        : "AND (reseller_id IS NULL OR role_type='buyer')";
-    $q_inv = mysqli_query($conn, "SELECT trx_local FROM transactions WHERE (trx_local = '$inv' OR target_wa = '$inv') $scope ORDER BY id DESC LIMIT 1");
-    $data = $q_inv ? mysqli_fetch_assoc($q_inv) : null;
-
-    if($data) {
-        header("Location: pay.php?trx=" . urlencode($data['trx_local']));
-        exit;
-    } else {
-        $error_msg = "Pesanan tidak ditemukan. Mohon periksa kembali Order ID atau nomor WhatsApp yang dipakai saat order.";
-    }
-}
 
 // ============================================================
 // 2. DATA HARGA LOKAL & HIT API PUSAT
@@ -442,10 +425,9 @@ uasort($library, function($a, $b) {
                     <?php endif; ?>
                 </p>
 
-                <!-- Dual-Bar: Cari Layanan & Lacak ID Invoice -->
+                <!-- Bar: Cari Layanan -->
                 <div class="mt-6 sm:mt-8 max-w-3xl mx-auto px-2">
-                    <div class="bg-[#1E1E20] border border-[#323236] rounded-2xl shadow-xl p-2 sm:p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                        <!-- Sisi Kiri (Lebih Lebar): Input Pencarian Layanan / Produk -->
+                    <div class="bg-[#1E1E20] border border-[#323236] rounded-2xl shadow-xl p-2 sm:p-2.5 flex items-center gap-2">
                         <div class="flex-1 relative flex items-center min-w-0">
                             <span class="absolute left-3.5 text-gray-400 text-xs sm:text-sm pointer-events-none">
                                 <i class="fa-solid fa-magnifying-glass"></i>
@@ -460,26 +442,6 @@ uasort($library, function($a, $b) {
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
-
-                        <!-- Garis Pemisah: Vertikal di Desktop, Horizontal di Layar Mobile -->
-                        <div class="hidden sm:block w-px h-8 bg-[#323236] my-auto mx-1 shrink-0"></div>
-                        <div class="sm:hidden w-full h-px bg-[#323236]"></div>
-
-                        <!-- Sisi Kanan: Input Langsung Lacak Pesanan via ID Invoice -->
-                        <form action="index.php" method="GET" class="w-full sm:w-auto sm:min-w-[270px] lg:min-w-[300px] flex items-center gap-2 relative pl-1 sm:pl-0">
-                            <span class="text-gray-400 text-xs sm:text-sm pointer-events-none pl-2 sm:pl-1">
-                                <i class="fa-solid fa-receipt"></i>
-                            </span>
-                            <input type="text" name="search_invoice" required 
-                                   placeholder="Cek ID Invoice..." 
-                                   autocomplete="off"
-                                   class="w-full h-11 bg-transparent border-0 px-2 text-xs sm:text-sm font-medium placeholder-gray-500 text-white focus:outline-none">
-                            <button type="submit" 
-                                    class="h-9 px-3.5 rounded-xl bg-white hover:bg-gray-200 text-[#121212] font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 shrink-0 active:scale-95">
-                                <span>Cek</span>
-                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                            </button>
-                        </form>
                     </div>
                 </div>
             </div>
@@ -738,51 +700,6 @@ uasort($library, function($a, $b) {
         </div>
     </div>
     <?php endif; ?>
-
-    <!-- Invoice Tracking Modal -->
-    <div id="trackModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
-        <div class="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" id="trackModalBackdrop" onclick="closeTrackModal()"></div>
-        <div class="fixed inset-0 flex items-center justify-center p-4">
-            <div class="bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden transition-all" id="trackModalPanel">
-                <!-- Header -->
-                <div class="p-4 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-card">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl bg-deepTeal/10 text-deepTeal dark:bg-white/10 dark:text-white flex items-center justify-center text-sm">
-                            <i class="fa-solid fa-receipt"></i>
-                        </div>
-                        <div>
-                            <h2 class="text-sm sm:text-base font-bold text-charcoal dark:text-white leading-tight">Lacak Status Pesanan</h2>
-                            <span class="text-[10px] text-gray-500 dark:text-[#A1A1AA]">Cek status pembayaran & data akun</span>
-                        </div>
-                    </div>
-                    <button type="button" onclick="closeTrackModal()" class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-darkSlate-border hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 dark:text-gray-300 flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-xmark text-sm"></i>
-                    </button>
-                </div>
-                <!-- Body -->
-                <div class="p-5">
-                    <form action="" method="GET">
-                        <label class="block text-xs font-bold text-charcoal dark:text-white mb-2">
-                            Order ID atau Nomor WhatsApp
-                        </label>
-                        <div class="relative mb-4">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">
-                                <i class="fa-solid fa-magnifying-glass"></i>
-                            </span>
-                            <input type="text" name="search_invoice" required 
-                                   placeholder="Contoh: TRX-123456789 atau 0812xxxx" 
-                                   class="w-full h-11 bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-9 pr-3.5 text-xs sm:text-sm font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
-                        </div>
-                        <button type="submit" 
-                                class="w-full h-11 rounded-xl bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] active:scale-[0.99] text-xs sm:text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                            <span>Cari Pesanan</span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- Product Selection Modal -->
     <div id="productModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
@@ -1453,35 +1370,8 @@ uasort($library, function($a, $b) {
         </div>
     </footer>
 
-    <?php if($error_msg): ?>
-    <script>
-        Swal.fire({
-            icon: 'error',
-            title: 'Pesanan Tidak Ditemukan',
-            text: '<?= htmlspecialchars($error_msg, ENT_QUOTES) ?>',
-            confirmButtonColor: '#0E9594'
-        });
-    </script>
-    <?php endif; ?>
-
     <!-- Scripts: Modal & AJAX -->
     <script>
-        // Lacak Pesanan Modal Toggle
-        const trackModal = document.getElementById('trackModal');
-        function openTrackModal() {
-            if (trackModal) {
-                trackModal.classList.remove('hidden');
-                document.body.style.overflow = 'hidden';
-                const input = trackModal.querySelector('input[name="search_invoice"]');
-                if (input) setTimeout(() => input.focus(), 60);
-            }
-        }
-        function closeTrackModal() {
-            if (trackModal) {
-                trackModal.classList.add('hidden');
-                document.body.style.overflow = '';
-            }
-        }
 
         // Real-time Service Search & Catalog Filter
         let currentSearchQuery = '';
