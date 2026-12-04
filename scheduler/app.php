@@ -31,7 +31,7 @@ function csrf_ok(): bool
         && hash_equals((string) $_SESSION['csrf'], (string) $_POST['csrf']);
 }
 
-function go(string $route, string $extra = ''): never
+function go(string $route, string $extra = ''): void
 {
     header('Location: ?r=' . urlencode($route) . $extra);
     exit;

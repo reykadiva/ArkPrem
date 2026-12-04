@@ -1,3 +1,9 @@
 # Folder aplikasi scheduler. Ga ada yang boleh diakses langsung dari web,
 # entry-nya scheduler.php yang ada di luar folder ini.
-Require all denied
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
