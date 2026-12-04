@@ -67,7 +67,11 @@ Kalau hosting pakai PHP native, ganti jadi `/usr/local/bin/php`.
 
 **Threads.** Bikin app di `developers.facebook.com`, tambahin produk Threads API, ambil long lived access token. Tempel di Pengaturan, klik Tes Threads.
 
-**X.** Butuh 4 nilai: consumer key, consumer secret, access token, access token secret. Tier free X sempit, jadi nyalain channel X cuma kalau memang perlu.
+**X.** App yang dibikin setelah 1 Desember 2026 cuma dapet OAuth 2.0, OAuth 1.0a ditutup. Jadi yang dibutuhin: OAuth 2.0 Client ID, Client Secret, access token, dan refresh token, semuanya dari tab Keys and tokens. Access token X cuma hidup 2 jam, scheduler memperbaruinya sendiri sebelum kirim dan menyimpan token hasil rotasi.
+
+Kalau app lo masih app lama yang punya OAuth 1.0a, isi 4 kunci OAuth 1.0a aja, itu ga pernah kedaluwarsa dan bisa upload gambar. Dua mode ini bisa dipakai bergantian.
+
+Konsekuensi OAuth 2.0: upload gambar ke X belum bisa, karena endpoint media X masih OAuth 1.0a. Teks jalan normal.
 
 ## yang perlu diingat
 
