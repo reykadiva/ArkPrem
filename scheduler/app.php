@@ -1,0 +1,327 @@
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/src/bootstrap.php';
+
+$store = new Store();
+date_default_timezone_set((string) $store->setting('timezone', 'Asia/Jakarta'));
+
+session_set_cookie_params([
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure' => !empty($_SERVER['HTTPS']),
+]);
+session_name('arkprem_scheduler');
+session_start();
+
+require __DIR__ . '/views.php';
+
+function csrf(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    }
+
+    return $_SESSION['csrf'];
+}
+
+function csrf_ok(): bool
+{
+    return isset($_POST['csrf'], $_SESSION['csrf'])
+        && hash_equals((string) $_SESSION['csrf'], (string) $_POST['csrf']);
+}
+
+function go(string $route, string $extra = ''): never
+{
+    header('Location: ?r=' . urlencode($route) . $extra);
+    exit;
+}
+
+function flash(string $type, string $text): void
+{
+    $_SESSION['flash'] = ['type' => $type, 'text' => $text];
+}
+
+function ago(string $iso): string
+{
+    if ($iso === '') {
+        return 'belum pernah';
+    }
+    $diff = time() - (int) strtotime($iso);
+    if ($diff < 60) {
+        return $diff . ' detik lalu';
+    }
+    if ($diff < 3600) {
+        return intdiv($diff, 60) . ' menit lalu';
+    }
+    if ($diff < 86400) {
+        return intdiv($diff, 3600) . ' jam lalu';
+    }
+
+    return intdiv($diff, 86400) . ' hari lalu';
+}
+
+$route = (string) ($_GET['r'] ?? 'dashboard');
+$authed = !empty($_SESSION['authed']);
+$needsSetup = $store->passwordHash() === '';
+
+if ($route === 'asset') {
+    $assets = ['app.css' => 'text/css; charset=utf-8', 'app.js' => 'application/javascript; charset=utf-8'];
+    $name = basename((string) ($_GET['f'] ?? ''));
+    $file = __DIR__ . '/assets/' . $name;
+    if (!isset($assets[$name]) || !is_file($file)) {
+        http_response_code(404);
+        exit('not found');
+    }
+    header('Content-Type: ' . $assets[$name]);
+    header('Cache-Control: public, max-age=3600');
+    readfile($file);
+    exit;
+}
+
+if ($route === 'pimg') {    $path = $store->uploadFile((string) ($_GET['k'] ?? ''));
+    if ($path === null) {
+        http_response_code(404);
+        exit('not found');
+    }
+    $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+    $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp', 'gif' => 'image/gif'][$ext]
+        ?? 'application/octet-stream';
+    header('Content-Type: ' . $mime);
+    header('Cache-Control: public, max-age=86400');
+    readfile($path);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = (string) ($_POST['do'] ?? '');
+
+    if ($action === 'setup' && $needsSetup) {
+        if (!csrf_ok()) {
+            flash('bad', 'form kedaluwarsa, coba lagi');
+            go('setup');
+        }
+        $password = (string) ($_POST['password'] ?? '');
+        if (Str::len($password) < 8) {
+            flash('bad', 'password minimal 8 karakter');
+            go('setup');
+        }
+        $store->setPasswordHash(password_hash($password, PASSWORD_DEFAULT));
+        $store->save();
+        $_SESSION['authed'] = true;
+        flash('ok', 'password tersimpan. panel siap dipakai');
+        go('dashboard');
+    }
+
+    if ($action === 'login') {
+        $fails = (int) ($_SESSION['fails'] ?? 0);
+        $blockedUntil = (int) ($_SESSION['blocked_until'] ?? 0);
+        if ($blockedUntil > time()) {
+            flash('bad', 'kebanyakan percobaan. coba lagi dalam ' . ceil(($blockedUntil - time()) / 60) . ' menit');
+            go('login');
+        }
+        if (password_verify((string) ($_POST['password'] ?? ''), $store->passwordHash())) {
+            session_regenerate_id(true);
+            $_SESSION['authed'] = true;
+            unset($_SESSION['fails'], $_SESSION['blocked_until']);
+            go('dashboard');
+        }
+        $_SESSION['fails'] = $fails + 1;
+        if ($fails + 1 >= 7) {
+            $_SESSION['blocked_until'] = time() + 300;
+        }
+        flash('bad', 'password salah');
+        go('login');
+    }
+
+    if ($action === 'logout') {
+        session_destroy();
+        go('login');
+    }
+
+    if (!$authed || $needsSetup || !csrf_ok()) {
+        flash('bad', 'sesi habis, login ulang');
+        go('login');
+    }
+
+    try {
+        switch ($action) {
+            case 'template-save':
+                $image = trim((string) ($_POST['image'] ?? ''));
+                $uploaded = handleUpload($store);
+                if ($uploaded !== '') {
+                    $image = $uploaded;
+                }
+                if (isset($_POST['image_clear'])) {
+                    $image = '';
+                }
+                $saved = $store->saveTemplate([
+                    'id' => (string) ($_POST['id'] ?? ''),
+                    'name' => $_POST['name'] ?? '',
+                    'body' => $_POST['body'] ?? '',
+                    'channels' => $_POST['channels'] ?? [],
+                    'image' => $image,
+                    'slot' => $_POST['slot'] ?? '09:00',
+                    'every_days' => $_POST['every_days'] ?? 1,
+                    'start_date' => $_POST['start_date'] ?? date('Y-m-d'),
+                    'enabled' => !empty($_POST['enabled']),
+                ]);
+                $store->save();
+                flash('ok', 'template disimpan: ' . $saved['name']);
+                go('templates');
+
+            case 'template-delete':
+                $store->deleteTemplate((string) ($_POST['id'] ?? ''));
+                $store->save();
+                flash('ok', 'template dihapus');
+                go('templates');
+
+            case 'template-toggle':
+                $store->toggleTemplate((string) ($_POST['id'] ?? ''));
+                $store->save();
+                go('templates');
+
+            case 'template-duplicate':
+                $store->duplicateTemplate((string) ($_POST['id'] ?? ''));
+                $store->save();
+                flash('ok', 'template diduplikat');
+                go('templates');
+
+            case 'settings-save':
+                $patch = [
+                    'timezone' => (string) ($_POST['timezone'] ?? 'Asia/Jakarta'),
+                    'grace_minutes' => max(5, min(720, (int) ($_POST['grace_minutes'] ?? 90))),
+                    'base_url' => rtrim(trim((string) ($_POST['base_url'] ?? '')), '/'),
+                    'channels' => [
+                        'threads' => [
+                            'enabled' => !empty($_POST['threads_enabled']),
+                            'user_id' => trim((string) ($_POST['threads_user_id'] ?? '')),
+                            'access_token' => trim((string) ($_POST['threads_token'] ?? '')),
+                        ],
+                        'x' => [
+                            'enabled' => !empty($_POST['x_enabled']),
+                            'consumer_key' => trim((string) ($_POST['x_consumer_key'] ?? '')),
+                            'consumer_secret' => trim((string) ($_POST['x_consumer_secret'] ?? '')),
+                            'access_token' => trim((string) ($_POST['x_access_token'] ?? '')),
+                            'access_token_secret' => trim((string) ($_POST['x_access_secret'] ?? '')),
+                            'post_media' => !empty($_POST['x_media']),
+                            'api_base' => trim((string) ($_POST['x_api_base'] ?? '')) ?: 'https://api.x.com/2',
+                        ],
+                    ],
+                ];
+                $store->applySettings($patch);
+
+                $newPassword = (string) ($_POST['new_password'] ?? '');
+                if ($newPassword !== '') {
+                    if (Str::len($newPassword) < 8) {
+                        throw new RuntimeException('password baru minimal 8 karakter');
+                    }
+                    $store->setPasswordHash(password_hash($newPassword, PASSWORD_DEFAULT));
+                }
+
+                $store->save();
+                flash('ok', 'pengaturan disimpan');
+                go('settings');
+
+            case 'test-threads':
+                $token = trim((string) ($_POST['threads_token'] ?? ''));
+                $profile = (new Threads(new Http()))->profile($token);
+                if ($profile['id'] !== '') {
+                    $store->applySettings(['channels' => ['threads' => [
+                        'access_token' => $token,
+                        'user_id' => $profile['id'],
+                    ]]]);
+                    $store->save();
+                }
+                flash('ok', 'threads nyambung sebagai @' . $profile['username'] . ' (id ' . $profile['id'] . ')');
+                go('settings');
+
+            case 'test-x':
+                $client = new X(
+                    new Http(),
+                    trim((string) ($_POST['x_consumer_key'] ?? '')),
+                    trim((string) ($_POST['x_consumer_secret'] ?? '')),
+                    trim((string) ($_POST['x_access_token'] ?? '')),
+                    trim((string) ($_POST['x_access_secret'] ?? ''))
+                );
+                $me = $client->me();
+                flash('ok', 'x nyambung sebagai @' . $me['username']);
+                go('settings');
+
+            default:
+                flash('bad', 'aksi ga dikenal');
+                go('dashboard');
+        }
+    } catch (Throwable $e) {
+        flash('bad', $e->getMessage());
+        go($action === 'template-save' ? 'templates' : 'settings');
+    }
+}
+
+function handleUpload(Store $store): string
+{
+    $file = $_FILES['image_file'] ?? null;
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return '';
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('upload gagal, kode ' . $file['error']);
+    }
+    if ($file['size'] > 5 * 1024 * 1024) {
+        throw new RuntimeException('gambar lebih dari 5MB');
+    }
+
+    $info = @getimagesize($file['tmp_name']);
+    if ($info === false) {
+        throw new RuntimeException('file itu bukan gambar');
+    }
+
+    $ext = match ($info[2]) {
+        IMAGETYPE_JPEG => 'jpg',
+        IMAGETYPE_PNG => 'png',
+        IMAGETYPE_WEBP => 'webp',
+        IMAGETYPE_GIF => 'gif',
+        default => throw new RuntimeException('format gambar ga didukung, pakai jpg atau png'),
+    };
+
+    $dir = APP_ROOT . '/data/uploads';
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+
+    $key = bin2hex(random_bytes(12));
+    $name = $key . '.' . $ext;
+    if (!move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
+        throw new RuntimeException('ga bisa simpan gambar ke folder data/uploads');
+    }
+    $store->addUpload($key, $name);
+
+    return 'upload:' . $key;
+}
+
+if (!$authed) {
+    if ($needsSetup) {
+        renderSetup();
+        exit;
+    }
+    renderLogin();
+    exit;
+}
+
+switch ($route) {
+    case 'templates':
+        renderTemplates($store);
+        break;
+    case 'editor':
+        $id = (string) ($_GET['id'] ?? '');
+        renderEditor($store, $id === '' ? null : $store->template($id));
+        break;
+    case 'history':
+        renderHistory($store);
+        break;
+    case 'settings':
+        renderSettings($store);
+        break;
+    default:
+        renderDashboard($store);
+}

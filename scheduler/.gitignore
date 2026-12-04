@@ -1,0 +1,5 @@
+# kredensial, riwayat kirim, gambar upload
+data/*
+!data/.htaccess
+storage/logs/*.log
+storage/run.lock

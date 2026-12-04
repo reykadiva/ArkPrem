@@ -1,0 +1,109 @@
+# arkprem scheduler
+
+Panel jadwal posting Threads dan X. PHP murni, data JSON, jalan lewat cron cPanel. Tanpa Docker, tanpa VPS, tanpa biaya bulanan.
+
+Alamatnya `https://arkprem.web.id/scheduler.php`, satu folder dengan site jadi ga perlu upload terpisah.
+
+## susunan file
+
+```
+web/
+  scheduler.php          entry, ini yang dibuka dari browser
+  scheduler/
+    app.php              router, login, semua aksi
+    views.php            tampilan
+    assets/              css dan js
+    src/                 store, jadwal, klien Threads dan X
+    bin/                 skrip CLI buat cron
+    templates/           contoh post, diimport sekali pas pertama jalan
+    data/                kredensial, riwayat, gambar upload (ga masuk git)
+    storage/             log cron
+```
+
+## cara kerjanya
+
+Satu template = satu jadwal yang berulang sendiri. Tiap template punya jam, jeda ulang dalam hari, tanggal mulai, teks, dan gambar sendiri. Ga ada urutan wajib.
+
+| template | jam | ulang tiap | artinya |
+|---|---|---|---|
+| promo order mandiri | 09:00 | 1 hari | tiap hari pagi |
+| reseller otomatis | 19:00 | 1 hari | tiap hari malam |
+| cara order | 12:30 | 3 hari | tiap tiga hari siang |
+
+Cron ngecek tiap 5 menit. Kalau jam sekarang lewat jam salah satu template dan belum pernah dikirim untuk tanggal itu, posting jalan. Kejadian yang sudah sukses dicatat di `data/store.json`, jadi ga dobel.
+
+## pasang
+
+1. Upload `scheduler.php` dan folder `scheduler/` ke `public_html`. Kalau site lo di-deploy dari folder `web/`, dua-duanya udah ada di tempat yang bener.
+2. Buka `https://arkprem.web.id/scheduler.php`. Kali pertama muncul form bikin password, minimal 8 karakter.
+3. Masuk ke Pengaturan, isi base URL (`https://arkprem.web.id`), lalu kredensial Threads.
+4. Tes koneksi. Kalau token hidup, user ID keisi otomatis.
+
+Folder `data/` wajib bisa ditulis PHP. Isinya kredensial, jadi dibikin ga bisa dibaca browser lewat `.htaccess` di dalamnya. Kalau hosting lo pakai nginx dan `.htaccess` diabaikan, pindahin folder `scheduler/` ke luar `public_html` lalu sesuaikan satu baris di `scheduler.php`:
+
+```php
+require '/home/USERNAME/scheduler/app.php';
+```
+
+## cron
+
+Dua baris, ganti `USERNAME` dan path PHP sesuai hosting:
+
+```
+*/5 * * * * /opt/cpanel/ea-php84/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/post.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
+0 3 * * 1 /opt/cpanel/ea-php84/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/refresh-token.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
+```
+
+Baris pertama ngecek jadwal tiap 5 menit. Baris kedua refresh token Threads tiap Senin jam 3 pagi, karena tokennya mati di hari ke-60.
+
+Cek path PHP dulu di terminal hosting:
+```
+php -v
+ls /opt/cpanel | grep ea-php
+```
+Kalau hosting pakai PHP native, ganti jadi `/usr/local/bin/php`.
+
+## kredensial
+
+**Threads.** Bikin app di `developers.facebook.com`, tambahin produk Threads API, ambil long lived access token. Tempel di Pengaturan, klik Tes Threads.
+
+**X.** Butuh 4 nilai: consumer key, consumer secret, access token, access token secret. Tier free X sempit, jadi nyalain channel X cuma kalau memang perlu.
+
+## yang perlu diingat
+
+- **jam bentrok berarti numpuk.** Kalau tiga template semuanya jam 09:00, ketiganya posting di menit yang sama. Geser jam atau gedein jeda.
+- **batas karakter beda per channel.** Threads 500, X 280. Panel nolak nyimpen kalau kelebihan, ga motong teks diam-diam.
+- **gambar Threads harus publik.** Upload lewat panel aman, asal base URL di Pengaturan bener, karena Threads ngambil gambarnya dari URL itu.
+- **toleransi telat** di Pengaturan mencegah jadwal jam 9 nongol jam 8 malam kalau hosting sempat ngadat.
+- cron cPanel minimal 5 menit, jadi jam posting paling presisi sekitar segitu.
+
+## perintah terminal
+
+```
+php scheduler/bin/post.php --dry-run          # lihat apa yang bakal dikirim, tanpa network
+php scheduler/bin/post.php --dry-run --force  # abaikan jam, tampilkan semua template
+php scheduler/bin/post.php --force --simulate # uji alur kirim tanpa nyentuh API
+php scheduler/bin/post.php --id=tpl_xxxx      # kirim satu template saja, ikut jamnya
+php scheduler/bin/preview.php --count=3       # jadwal berikutnya per template
+php scheduler/bin/refresh-token.php           # refresh token Threads manual
+```
+
+## keamanan
+
+- password panel di-hash bcrypt, sesi pakai cookie httponly dan same-site.
+- semua aksi POST pakai token CSRF, rate limit 7 percobaan sebelum dikunci 5 menit.
+- kredensial dan riwayat di `data/store.json`, permission 0600.
+- `data/` ditutup `.htaccess`, `data/uploads/` cuma bisa diakses lewat URL bertoken acak.
+- `.gitignore` di folder ini nahan `data/` dan log, jadi token ga ikut ke-commit.
+
+## kebutuhan server
+
+PHP 8.1 ke atas, ekstensi `curl`, `json`, `session`, `openssl`. Semua ada di paket standar cPanel.
+
+## catatan desain
+
+- tema gelap karena ini alat operasional yang dibuka malam hari dan ngikutin cPanel yang udah gelap.
+- aksen tunggal oranye, dipakai buat jam jadwal dan tombol utama, biar mata langsung nemu jadwal.
+- font sistem tanpa unduhan, biar ga ada request tambahan di hosting shared.
+- angka pakai tabular biar kolom jam rata.
+- tabel jadi kartu di layar sempit, bukan dipaksa scroll horizontal.

@@ -1,0 +1,3 @@
+# Folder aplikasi scheduler. Ga ada yang boleh diakses langsung dari web,
+# entry-nya scheduler.php yang ada di luar folder ini.
+Require all denied

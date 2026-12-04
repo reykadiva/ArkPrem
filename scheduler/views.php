@@ -1,0 +1,605 @@
+<?php
+declare(strict_types=1);
+
+function e(mixed $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function imageSrc(Store $store, string $image): string
+{
+    if ($image === '') {
+        return '';
+    }
+    if (str_starts_with($image, 'upload:')) {
+        return '?r=pimg&k=' . rawurlencode(substr($image, 7));
+    }
+
+    return $image;
+}
+
+function render(string $title, string $active, string $content): void
+{
+    $nav = [
+        'dashboard' => 'Dasbor',
+        'templates' => 'Template',
+        'history' => 'Riwayat',
+        'settings' => 'Pengaturan',
+    ];
+    $flash = $_SESSION['flash'] ?? null;
+    unset($_SESSION['flash']);
+    ?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($title) ?> - arkprem scheduler</title>
+<link rel="stylesheet" href="?r=asset&amp;f=app.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <span class="brand-mark">AS</span>
+        <span>arkprem scheduler</span>
+    </div>
+    <nav class="nav">
+        <?php foreach ($nav as $route => $label): ?>
+            <a href="?r=<?= e($route) ?>" class="<?= $active === $route ? 'on' : '' ?>" <?= $active === $route ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
+        <?php endforeach; ?>
+    </nav>
+    <form method="post" class="logout">
+        <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+        <input type="hidden" name="do" value="logout">
+        <button type="submit" class="btn btn-ghost">Keluar</button>
+    </form>
+</header>
+<main class="wrap">
+    <?php if (is_array($flash)): ?>
+        <p class="alert alert-<?= e($flash['type']) ?>" role="status"><?= e($flash['text']) ?></p>
+    <?php endif; ?>
+    <?= $content ?>
+</main>
+<script src="?r=asset&amp;f=app.js"></script>
+</body>
+</html>
+    <?php
+}
+
+function statusChips(Store $store): string
+{
+    $threads = $store->channel('threads');
+    $x = $store->channel('x');
+    $cron = (string) $store->setting('last_run', '');
+
+    $threadsOk = !empty($threads['enabled']) && (string) ($threads['access_token'] ?? '') !== '';
+    $xOk = !empty($x['enabled']) && (string) ($x['consumer_key'] ?? '') !== '';
+
+    $chips = [
+        [$threadsOk, 'Threads ' . ($threadsOk ? 'siap' : 'belum siap')],
+        [$xOk, 'X ' . ($xOk ? 'siap' : 'belum siap')],
+        [$cron !== '', 'Cron ' . ago($cron)],
+    ];
+
+    $html = '<div class="chips">';
+    foreach ($chips as [$ok, $label]) {
+        $html .= '<span class="chip"><i class="dot ' . ($ok ? 'ok' : 'off') . '" aria-hidden="true"></i>' . e($label) . '</span>';
+    }
+
+    return $html . '</div>';
+}
+
+function renderSetup(): void
+{
+    ob_start();
+    ?>
+    <section class="card narrow">
+        <h1>Bikin password panel</h1>
+        <p class="muted">Panel ini nyimpen token akun lo, jadi minimal 8 karakter. sekali set, cuma bisa diubah dari dalam panel.</p>
+        <form method="post">
+            <input type="hidden" name="do" value="setup">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <label class="field">
+                <span class="label">Password</span>
+                <input class="input" type="password" name="password" minlength="8" required autofocus>
+            </label>
+            <button class="btn btn-primary" type="submit">Simpan password</button>
+        </form>
+    </section>
+    <?php
+    render('Setup', 'setup', (string) ob_get_clean());
+}
+
+function renderLogin(): void
+{
+    ob_start();
+    ?>
+    <section class="card narrow">
+        <h1>Masuk</h1>
+        <p class="muted">Panel jadwal posting arkprem.</p>
+        <form method="post">
+            <input type="hidden" name="do" value="login">
+            <label class="field">
+                <span class="label">Password</span>
+                <input class="input" type="password" name="password" required autofocus>
+            </label>
+            <button class="btn btn-primary" type="submit">Masuk</button>
+        </form>
+    </section>
+    <?php
+    render('Masuk', 'login', (string) ob_get_clean());
+}
+
+function renderDashboard(Store $store): void
+{
+    $now = new DateTimeImmutable('now');
+    $templates = $store->templates();
+    $enabled = array_values(array_filter($templates, static fn (array $t): bool => $t['enabled']));
+
+    $upcoming = [];
+    foreach ($enabled as $template) {
+        foreach (Schedule::upcoming($template, $now, 3) as $when) {
+            $upcoming[] = ['when' => $when, 'template' => $template];
+        }
+    }
+    usort($upcoming, static fn (array $a, array $b): int => $a['when'] <=> $b['when']);
+    $upcoming = array_slice($upcoming, 0, 6);
+
+    $sent = $store->countSince(86400, true);
+    $failed = $store->countSince(86400, false);
+    $rows = $store->history(8);
+
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1>Dasbor</h1>
+            <p class="muted"><?= e($now->format('l, j F Y, H:i')) ?> WIB</p>
+        </div>
+        <?= statusChips($store) ?>
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <span class="stat-label">Template aktif</span>
+            <strong class="tab"><?= count($enabled) ?></strong>
+            <span class="muted">dari <?= count($templates) ?> template</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Terkirim 24 jam</span>
+            <strong class="tab"><?= $sent ?></strong>
+            <span class="muted">semua channel</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Gagal 24 jam</span>
+            <strong class="tab <?= $failed > 0 ? 'bad' : '' ?>"><?= $failed ?></strong>
+            <a href="?r=history">lihat riwayat</a>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Cron terakhir</span>
+            <strong class="small"><?= e(ago((string) $store->setting('last_run', ''))) ?></strong>
+            <span class="muted">jadwal dicek tiap 5 menit</span>
+        </div>
+    </div>
+
+    <div class="split">
+        <section class="card">
+            <div class="card-head">
+                <h2>Jadwal terdekat</h2>
+                <a href="?r=templates">atur template</a>
+            </div>
+            <?php if ($upcoming === []): ?>
+                <p class="empty">Belum ada template aktif. Bikin satu dulu di menu Template.</p>
+            <?php else: ?>
+                <ul class="timeline">
+                    <?php foreach ($upcoming as $item): ?>
+                        <li>
+                            <time class="tab" datetime="<?= e($item['when']->format('c')) ?>"><?= e($item['when']->format('d M H:i')) ?></time>
+                            <span><?= e($item['template']['name']) ?></span>
+                            <span class="muted"><?= e(implode(', ', $item['template']['channels'])) ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Terakhir dikirim</h2>
+                <a href="?r=history">semua</a>
+            </div>
+            <?php if ($rows === []): ?>
+                <p class="empty">Belum ada yang dikirim. Cron pertama akan ngisi baris ini.</p>
+            <?php else: ?>
+                <ul class="feed">
+                    <?php foreach ($rows as $row): ?>
+                        <li>
+                            <i class="dot <?= $row['ok'] ? 'ok' : 'bad' ?>" aria-hidden="true"></i>
+                            <span class="grow"><?= e($row['template_name']) ?> <span class="muted"><?= e($row['channel']) ?></span></span>
+                            <time class="tab muted" datetime="<?= e($row['at']) ?>"><?= e(date('d M H:i', (int) strtotime($row['at']))) ?></time>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </section>
+    </div>
+    <?php
+    render('Dasbor', 'dashboard', (string) ob_get_clean());
+}
+
+function renderTemplates(Store $store): void
+{
+    $now = new DateTimeImmutable('now');
+    $templates = $store->templates();
+
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1>Template</h1>
+            <p class="muted">Tiap template punya jam sendiri dan jeda ulang sendiri. ga ada urutan wajib.</p>
+        </div>
+        <a class="btn btn-primary" href="?r=editor">Template baru</a>
+    </div>
+
+    <?php if ($templates === []): ?>
+        <section class="card">
+            <p class="empty">Belum ada template. Klik Template baru buat nulis post pertama.</p>
+        </section>
+    <?php else: ?>
+        <div class="scroll">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Nama</th>
+                        <th>Jadwal</th>
+                        <th>Channel</th>
+                        <th>Posting berikutnya</th>
+                        <th class="right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($templates as $template): ?>
+                    <?php $next = Schedule::upcoming($template, $now, 1); ?>
+                    <tr>
+                        <td><i class="dot <?= $template['enabled'] ? 'ok' : 'off' ?>" aria-hidden="true"></i><span class="sr"><?= $template['enabled'] ? 'aktif' : 'nonaktif' ?></span></td>
+                        <td>
+                            <a href="?r=editor&amp;id=<?= e($template['id']) ?>"><?= e($template['name']) ?></a>
+                            <?php if ((string) ($template['image'] ?? '') !== ''): ?>
+                                <span class="tag">gambar</span>
+                            <?php endif; ?>
+                        </td>
+                        <td><?= e(Schedule::describe($template)) ?></td>
+                        <td class="muted"><?= e(implode(', ', $template['channels'])) ?></td>
+                        <td class="tab"><?= $next === [] ? 'selesai' : e($next[0]->format('d M H:i')) ?></td>
+                        <td class="right actions">
+                            <a class="btn btn-ghost small" href="?r=editor&amp;id=<?= e($template['id']) ?>">Ubah</a>
+                            <form method="post">
+                                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                                <input type="hidden" name="id" value="<?= e($template['id']) ?>">
+                                <input type="hidden" name="do" value="template-toggle">
+                                <button class="btn btn-ghost small" type="submit"><?= $template['enabled'] ? 'Matikan' : 'Nyalakan' ?></button>
+                            </form>
+                            <form method="post">
+                                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                                <input type="hidden" name="id" value="<?= e($template['id']) ?>">
+                                <input type="hidden" name="do" value="template-duplicate">
+                                <button class="btn btn-ghost small" type="submit">Duplikat</button>
+                            </form>
+                            <form method="post" data-confirm="Hapus template <?= e($template['name']) ?>? riwayat kirimnya tetap disimpan.">
+                                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                                <input type="hidden" name="id" value="<?= e($template['id']) ?>">
+                                <input type="hidden" name="do" value="template-delete">
+                                <button class="btn btn-danger small" type="submit">Hapus</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+    <?php
+    render('Template', 'templates', (string) ob_get_clean());
+}
+
+function renderEditor(Store $store, ?array $template): void
+{
+    $isNew = $template === null;
+    $template ??= [
+        'id' => '',
+        'name' => '',
+        'body' => '',
+        'channels' => ['threads'],
+        'image' => '',
+        'slot' => '09:00',
+        'every_days' => 1,
+        'start_date' => date('Y-m-d'),
+        'enabled' => true,
+    ];
+    $current = imageSrc($store, (string) $template['image']);
+
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1><?= $isNew ? 'Template baru' : 'Ubah template' ?></h1>
+            <p class="muted">Satu template bisa jalan berulang dengan jeda berapa hari pun.</p>
+        </div>
+        <a class="btn btn-ghost" href="?r=templates">Balik ke daftar</a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="split">
+        <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+        <input type="hidden" name="do" value="template-save">
+        <input type="hidden" name="id" value="<?= e($template['id']) ?>">
+
+        <section class="card">
+            <label class="field">
+                <span class="label">Nama template</span>
+                <input class="input" type="text" name="name" value="<?= e($template['name']) ?>" maxlength="60" required placeholder="promo order mandiri">
+            </label>
+
+            <label class="field">
+                <span class="label">Teks post</span>
+                <textarea class="input" name="body" rows="9" data-counter required placeholder="tulis caption-nya di sini"><?= e($template['body']) ?></textarea>
+                <span class="hint"><span data-count>0</span> char. Threads maks 500, X maks 280.</span>
+            </label>
+
+            <fieldset class="field">
+                <legend class="label">Channel</legend>
+                <label class="check">
+                    <input type="checkbox" name="channels[]" value="threads" <?= in_array('threads', $template['channels'], true) ? 'checked' : '' ?>>
+                    <span>Threads</span>
+                </label>
+                <label class="check">
+                    <input type="checkbox" name="channels[]" value="x" <?= in_array('x', $template['channels'], true) ? 'checked' : '' ?>>
+                    <span>X</span>
+                </label>
+            </fieldset>
+
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Jam posting</span>
+                    <input class="input tab" type="time" name="slot" value="<?= e($template['slot']) ?>" required>
+                </label>
+                <label class="field">
+                    <span class="label">Ulang tiap (hari)</span>
+                    <input class="input tab" type="number" name="every_days" min="1" max="365" value="<?= e($template['every_days']) ?>" required>
+                </label>
+                <label class="field">
+                    <span class="label">Mulai tanggal</span>
+                    <input class="input tab" type="date" name="start_date" value="<?= e($template['start_date']) ?>" required>
+                </label>
+            </div>
+
+            <label class="check">
+                <input type="checkbox" name="enabled" value="1" <?= $template['enabled'] ? 'checked' : '' ?>>
+                <span>Aktif, ikut dijadwalkan cron</span>
+            </label>
+
+            <button class="btn btn-primary" type="submit">Simpan template</button>
+        </section>
+
+        <section class="card">
+            <h2>Gambar</h2>
+            <p class="muted">Threads butuh gambar berupa URL publik, jadi hasil upload disajikan lewat panel ini. isi base URL di Pengaturan kalau domainnya beda.</p>
+
+            <?php if ($current !== ''): ?>
+                <img class="thumb" src="<?= e($current) ?>" alt="preview gambar template">
+                <label class="check">
+                    <input type="checkbox" name="image_clear" value="1">
+                    <span>Hapus gambar ini</span>
+                </label>
+            <?php endif; ?>
+
+            <label class="field">
+                <span class="label">URL gambar</span>
+                <input class="input" type="url" name="image" value="<?= e(str_starts_with((string) $template['image'], 'upload:') ? '' : $template['image']) ?>" placeholder="https://arkprem.web.id/img/promo.png">
+            </label>
+
+            <label class="field">
+                <span class="label">Atau upload file</span>
+                <input class="input" type="file" name="image_file" accept="image/png,image/jpeg,image/webp">
+                <span class="hint">JPG, PNG, WEBP. maks 5MB. upload menimpa URL di atas.</span>
+            </label>
+
+            <h2>Pratinjau</h2>
+            <div class="preview">
+                <div class="preview-head">
+                    <span class="avatar" aria-hidden="true">A</span>
+                    <span>arashieyyy</span>
+                </div>
+                <p class="preview-body" data-preview>tulis caption-nya di sini</p>
+                <?php if ($current !== ''): ?>
+                    <img src="<?= e($current) ?>" alt="">
+                <?php endif; ?>
+            </div>
+        </section>
+    </form>
+    <?php
+    render($isNew ? 'Template baru' : 'Ubah template', 'templates', (string) ob_get_clean());
+}
+
+function renderHistory(Store $store): void
+{
+    $rows = $store->history(120);
+    $sent = $store->countSince(86400, true);
+    $failed = $store->countSince(86400, false);
+
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1>Riwayat</h1>
+            <p class="muted"><?= $sent ?> sukses dan <?= $failed ?> gagal dalam 24 jam terakhir.</p>
+        </div>
+        <a class="btn btn-ghost" href="?r=history">Muat ulang</a>
+    </div>
+
+    <?php if ($rows === []): ?>
+        <section class="card">
+            <p class="empty">Belum ada kiriman. begitu cron jalan, tiap percobaan muncul di sini.</p>
+        </section>
+    <?php else: ?>
+        <div class="scroll">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>Template</th>
+                        <th>Channel</th>
+                        <th>Status</th>
+                        <th>Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($rows as $row): ?>
+                    <tr>
+                        <td class="tab"><?= e(date('d M H:i', (int) strtotime($row['at']))) ?></td>
+                        <td><?= e($row['template_name']) ?></td>
+                        <td class="muted"><?= e($row['channel']) ?></td>
+                        <td><i class="dot <?= $row['ok'] ? 'ok' : 'bad' ?>" aria-hidden="true"></i><?= $row['ok'] ? 'terkirim' : 'gagal' ?></td>
+                        <td class="muted wrap-text"><?= e($row['value']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+    <?php
+    render('Riwayat', 'history', (string) ob_get_clean());
+}
+
+function renderSettings(Store $store): void
+{
+    $threads = $store->channel('threads');
+    $x = $store->channel('x');
+    $zones = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Singapore', 'UTC'];
+
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1>Pengaturan</h1>
+            <p class="muted">Kredensial disimpan di data/store.json, di luar folder web.</p>
+        </div>
+    </div>
+
+    <form method="post" id="settings-form">
+        <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+        <input type="hidden" name="do" value="settings-save">
+
+        <section class="card">
+            <h2>Umum</h2>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Zona waktu</span>
+                    <select class="input" name="timezone">
+                        <?php foreach ($zones as $zone): ?>
+                            <option value="<?= e($zone) ?>" <?= $store->setting('timezone') === $zone ? 'selected' : '' ?>><?= e($zone) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="label">Toleransi telat (menit)</span>
+                    <input class="input tab" type="number" name="grace_minutes" min="5" max="720" value="<?= e($store->setting('grace_minutes')) ?>">
+                    <span class="hint">lewat dari ini, jadwal dilewati bukan dikirim telat.</span>
+                </label>
+            </div>
+            <label class="field">
+                <span class="label">Base URL</span>
+                <input class="input" type="url" name="base_url" value="<?= e($store->setting('base_url')) ?>" placeholder="https://arkprem.web.id">
+                <span class="hint">dipakai buat bikin URL gambar hasil upload. contoh: https://arkprem.web.id/scheduler.php</span>
+            </label>
+        </section>
+
+        <section class="card">
+            <h2>Threads</h2>
+            <label class="check">
+                <input type="checkbox" name="threads_enabled" value="1" <?= !empty($threads['enabled']) ? 'checked' : '' ?>>
+                <span>Kirim ke Threads</span>
+            </label>
+            <label class="field">
+                <span class="label">User ID</span>
+                <input class="input tab" type="text" name="threads_user_id" value="<?= e($threads['user_id'] ?? '') ?>" placeholder="17841400000000000">
+                <span class="hint">terisi otomatis waktu tes koneksi berhasil.</span>
+            </label>
+            <label class="field">
+                <span class="label">Access token</span>
+                <input class="input" type="password" name="threads_token" value="<?= e($threads['access_token'] ?? '') ?>" placeholder="THAA...">
+                <span class="hint">token long lived berlaku 60 hari, cron mingguan yang memperbarui.</span>
+            </label>
+        </section>
+
+        <section class="card">
+            <h2>X</h2>
+            <label class="check">
+                <input type="checkbox" name="x_enabled" value="1" <?= !empty($x['enabled']) ? 'checked' : '' ?>>
+                <span>Kirim ke X</span>
+            </label>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Consumer key</span>
+                    <input class="input" type="text" name="x_consumer_key" value="<?= e($x['consumer_key'] ?? '') ?>">
+                </label>
+                <label class="field">
+                    <span class="label">Consumer secret</span>
+                    <input class="input" type="password" name="x_consumer_secret" value="<?= e($x['consumer_secret'] ?? '') ?>">
+                </label>
+            </div>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Access token</span>
+                    <input class="input" type="text" name="x_access_token" value="<?= e($x['access_token'] ?? '') ?>">
+                </label>
+                <label class="field">
+                    <span class="label">Access token secret</span>
+                    <input class="input" type="password" name="x_access_secret" value="<?= e($x['access_token_secret'] ?? '') ?>">
+                </label>
+            </div>
+            <label class="check">
+                <input type="checkbox" name="x_media" value="1" <?= !empty($x['post_media']) ? 'checked' : '' ?>>
+                <span>Upload gambar ke X (bisa ditolak di tier free)</span>
+            </label>
+        </section>
+
+        <section class="card">
+            <h2>Keamanan</h2>
+            <label class="field">
+                <span class="label">Password baru</span>
+                <input class="input" type="password" name="new_password" minlength="8" placeholder="kosongin kalau ga mau ganti">
+            </label>
+        </section>
+
+        <div class="save-bar">
+            <button class="btn btn-primary" type="submit">Simpan pengaturan</button>
+        </div>
+    </form>
+
+    <div class="split">
+        <form method="post" class="card">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="test-threads">
+            <input type="hidden" name="threads_token" value="<?= e($threads['access_token'] ?? '') ?>" data-mirror="threads_token">
+            <h2>Tes koneksi Threads</h2>
+            <p class="muted">Nembak API sekarang. kalau token masih hidup, user id lo ikut keisi otomatis.</p>
+            <button class="btn" type="submit" <?= (string) ($threads['access_token'] ?? '') === '' ? 'disabled' : '' ?>>Tes Threads</button>
+        </form>
+
+        <form method="post" class="card">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="test-x">
+            <input type="hidden" name="x_consumer_key" value="<?= e($x['consumer_key'] ?? '') ?>" data-mirror="x_consumer_key">
+            <input type="hidden" name="x_consumer_secret" value="<?= e($x['consumer_secret'] ?? '') ?>" data-mirror="x_consumer_secret">
+            <input type="hidden" name="x_access_token" value="<?= e($x['access_token'] ?? '') ?>" data-mirror="x_access_token">
+            <input type="hidden" name="x_access_secret" value="<?= e($x['access_token_secret'] ?? '') ?>" data-mirror="x_access_secret">
+            <h2>Tes koneksi X</h2>
+            <p class="muted">Simpan dulu kredensialnya, lalu tes. hasilnya nama akun yang kebaca API.</p>
+            <button class="btn" type="submit" <?= (string) ($x['consumer_key'] ?? '') === '' ? 'disabled' : '' ?>>Tes X</button>
+        </form>
+    </div>
+    <?php
+    render('Pengaturan', 'settings', (string) ob_get_clean());
+}
