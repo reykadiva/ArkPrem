@@ -85,7 +85,7 @@ final class TelegramBot
                 '<b>perintah</b>',
                 '/status, ringkasan scheduler',
                 '/jadwal, enam jadwal berikutnya',
-                '/kirim <nomor>, kirim teks berikutnya sekarang',
+                '/kirim &lt;nomor&gt;, kirim teks berikutnya sekarang',
                 '/pause, stop semua jadwal',
                 '/lanjut, jalanin lagi',
             ])),

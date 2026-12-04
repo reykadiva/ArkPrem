@@ -62,11 +62,44 @@ final class Notify
             }
 
             $reason = (string) ($response['json']['description'] ?? $response['body']);
+
+            // kalau tag HTML-nya ditolak telegram, kirim ulang sebagai teks biasa biar pesannya tetap nyampe
+            if (str_contains($reason, 'parse entities')) {
+                $this->logger->warn('telegram nolak tag html, kirim ulang tanpa tag: ' . $reason);
+
+                return $this->sendPlain(
+                    html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                    $token,
+                    $chat
+                );
+            }
+
             $this->logger->warn('telegram ditolak http ' . $response['status'] . ': ' . $reason);
 
             return false;
         } catch (Throwable $e) {
             $this->logger->warn('telegram error: ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
+    private function sendPlain(string $text, string $token, string $chat): bool
+    {
+        try {
+            $response = $this->http->request(
+                'POST',
+                'https://api.telegram.org/bot' . $token . '/sendMessage',
+                ['form' => [
+                    'chat_id' => $chat,
+                    'text' => $text,
+                    'disable_web_page_preview' => 'true',
+                ]]
+            );
+
+            return $response['status'] >= 200 && $response['status'] < 300;
+        } catch (Throwable $e) {
+            $this->logger->warn('telegram teks biasa juga gagal: ' . $e->getMessage());
 
             return false;
         }
