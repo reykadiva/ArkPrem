@@ -89,6 +89,10 @@ function statusChips(Store $store): string
         && (string) $store->setting('telegram_chat_id', '') !== '';
     $chips[] = [$telegramOk, 'Telegram ' . ($telegramOk ? 'siap' : 'belum diisi')];
 
+    $backupAt = (string) $store->setting('backup_at', '');
+    $backupAge = $backupAt === '' ? PHP_INT_MAX : time() - (int) strtotime($backupAt);
+    $chips[] = [$backupAge < 14 * 86400, 'Backup ' . ($backupAt === '' ? 'belum pernah' : ago($backupAt))];
+
     if ($store->setting('paused', false)) {
         array_unshift($chips, [false, 'Dijeda']);
     }
@@ -751,6 +755,18 @@ function renderSettings(Store $store): void
             <h2>Tes notifikasi</h2>
             <p class="muted">Kirim dua contoh ke telegram: satu format kiriman berhasil, satu format kiriman gagal. isinya cuma contoh, ga ada post yang beneran jalan.</p>
             <button class="btn" type="submit" <?= (string) $store->setting('telegram_bot_token') === '' ? 'disabled' : '' ?>>Kirim tes</button>
+        </form>
+
+        <form method="post" class="card">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="backup-now">
+            <h2>Backup sekarang</h2>
+            <p class="muted">Kirim store.json ke telegram sekarang. cron juga ngirim sendiri tiap Senin jam 03:30.</p>
+            <label class="check">
+                <input type="checkbox" name="with_key" value="1">
+                <span>Sekalian kirim file kunci enkripsi</span>
+            </label>
+            <button class="btn" type="submit" <?= (string) $store->setting('telegram_bot_token') === '' ? 'disabled' : '' ?>>Kirim backup</button>
         </form>
     </div>
     <?php

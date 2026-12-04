@@ -263,6 +263,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 go('settings');
 
+            case 'backup-now':
+                $result = (new Backup($store, new Http(120), new Logger('panel')))
+                    ->send(!empty($_POST['with_key']));
+                flash($result['ok'] ? 'ok' : 'bad', $result['info']);
+                go('settings');
+
             case 'settings-save':
                 $patch = [
                     'timezone' => (string) ($_POST['timezone'] ?? 'Asia/Jakarta'),
