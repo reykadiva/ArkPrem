@@ -22,15 +22,22 @@ web/
 
 ## cara kerjanya
 
-Satu template = satu jadwal yang berulang sendiri. Tiap template punya jam, jeda ulang dalam hari, tanggal mulai, teks, dan gambar sendiri. Ga ada urutan wajib.
+Satu template = satu channel, beberapa jam, dan sekumpulan teks yang diputar bergantian. Tiap kali jam-nya tiba, sistem ambil teks berikutnya dari daftar, kirim, lalu kursor maju satu. Habis teks terakhir, balik ke teks pertama.
 
-| template | jam | ulang tiap | artinya |
-|---|---|---|---|
-| promo order mandiri | 09:00 | 1 hari | tiap hari pagi |
-| reseller otomatis | 19:00 | 1 hari | tiap hari malam |
-| cara order | 12:30 | 3 hari | tiap tiga hari siang |
+Contoh skema 4 post sehari, 2 audiens, 2 platform:
 
-Cron ngecek tiap 5 menit. Kalau jam sekarang lewat jam salah satu template dan belum pernah dikirim untuk tanggal itu, posting jalan. Kejadian yang sudah sukses dicatat di `data/store.json`, jadi ga dobel.
+| template | channel | jam | teks | gambar |
+|---|---|---|---|---|
+| Buyer Threads | threads | 08:00, 16:00 | 15 | ya |
+| Buyer X | x | 08:00, 16:00 | 15 | tidak |
+| Reseller Threads | threads | 12:00, 20:00 | 15 | ya |
+| Reseller X | x | 12:00, 20:00 | 15 | tidak |
+
+hasilnya per hari: 08:00 buyer, 12:00 reseller, 16:00 buyer, 20:00 reseller. tiap jam kirim ke satu channel, jadi total 8 kiriman. tiap template muter 15 teks, artinya satu teks kepakai lagi setelah 15 kali kiriman.
+
+kenapa dipisah per channel: X cuma boleh 280 char dan ga bisa gambar, Threads sampai 500 char dan bisa gambar. jadi teks panjang untuk Threads ditulis terpisah dari versi pendek untuk X.
+
+Cron ngecek tiap 5 menit. Kalau jam sekarang lewat salah satu jam template dan belum pernah dikirim untuk slot itu, posting jalan. Kejadian yang sudah sukses dicatat di `data/store.json`, jadi ga dobel.
 
 ## pasang
 
