@@ -50,13 +50,13 @@ require '/home/USERNAME/scheduler/app.php';
 Dua baris, ganti `USERNAME` dan path PHP sesuai hosting:
 
 ```
-*/5 * * * * /opt/cpanel/ea-php84/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/post.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
-0 3 * * 1 /opt/cpanel/ea-php84/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/refresh-token.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
+*/5 * * * * /opt/cpanel/ea-php83/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/post.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
+0 3 * * 1 /opt/cpanel/ea-php83/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/refresh-token.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
 ```
 
 Baris pertama ngecek jadwal tiap 5 menit. Baris kedua refresh token Threads tiap Senin jam 3 pagi, karena tokennya mati di hari ke-60.
 
-Cek path PHP dulu di terminal hosting:
+Angka `83` di path itu ngikutin versi PHP yang dipilih buat domain. Kalau domainnya 8.1, jadi `ea-php81`. Cek dulu di terminal hosting:
 ```
 php -v
 ls /opt/cpanel | grep ea-php
