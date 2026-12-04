@@ -711,7 +711,7 @@ uasort($library, function($a, $b) {
                 <div class="p-4 sm:p-5 border-b border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between bg-butter/60 dark:bg-darkSlate-card">
                     <div class="flex items-center gap-3.5">
                         <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shadow-sm shrink-0">
-                            <img id="modalImg" src="" alt="Brand Icon" class="w-full h-full object-cover">
+                            <img id="modalImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Brand Icon" class="w-full h-full object-cover">
                         </div>
                         <div class="min-w-0">
                             <h2 id="modalTitle" class="text-base sm:text-lg font-bold text-charcoal dark:text-white leading-tight">Brand Name</h2>
@@ -736,7 +736,7 @@ uasort($library, function($a, $b) {
                         <!-- Galeri produk manual -->
                         <div id="manualGallery" class="hidden mb-5">
                             <div class="relative rounded-xl overflow-hidden border border-[#34343A] bg-[#151517]">
-                                <img id="galleryMain" src="" alt="Pratinjau produk" width="640" height="360" onclick="openLightbox()"
+                                <img id="galleryMain" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Pratinjau produk" width="640" height="360" onclick="openLightbox()"
                                      tabindex="0" role="button" aria-label="Perbesar foto produk"
                                      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox();}"
                                      class="w-full h-52 sm:h-64 object-contain cursor-zoom-in">
@@ -830,7 +830,7 @@ uasort($library, function($a, $b) {
     <div id="imageLightbox" class="fixed inset-0 z-[70] hidden" role="dialog" aria-modal="true" aria-label="Pratinjau foto produk">
         <div class="absolute inset-0 bg-black/90" onclick="closeLightbox()"></div>
         <div class="relative h-full flex items-center justify-center p-4">
-            <img id="lightboxImg" src="" alt="Pratinjau foto produk" class="max-h-[85vh] max-w-[92vw] object-contain rounded-xl">
+            <img id="lightboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Pratinjau foto produk" class="max-h-[85vh] max-w-[92vw] object-contain rounded-xl">
             <button type="button" onclick="closeLightbox()" aria-label="Tutup pratinjau"
                     class="absolute top-4 right-4 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
                 <i class="fa-solid fa-xmark"></i>

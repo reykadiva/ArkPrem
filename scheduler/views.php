@@ -18,7 +18,7 @@ function imageSrc(Store $store, string $image): string
     return $image;
 }
 
-function render(string $title, string $active, string $content): void
+function render(string $title, string $active, string $content, bool $bare = false): void
 {
     $nav = [
         'dashboard' => 'Dasbor',
@@ -36,6 +36,7 @@ function render(string $title, string $active, string $content): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> - arkprem scheduler</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="?r=asset&amp;f=app.css">
 </head>
 <body>
@@ -44,6 +45,7 @@ function render(string $title, string $active, string $content): void
         <span class="brand-mark">AS</span>
         <span>arkprem scheduler</span>
     </div>
+    <?php if (!$bare): ?>
     <nav class="nav">
         <?php foreach ($nav as $route => $label): ?>
             <a href="?r=<?= e($route) ?>" class="<?= $active === $route ? 'on' : '' ?>" <?= $active === $route ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
@@ -54,6 +56,7 @@ function render(string $title, string $active, string $content): void
         <input type="hidden" name="do" value="logout">
         <button type="submit" class="btn btn-ghost">Keluar</button>
     </form>
+    <?php endif; ?>
 </header>
 <main class="wrap">
     <?php if (is_array($flash)): ?>
@@ -112,7 +115,7 @@ function renderSetup(): void
         </form>
     </section>
     <?php
-    render('Setup', 'setup', (string) ob_get_clean());
+    render('Setup', 'setup', (string) ob_get_clean(), true);
 }
 
 function renderLogin(): void
@@ -132,7 +135,7 @@ function renderLogin(): void
         </form>
     </section>
     <?php
-    render('Masuk', 'login', (string) ob_get_clean());
+    render('Masuk', 'login', (string) ob_get_clean(), true);
 }
 
 function renderDashboard(Store $store): void
