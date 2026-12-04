@@ -396,9 +396,9 @@ if($status == 'WAITING') {
                     </p>
 
                     <div class="bg-gray-50 dark:bg-darkSlate-canvas border border-deepTeal/20 dark:border-darkSlate-border rounded-xl p-4 text-left relative mb-6 shadow-inner">
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center justify-between">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center justify-between gap-2 pr-12">
                             <span>Data Akun Digital</span>
-                            <span class="text-deepTeal dark:text-[#38b2ac]"><i class="fa-solid fa-lock mr-1"></i> Terenkripsi</span>
+                            <span class="text-deepTeal dark:text-[#38b2ac] whitespace-nowrap"><i class="fa-solid fa-lock mr-1"></i> Terenkripsi</span>
                         </div>
                         <pre id="account-data" class="font-mono text-xs sm:text-sm font-semibold whitespace-pre-wrap break-all <?= $is_completed ? 'text-charcoal dark:text-white' : 'text-red-500' ?>"><?= $is_completed ? htmlspecialchars($d['account_data']) : htmlspecialchars($d['account_data'] ?? "Order gagal diproses.") ?></pre>
                         <button type="button" onclick="copyToClipboard(document.getElementById('account-data').innerText)" 
@@ -412,6 +412,11 @@ if($status == 'WAITING') {
                             <a href="index.php" class="w-full py-3 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
                                 Belanja Produk Lainnya
                             </a>
+                            <?php if(!$is_buyer_order): ?>
+                            <a href="riwayat.php" class="w-full py-3 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-deepTeal text-white text-xs font-bold transition-all text-center">
+                                <i class="fa-solid fa-clock-rotate-left mr-1.5"></i> Buka Riwayat Pesanan
+                            </a>
+                            <?php endif; ?>
                         <?php else: ?>
                             <a href="index.php" class="w-full py-3 rounded-lg bg-gray-800 hover:bg-gray-900 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
                                 Kembali ke Beranda

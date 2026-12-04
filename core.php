@@ -785,6 +785,56 @@ if (!function_exists('ark_product_snapshot')) {
     }
 }
 
+if (!function_exists('ark_parse_accounts')) {
+    /**
+     * Pisahkan account_data transaksi menjadi daftar akun (username + password).
+     * Format tersimpan bisa berbeda antar worker, jadi pencocokan per baris.
+     */
+    function ark_parse_accounts($text) {
+        $text = trim((string)$text);
+        if ($text === '') return [];
+
+        $lines = preg_split('/\r\n|\r|\n/', $text);
+        $rows = [];
+        $current = null;
+
+        $flush = function () use (&$rows, &$current) {
+            if ($current !== null && ($current['username'] !== '' || $current['password'] !== '')) {
+                $rows[] = $current;
+            }
+            $current = null;
+        };
+
+        foreach ($lines as $line) {
+            $clean = trim((string)$line);
+            if ($clean === '') { $flush(); continue; }
+
+            $len = function_exists('mb_strlen') ? mb_strlen($clean) : strlen($clean);
+            if (preg_match('/data\s*akun/i', $clean) && $len <= 40) { $flush(); continue; }
+
+            if (preg_match('/(?:pass(?:word)?|sandi|kata\s*sandi|pw)\s*[:=]\s*(.+)$/iu', $clean, $m)) {
+                if ($current !== null && $current['password'] !== '') $flush();
+                if ($current === null) $current = ['username' => '', 'password' => ''];
+                $current['password'] = trim($m[1]);
+                continue;
+            }
+
+            if (preg_match('/(?:user(?:name)?|e-?mail|akun)\s*[:=]\s*(.+)$/iu', $clean, $m)) {
+                if ($current !== null && $current['username'] !== '') $flush();
+                if ($current === null) $current = ['username' => '', 'password' => ''];
+                $current['username'] = trim($m[1]);
+                continue;
+            }
+        }
+        $flush();
+
+        if (empty($rows)) {
+            $rows[] = ['username' => '', 'password' => '', 'raw' => $text];
+        }
+        return $rows;
+    }
+}
+
 if (!function_exists('ark_api_product_names')) {
     function ark_api_product_names() {
         static $map = null;

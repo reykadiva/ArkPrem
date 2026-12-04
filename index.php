@@ -384,6 +384,11 @@ uasort($library, function($a, $b) {
                     <i class="fa-solid fa-store text-[10px]"></i>
                     <?= htmlspecialchars($current_reseller['username']) ?>
                 </span>
+                <a href="riwayat.php"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
+                    <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+                    <span class="hidden sm:inline">Riwayat</span>
+                </a>
                 <a href="pricelist.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
                     <i class="fa-solid fa-tags text-xs"></i>
