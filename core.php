@@ -850,6 +850,41 @@ if (!function_exists('ark_api_product_names')) {
     }
 }
 
+if (!function_exists('ark_product_names_quick')) {
+    /**
+     * Peta nama produk dari API pusat dengan batas waktu pendek.
+     * Dipakai halaman yang butuh nama produk tanpa boleh menggantung lama.
+     */
+    function ark_product_names_quick($timeout = 5) {
+        static $map = null;
+        if ($map !== null) return $map;
+        $map = [];
+        if (!function_exists('curl_init')) return $map;
+
+        $ch = curl_init('https://premku.com/api/products');
+        curl_setopt_array($ch, [
+            CURLOPT_POST            => 1,
+            CURLOPT_POSTFIELDS      => json_encode(['api_key' => defined('API_KEY') ? API_KEY : '']),
+            CURLOPT_RETURNTRANSFER  => 1,
+            CURLOPT_SSL_VERIFYPEER  => false,
+            CURLOPT_SSL_VERIFYHOST  => 0,
+            CURLOPT_CONNECTTIMEOUT  => max(1, (int)$timeout),
+            CURLOPT_TIMEOUT         => max(1, (int)$timeout),
+            CURLOPT_HTTPHEADER      => ['Content-Type: application/json'],
+        ]);
+        $raw = curl_exec($ch);
+        curl_close($ch);
+
+        $res = json_decode((string)$raw, true);
+        if (!empty($res['products']) && is_array($res['products'])) {
+            foreach ($res['products'] as $p) {
+                if (isset($p['id'])) $map[(int)$p['id']] = (string)($p['name'] ?? '');
+            }
+        }
+        return $map;
+    }
+}
+
 if (!function_exists('ark_resolve_product_name')) {
     function ark_resolve_product_name($service_id, $stored = '', $package = '') {
         $name = trim((string)$stored);

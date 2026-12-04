@@ -32,7 +32,7 @@ $history = [];
 $limited = false;
 
 $sql = "SELECT t.id, t.service_id, t.product_name, t.package_name, t.qty, t.account_data,
-               COALESCE(NULLIF(t.product_name, ''), s.name, CONCAT('Produk #', t.service_id)) AS label
+               NULLIF(s.name, '') AS service_name
         FROM transactions t
         LEFT JOIN services s ON s.id = t.service_id
         WHERE t.reseller_id = '$reseller_id'
@@ -43,19 +43,74 @@ $sql = "SELECT t.id, t.service_id, t.product_name, t.package_name, t.qty, t.acco
         LIMIT 201";
 
 $q = mysqli_query($conn, $sql);
+$missing_ids = [];
 if ($q) {
     while ($row = mysqli_fetch_assoc($q)) {
         if (count($history) >= 200) { $limited = true; break; }
 
-        $label = trim((string)$row['label']);
+        // Nama produk yang benar-benar dibeli: snapshot transaksi dulu,
+        // lalu nama layanan, lalu riwayat transaksi lain untuk layanan yang sama.
+        $label = trim((string)$row['product_name']);
+        if ($label === '') $label = trim((string)$row['service_name']);
+        if ($label === '') $missing_ids[(int)$row['service_id']] = true;
 
         $history[] = [
+            'service_id' => (int)$row['service_id'],
             'label' => $label,
             'qty' => max(1, (int)$row['qty']),
             'accounts' => ark_parse_accounts((string)$row['account_data']),
         ];
     }
 }
+
+if (!empty($missing_ids)) {
+    $service_names = [];
+    $id_list = implode(',', array_map('intval', array_keys($missing_ids)));
+    $q_names = mysqli_query($conn, "SELECT service_id, MAX(NULLIF(product_name, '')) AS product_name
+                                    FROM transactions
+                                    WHERE service_id IN ($id_list) AND product_name IS NOT NULL AND product_name <> ''
+                                    GROUP BY service_id");
+    if ($q_names) {
+        while ($n = mysqli_fetch_assoc($q_names)) {
+            $service_names[(int)$n['service_id']] = trim((string)$n['product_name']);
+        }
+    }
+    $q_srv = mysqli_query($conn, "SELECT id, NULLIF(name, '') AS name FROM services WHERE id IN ($id_list)");
+    if ($q_srv) {
+        while ($n = mysqli_fetch_assoc($q_srv)) {
+            $sid = (int)$n['id'];
+            if (!isset($service_names[$sid]) || $service_names[$sid] === '') {
+                $service_names[$sid] = trim((string)$n['name']);
+            }
+        }
+    }
+
+    $needs_api = [];
+    foreach ($history as &$item) {
+        if ($item['label'] !== '') continue;
+        $name = trim((string)($service_names[$item['service_id']] ?? ''));
+        if ($name !== '') {
+            $item['label'] = $name;
+        } else {
+            $needs_api[$item['service_id']] = true;
+        }
+    }
+    unset($item);
+
+    if (!empty($needs_api)) {
+        $api_names = ark_product_names_quick(5);
+        foreach ($history as &$item) {
+            if ($item['label'] !== '') continue;
+            $item['label'] = trim((string)($api_names[$item['service_id']] ?? ''));
+        }
+        unset($item);
+    }
+}
+
+foreach ($history as &$item) {
+    if ($item['label'] === '') $item['label'] = 'Produk';
+}
+unset($item);
 
 $total_orders = count($history);
 ?>
@@ -195,6 +250,7 @@ $total_orders = count($history);
                 $searchKey = strtolower($order['label']);
             ?>
             <article class="history-card bg-[#1E1E20] border border-[#323236] rounded-2xl p-4 sm:p-5" data-name="<?= htmlspecialchars($searchKey) ?>">
+                <?php $multi = count($accounts) > 1; ?>
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="flex items-start gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-xl bg-deepTeal/15 text-deepTeal flex items-center justify-center shrink-0">
@@ -222,13 +278,16 @@ $total_orders = count($history);
                     ?>
                     <div class="rounded-xl border border-[#323236] bg-[#121212] p-3.5 sm:p-4">
                         <div class="flex items-center justify-between gap-2 mb-3">
-                            <span class="text-[10px] font-bold tracking-wide text-[#71717A]">
-                                AKUN <?= (int)$index + 1 ?>
+                            <span class="text-[11px] font-bold text-white truncate <?= $multi ? '' : 'sr-only' ?>">
+                                <?= $multi ? htmlspecialchars($order['label']) : 'Data akun' ?>
+                                <?php if ($multi): ?>
+                                <span class="text-[10px] font-semibold text-[#71717A]">&middot; <?= (int)$index + 1 ?>/<?= count($accounts) ?></span>
+                                <?php endif; ?>
                             </span>
                             <button type="button"
                                     data-copy="<?= htmlspecialchars($copyText, ENT_QUOTES) ?>"
                                     onclick="copyValue(this)"
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-deepTeal text-[#A1A1AA] hover:text-white text-[10px] font-bold transition-colors">
+                                    class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-deepTeal text-[#A1A1AA] hover:text-white text-[10px] font-bold transition-colors">
                                 <i class="fa-solid fa-copy text-[10px]"></i>
                                 <span>Salin</span>
                             </button>
