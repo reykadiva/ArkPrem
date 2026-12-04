@@ -49,6 +49,19 @@ if (isset($_SESSION['admin_logged']) && empty($_SESSION['ark_admin_at'])) {
     $_SESSION['ark_admin_at'] = time();
 }
 
+// panel scheduler minta login ulang karena sesi admin udah lewat batas
+if (!empty($_GET['expired']) && isset($_SESSION['admin_logged'])) {
+    unset($_SESSION['admin_logged'], $_SESSION['ark_admin_at']);
+    $error_login = 'Sesi admin udah lewat 12 jam. Masuk lagi buat buka panel scheduler.';
+}
+
+// sesi masih segar dan tujuannya scheduler, langsung ke sana tanpa muter lewat dasbor
+if (isset($_SESSION['admin_logged']) && ($_GET['go'] ?? '') === 'scheduler'
+    && !empty($_SESSION['ark_admin_at']) && (time() - (int)$_SESSION['ark_admin_at']) <= 43200) {
+    header('Location: scheduler.php');
+    exit;
+}
+
 if (!isset($_SESSION['admin_logged'])) {
     if (isset($_POST['pass'])) {
         if (ADMIN_PASSWORD !== '' && hash_equals((string)ADMIN_PASSWORD, (string)$_POST['pass'])) {

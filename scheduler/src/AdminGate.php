@@ -39,9 +39,16 @@ final class AdminGate
         return !$this->admin && !$this->breakglass;
     }
 
+    /** sesi admin masih ada tapi udah lewat 12 jam, harus login ulang dulu */
+    public function expired(): bool
+    {
+        return !$this->admin && ($_SESSION['admin_logged'] ?? false) === true;
+    }
+
     public function requireAdmin(): never
     {
-        header('Location: /admin.php?go=scheduler', true, 302);
+        $target = '/admin.php?go=scheduler' . ($this->expired() ? '&expired=1' : '');
+        header('Location: ' . $target, true, 302);
         exit;
     }
 
