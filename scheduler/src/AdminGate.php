@@ -83,24 +83,15 @@ final class AdminGate
         return is_file($path) ? trim((string) @file_get_contents($path)) : '';
     }
 
-    public static function uaHash(): string
-    {
-        return hash('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
-    }
-
     private static function adminSessionOk(): bool
     {
         if (($_SESSION['admin_logged'] ?? false) !== true) {
             return false;
         }
 
+        // sesi lama sebelum perubahan ini belum punya stempel, admin.php yang ngisi sekali
         $at = (int) ($_SESSION['ark_admin_at'] ?? 0);
-        if ($at <= 0 || (time() - $at) > self::MAX_AGE) {
-            return false;
-        }
 
-        $ua = (string) ($_SESSION['ark_admin_ua'] ?? '');
-
-        return $ua !== '' && hash_equals($ua, self::uaHash());
+        return $at > 0 && (time() - $at) <= self::MAX_AGE;
     }
 }

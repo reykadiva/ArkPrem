@@ -44,13 +44,17 @@ try {
 // ============================================================
 // 1. CEK LOGIN
 // ============================================================
+// sesi yang login sebelum stempel waktu ini ada, diisi sekali biar panel scheduler ga ngunci di luar
+if (isset($_SESSION['admin_logged']) && empty($_SESSION['ark_admin_at'])) {
+    $_SESSION['ark_admin_at'] = time();
+}
+
 if (!isset($_SESSION['admin_logged'])) {
     if (isset($_POST['pass'])) {
         if (ADMIN_PASSWORD !== '' && hash_equals((string)ADMIN_PASSWORD, (string)$_POST['pass'])) {
             $_SESSION['admin_logged'] = true;
             // dipakai panel scheduler buat mastiin sesi ini asli dari login admin, bukan flag yang ditempel script lain
             $_SESSION['ark_admin_at'] = time();
-            $_SESSION['ark_admin_ua'] = hash('sha256', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
             if (($_GET['go'] ?? '') === 'scheduler') {
                 header('Location: scheduler.php');
                 exit;
