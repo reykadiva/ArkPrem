@@ -310,8 +310,11 @@ function renderTemplates(Store $store): void
                         <td><i class="dot <?= $group['enabled'] ? 'ok' : 'off' ?>" aria-hidden="true"></i><span class="sr"><?= $group['enabled'] ? 'aktif' : 'nonaktif' ?></span></td>
                         <td>
                             <a href="?r=editor&amp;id=<?= e($group['id']) ?>"><?= e($group['name']) ?></a>
-                            <?php if ((string) ($group['image'] ?? '') !== ''): ?>
+                            <?php $imageCount = count((array) ($group['images'] ?? [])); ?>
+                            <?php if ($imageCount === 1): ?>
                                 <span class="tag">gambar</span>
+                            <?php elseif ($imageCount > 1): ?>
+                                <span class="tag"><?= $imageCount ?> gambar diputar</span>
                             <?php endif; ?>
                         </td>
                         <td class="muted"><?= e($group['channel']) ?></td>
@@ -356,13 +359,19 @@ function renderEditor(Store $store, ?array $group): void
         'id' => '',
         'name' => '',
         'channel' => 'threads',
-        'image' => '',
+        'images' => [],
+        'image_cursor' => 0,
         'slots' => ['08:00', '12:00', '16:00', '20:00'],
         'texts' => [''],
         'enabled' => true,
     ];
-    $current = imageSrc($store, (string) $group['image']);
-    $limit = $group['channel'] === 'x' ? 280 : 500;
+    $images = is_array($group['images'] ?? null)
+        ? array_values(array_filter($group['images'], static fn (mixed $i): bool => is_string($i) && $i !== ''))
+        : [];
+    if ($images === [] && (string) ($group['image'] ?? '') !== '') {
+        $images = [(string) $group['image']];
+    }
+    $limit = Publisher::limit((string) $group['channel']);
 
     ob_start();
     ?>
@@ -406,7 +415,7 @@ function renderEditor(Store $store, ?array $group): void
             <label class="field">
                 <span class="label">Teks, satu per blok</span>
                 <textarea class="input" name="texts" rows="16" data-multitext="" data-limit="<?= $limit ?>" required placeholder="teks pertama&#10;---&#10;teks kedua&#10;---&#10;teks ketiga"><?= e(implode("\n---\n", $group['texts'])) ?></textarea>
-                <span class="hint" data-textinfo>0 blok, maksimal <?= $limit ?> char per blok</span>
+                <span class="hint" data-textinfo>0 blok, terpanjang 0 / <?= $limit ?> char</span>
             </label>
 
             <label class="check">
@@ -419,26 +428,39 @@ function renderEditor(Store $store, ?array $group): void
 
         <section class="card">
             <h2>Gambar</h2>
-            <p class="muted">Cuma dipakai Threads. X ga bisa kirim gambar dengan OAuth 2.0, jadi teks saja.</p>
+            <p class="muted">Cuma dipakai Threads. kalau isinya lebih dari satu, gambar diputar bergantian tiap kiriman, jalan sendiri dari rotasi teks. X ga bisa kirim gambar dengan OAuth 2.0.</p>
 
-            <?php if ($current !== ''): ?>
-                <img class="thumb" src="<?= e($current) ?>" alt="preview gambar template">
-                <label class="check">
-                    <input type="checkbox" name="image_clear" value="1">
-                    <span>Hapus gambar ini</span>
-                </label>
+            <?php if ($images !== []): ?>
+                <div class="thumbs">
+                    <?php foreach ($images as $image): ?>
+                        <figure class="thumb-item">
+                            <img src="<?= e(imageSrc($store, $image)) ?>" alt="">
+                            <label class="check">
+                                <input type="checkbox" name="drop[]" value="<?= e($image) ?>">
+                                <span>Buang gambar ini</span>
+                            </label>
+                        </figure>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
 
             <label class="field">
-                <span class="label">URL gambar</span>
-                <input class="input" type="url" name="image" value="<?= e(str_starts_with((string) $group['image'], 'upload:') ? '' : $group['image']) ?>" placeholder="https://arkprem.web.id/img/promo.png">
+                <span class="label">Tambah dari URL</span>
+                <input class="input" type="url" name="image" value="" placeholder="https://arkprem.web.id/img/promo.png">
             </label>
 
             <label class="field">
                 <span class="label">Atau upload file</span>
                 <input class="input" type="file" name="image_file" accept="image/png,image/jpeg,image/webp">
-                <span class="hint">JPG, PNG, WEBP. maks 5MB. upload menimpa URL di atas.</span>
+                <span class="hint">JPG, PNG, WEBP. maks 5MB. masuk ke daftar, ga nimpa yang lama.</span>
             </label>
+
+            <?php if ($images !== []): ?>
+                <label class="check">
+                    <input type="checkbox" name="image_clear" value="1">
+                    <span>Kosongin semua gambar</span>
+                </label>
+            <?php endif; ?>
 
             <h2>Pratinjau</h2>
             <div class="preview">
@@ -447,8 +469,8 @@ function renderEditor(Store $store, ?array $group): void
                     <span>@arashieyyy</span>
                 </div>
                 <p class="preview-body" data-preview>teks pertama muncul di sini</p>
-                <?php if ($current !== ''): ?>
-                    <img src="<?= e($current) ?>" alt="">
+                <?php if ($images !== []): ?>
+                    <img src="<?= e(imageSrc($store, $images[0])) ?>" alt="">
                 <?php endif; ?>
             </div>
         </section>
@@ -518,7 +540,7 @@ function renderSettings(Store $store): void
     <div class="page-head">
         <div>
             <h1>Pengaturan</h1>
-            <p class="muted">Kredensial disimpan di data/store.json, di luar folder web.</p>
+            <p class="muted">Kredensial disimpan terenkripsi di data/store.json. kuncinya file terpisah di luar public_html.</p>
         </div>
     </div>
 
@@ -548,6 +570,18 @@ function renderSettings(Store $store): void
                 <input class="input" type="url" name="base_url" value="<?= e($store->setting('base_url')) ?>" placeholder="https://arkprem.web.id">
                 <span class="hint">dipakai buat bikin URL gambar hasil upload. contoh: https://arkprem.web.id/scheduler.php</span>
             </label>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Acak jam (detik)</span>
+                    <input class="input tab" type="number" name="jitter_seconds" min="0" max="600" value="<?= e($store->setting('jitter_seconds', 0)) ?>">
+                    <span class="hint">tiap slot digeser acak 0 sampai angka ini, biar ga persis menit bulat terus. 0 = mati.</span>
+                </label>
+                <label class="field">
+                    <span class="label">Simpan log (hari)</span>
+                    <input class="input tab" type="number" name="log_retention_days" min="0" max="3650" value="<?= e($store->setting('log_retention_days', 180)) ?>">
+                    <span class="hint">file log lebih tua dari ini dihapus otomatis. 0 = ga pernah dihapus.</span>
+                </label>
+            </div>
         </section>
 
         <section class="card">
@@ -662,6 +696,23 @@ function renderSettings(Store $store): void
                 </select>
                 <span class="hint">detail: sekitar 8 pesan sehari buat 4 jadwal di 2 platform. ringkas: sekitar 4 pesan sehari.</span>
             </label>
+        </section>
+
+        <section class="card">
+            <h2>Keandalan</h2>
+            <p class="muted">URL ping dipanggil tiap putaran cron selama cron masih hidup. kalau cron mati, ping berhenti dan layanan pemantau yang ngabarin lo, jadi ga ada posting yang berhenti diam-diam.</p>
+            <label class="field">
+                <span class="label">URL ping saat normal</span>
+                <input class="input" type="url" name="healthcheck_url" value="<?= e($store->setting('healthcheck_url')) ?>" placeholder="https://hc-ping.com/xxxxxxxx">
+                <span class="hint">gratis di healthchecks.io. bikin check baru, tempel URL ping-nya di sini.</span>
+            </label>
+            <label class="field">
+                <span class="label">URL ping saat ada yang gagal</span>
+                <input class="input" type="url" name="healthcheck_fail_url" value="<?= e($store->setting('healthcheck_fail_url')) ?>" placeholder="https://hc-ping.com/xxxxxxxx/fail">
+                <span class="hint">opsional. biar dashboard pemantau juga nandain putaran yang ada kiriman gagal.</span>
+            </label>
+            <p class="muted">Kunci enkripsi ada di <code><?= e(Secrets::keyFile()) ?></code>. simpan salinannya di tempat aman, karena tanpa file itu isi store.json ga kebaca.</p>
+            <a class="btn btn-ghost" href="?r=key">Unduh kunci enkripsi</a>
         </section>
 
         <div class="save-bar">

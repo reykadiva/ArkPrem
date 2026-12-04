@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 final class Publisher
 {
+    private const MAX_PARTS = 10;
+
     private Http $http;
     private Threads $threads;
 
@@ -13,7 +15,7 @@ final class Publisher
     }
 
     /**
-     * @return array{channel:string,id:string,chars:int,limit:int,media:string,ms:int}
+     * @return array{channel:string,id:string,ids:string[],parts:int,chars:int,limit:int,media:string,ms:int}
      * @throws PublishException
      */
     public function send(string $channel, string $text, string $image): array
@@ -21,23 +23,50 @@ final class Publisher
         $started = microtime(true);
         $limit = self::limit($channel);
         $chars = Str::len($text);
-        $this->assertLength($chars, $channel);
+        $parts = Splitter::parts($text, $limit);
+        if (count($parts) > self::MAX_PARTS) {
+            throw new PublishException(PublishException::VALIDATION, sprintf(
+                'teks %d char, jadi %d bagian, maksimal %d',
+                $chars,
+                count($parts),
+                self::MAX_PARTS
+            ));
+        }
+
+        $ids = [];
+        $media = '';
+        $replyTo = null;
 
         try {
-            [$id, $media] = match ($channel) {
-                'threads' => $this->publishThreads($text, $image),
-                'x' => $this->publishX($text, $image),
-                default => throw new PublishException(PublishException::CREDENTIALS, 'channel ga didukung: ' . $channel),
-            };
+            foreach ($parts as $index => $part) {
+                $attach = $index === 0 ? $image : '';
+                [$id, $label] = match ($channel) {
+                    'threads' => $this->publishThreads($part, $attach, $replyTo),
+                    'x' => $this->publishX($part, $attach, $replyTo),
+                    default => throw new PublishException(PublishException::CREDENTIALS, 'channel ga didukung: ' . $channel),
+                };
+                if ($index === 0) {
+                    $media = $label;
+                }
+                $ids[] = $id;
+                $replyTo = $id;
+            }
         } catch (PublishException $e) {
-            throw $e;
+            throw $ids === [] ? $e : new PublishException(
+                $e->stage,
+                $e->getMessage(),
+                ($e->detail === '' ? '' : $e->detail . ' ') . 'bagian 1 sudah terkirim, id ' . $ids[0],
+                $e->status
+            );
         } catch (Throwable $e) {
             throw new PublishException(PublishException::NETWORK, $e->getMessage());
         }
 
         return [
             'channel' => $channel,
-            'id' => $id,
+            'id' => $ids[0],
+            'ids' => $ids,
+            'parts' => count($ids),
             'chars' => $chars,
             'limit' => $limit,
             'media' => $media,
@@ -72,7 +101,7 @@ final class Publisher
     }
 
     /** @return array{0:string,1:string} */
-    private function publishThreads(string $text, string $image): array
+    private function publishThreads(string $text, string $image, ?string $replyTo): array
     {
         $settings = $this->store->channel('threads');
         $userId = trim((string) ($settings['user_id'] ?? ''));
@@ -88,11 +117,11 @@ final class Publisher
         $url = $this->imageUrl($image, (string) $this->store->setting('base_url', ''));
         $media = $url === null ? '' : $this->mediaLabel($image);
 
-        return [$this->threads->publish($userId, $token, $text, $url), $media];
+        return [$this->threads->publish($userId, $token, $text, $url, $replyTo), $media];
     }
 
     /** @return array{0:string,1:string} */
-    private function publishX(string $text, string $image): array
+    private function publishX(string $text, string $image, ?string $replyTo): array
     {
         $settings = $this->store->channel('x');
         $bearer = trim((string) ($settings['oauth2_access_token'] ?? ''));
@@ -129,7 +158,7 @@ final class Publisher
             }
         }
 
-        return [$client->tweet($text, $binary), $media];
+        return [$client->tweet($text, $binary, $replyTo), $media];
     }
 
     private function fetchImageBytes(string $image): ?string
@@ -209,18 +238,5 @@ final class Publisher
         return $bytes >= 1048576
             ? number_format($bytes / 1048576, 1, ',', '.') . ' MB'
             : number_format(max(1, (int) round($bytes / 1024)), 0, ',', '.') . ' KB';
-    }
-
-    private function assertLength(int $chars, string $channel): void
-    {
-        $limit = self::limit($channel);
-        if ($chars > $limit) {
-            throw new PublishException(PublishException::VALIDATION, sprintf(
-                'teks %d char, batas %s %d char. pendekin dulu di panel',
-                $chars,
-                strtoupper($channel),
-                $limit
-            ));
-        }
     }
 }

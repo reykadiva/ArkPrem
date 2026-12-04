@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 require __DIR__ . '/../src/bootstrap.php';
 
-$opts = getopt('', ['dry-run', 'simulate', 'force', 'id:', 'no-notify']);
+$opts = getopt('', ['dry-run', 'simulate', 'force', 'id:', 'no-notify', 'no-bot']);
 $dryRun = array_key_exists('dry-run', $opts);
 $simulate = array_key_exists('simulate', $opts);
 $force = array_key_exists('force', $opts);
 $noNotify = array_key_exists('no-notify', $opts);
+$noBot = array_key_exists('no-bot', $opts);
 $onlyId = isset($opts['id']) ? (string) $opts['id'] : null;
 
 $store = new Store();
@@ -30,6 +31,18 @@ if (!flock($lock, LOCK_EX | LOCK_NB)) {
 }
 
 try {
+    $publisher = new Publisher($store, $logger);
+    $notify = new Notify($store, new Http(), $logger);
+
+    // perintah telegram tetap dilayani walau jadwal lagi dijeda
+    if (!$dryRun && !$noBot) {
+        try {
+            (new TelegramBot($store, new Http(), $notify, $publisher, $logger))->poll();
+        } catch (Throwable $e) {
+            $logger->warn('bot: ' . $e->getMessage());
+        }
+    }
+
     if ($store->setting('paused', false) && !$force) {
         if (!$dryRun) {
             $store->markRun();
@@ -38,11 +51,10 @@ try {
         exit(0);
     }
 
-    $publisher = new Publisher($store, $logger);
-    $notify = new Notify($store, new Http(), $logger);
     $mode = $notify->mode();
     $now = new DateTimeImmutable('now');
     $grace = (int) $store->setting('grace_minutes', 90);
+    $jitter = (int) $store->setting('jitter_seconds', 0);
     $sent = [];
     $failed = [];
 
@@ -63,7 +75,7 @@ try {
         if ($force) {
             $at = $now;
         } else {
-            $due = Schedule::due($group, $now, $grace);
+            $due = Schedule::due($group, $now, $grace, $jitter);
             if ($due === null) {
                 continue;
             }
@@ -81,6 +93,7 @@ try {
         }
         $index = ((int) ($group['cursor'] ?? 0)) % count($texts);
         $text = $texts[$index];
+        $image = $store->pickImage($group);
         $context = [
             'group' => (string) $group['name'],
             'channel' => $channel,
@@ -93,14 +106,15 @@ try {
 
         if ($dryRun) {
             $logger->info(sprintf(
-                '[dry-run] %s %s %s teks#%d/%d (%d char)%s',
+                '[dry-run] %s %s %s teks#%d/%d (%d char, %d bagian)%s',
                 $at->format('Y-m-d H:i'),
                 $channel,
                 $group['name'],
                 $index + 1,
                 count($texts),
                 Str::len($text),
-                (string) ($group['image'] ?? '') !== '' && $channel === 'threads' ? ' + gambar' : ''
+                count(Splitter::parts($text, Publisher::limit($channel))),
+                $image !== '' && $channel === 'threads' ? ' + gambar' : ''
             ));
             continue;
         }
@@ -110,23 +124,26 @@ try {
                 ? [
                     'channel' => $channel,
                     'id' => 'simulated',
+                    'ids' => ['simulated'],
+                    'parts' => 1,
                     'chars' => Str::len($text),
                     'limit' => Publisher::limit($channel),
                     'media' => '',
                     'ms' => 0,
                 ]
-                : $publisher->send($channel, $text, (string) ($group['image'] ?? ''));
+                : $publisher->send($channel, $text, $image);
 
             $store->record($key, (string) $group['name'], $channel, true, (string) $result['id']);
             $store->advanceCursor((string) $group['id']);
             $logger->info(sprintf(
-                '%s %s %s teks#%d terkirim id=%s (%d char, %s)',
+                '%s %s %s teks#%d terkirim id=%s (%d char, %d bagian, %s)',
                 $at->format('Y-m-d H:i'),
                 $channel,
                 $group['name'],
                 $index + 1,
                 $result['id'],
                 $result['chars'],
+                $result['parts'],
                 $result['media'] === '' ? 'tanpa gambar' : 'gambar ' . $result['media']
             ));
 
@@ -169,6 +186,10 @@ try {
 
     if (!$simulate && !$noNotify && $mode === 'ringkas' && ($sent !== [] || $failed !== [])) {
         $notify->digest($now->format('H:i'), $sent, $failed);
+    }
+
+    if (!$dryRun && !$simulate) {
+        (new Watchdog($store, new Http(), $logger, $notify))->afterRun($failed === []);
     }
 } catch (Throwable $e) {
     $logger->error('fatal: ' . $e->getMessage());

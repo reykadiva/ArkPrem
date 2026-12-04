@@ -4,11 +4,14 @@ declare(strict_types=1);
 final class Schedule
 {
     /** @return array{slot:string,at:DateTimeImmutable}|null */
-    public static function due(array $group, DateTimeImmutable $now, int $graceMinutes): ?array
+    public static function due(array $group, DateTimeImmutable $now, int $graceMinutes, int $jitterSeconds = 0): ?array
     {
         foreach ($group['slots'] ?? [] as $slot) {
             $at = new DateTimeImmutable($now->format('Y-m-d') . ' ' . $slot);
             if ($now < $at) {
+                continue;
+            }
+            if ($now < $at->modify('+' . self::offset($group, $at, $jitterSeconds) . ' seconds')) {
                 continue;
             }
             if ($now <= $at->modify('+' . $graceMinutes . ' minutes')) {
@@ -17,6 +20,16 @@ final class Schedule
         }
 
         return null;
+    }
+
+    /** geser acak per slot, tapi nilainya sama tiap kali cron ngecek slot yang sama */
+    public static function offset(array $group, DateTimeImmutable $at, int $jitterSeconds): int
+    {
+        if ($jitterSeconds <= 0) {
+            return 0;
+        }
+
+        return crc32(self::key($group, $at)) % $jitterSeconds;
     }
 
     /** @return DateTimeImmutable[] */

@@ -10,7 +10,7 @@ final class Threads
     {
     }
 
-    public function publish(string $userId, string $token, string $text, ?string $imageUrl = null, int $timeout = 60): string
+    public function publish(string $userId, string $token, string $text, ?string $imageUrl = null, ?string $replyTo = null, int $timeout = 60): string
     {
         $params = [
             'media_type' => $imageUrl === null ? 'TEXT' : 'IMAGE',
@@ -19,6 +19,9 @@ final class Threads
         ];
         if ($imageUrl !== null) {
             $params['image_url'] = $imageUrl;
+        }
+        if ($replyTo !== null) {
+            $params['reply_to_id'] = $replyTo;
         }
 
         $created = $this->http->request('POST', self::BASE . '/' . rawurlencode($userId) . '/threads', ['form' => $params]);

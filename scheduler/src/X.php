@@ -17,9 +17,13 @@ final class X
     ) {
     }
 
-    public function tweet(string $text, ?string $imageBinary = null): string
+    public function tweet(string $text, ?string $imageBinary = null, ?string $replyTo = null): string
     {
         $payload = ['text' => $text];
+
+        if ($replyTo !== null) {
+            $payload['reply'] = ['in_reply_to_tweet_id' => $replyTo];
+        }
 
         if ($imageBinary !== null && (string) $this->accessSecret !== '') {
             $mediaId = $this->uploadMedia($imageBinary);

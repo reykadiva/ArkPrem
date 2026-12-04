@@ -5,6 +5,20 @@ final class Store
 {
     private const HISTORY_LIMIT = 900;
 
+    /** nilai yang disimpan terenkripsi di store.json */
+    private const SECRETS = [
+        'telegram_bot_token',
+        'channels.threads.access_token',
+        'channels.x.consumer_key',
+        'channels.x.consumer_secret',
+        'channels.x.access_token',
+        'channels.x.access_token_secret',
+        'channels.x.oauth2_access_token',
+        'channels.x.oauth2_refresh_token',
+        'channels.x.oauth2_client_id',
+        'channels.x.oauth2_client_secret',
+    ];
+
     private array $data;
     private string $path;
     private bool $dirty = false;
@@ -101,19 +115,42 @@ final class Store
             throw new RuntimeException('channel harus threads atau x');
         }
 
-        $limit = $channel === 'x' ? 280 : 500;
+        $limit = Publisher::limit($channel);
         foreach ($texts as $i => $text) {
-            $length = Str::len($text);
-            if ($length > $limit) {
-                throw new RuntimeException(sprintf('teks ke-%d kepanjangan: %d char, batas %s %d', $i + 1, $length, $channel, $limit));
+            $parts = count(Splitter::parts($text, $limit));
+            if ($parts > 10) {
+                throw new RuntimeException(sprintf(
+                    'teks ke-%d kepanjangan: %d char, jadi %d bagian, maksimal 10 bagian',
+                    $i + 1,
+                    Str::len($text),
+                    $parts
+                ));
             }
+        }
+
+        $images = [];
+        foreach ((array) ($input['images'] ?? []) as $item) {
+            $item = trim((string) $item);
+            if ($item === '' || in_array($item, $images, true)) {
+                continue;
+            }
+            if (str_starts_with($item, 'upload:') && $this->uploadFile(substr($item, 7)) === null) {
+                throw new RuntimeException('gambar ' . $item . ' ga ada di server, upload ulang');
+            }
+            $images[] = $item;
+        }
+        $legacyImage = trim((string) ($input['image'] ?? ''));
+        if ($images === [] && $legacyImage !== '') {
+            $images[] = $legacyImage;
         }
 
         $group = [
             'id' => (string) ($input['id'] ?? ''),
             'name' => trim((string) ($input['name'] ?? '')),
             'channel' => $channel,
-            'image' => trim((string) ($input['image'] ?? '')),
+            'image' => $images[0] ?? '',
+            'images' => $images,
+            'image_cursor' => 0,
             'slots' => $slots,
             'texts' => $texts,
             'enabled' => !empty($input['enabled']),
@@ -132,6 +169,7 @@ final class Store
         } else {
             $group['created_at'] = $existing['created_at'] ?? date('c');
             $group['cursor'] = (int) ($existing['cursor'] ?? 0);
+            $group['image_cursor'] = (int) ($existing['image_cursor'] ?? 0);
             foreach ($this->data['groups'] as $index => $row) {
                 if ($row['id'] === $group['id']) {
                     $this->data['groups'][$index] = $group;
@@ -150,9 +188,23 @@ final class Store
             if ($group['id'] === $id) {
                 $count = max(1, count($group['texts']));
                 $this->data['groups'][$index]['cursor'] = ((int) ($group['cursor'] ?? 0) + 1) % $count;
+                $images = is_array($group['images'] ?? null) ? $group['images'] : [];
+                if (count($images) > 1) {
+                    $this->data['groups'][$index]['image_cursor'] = ((int) ($group['image_cursor'] ?? 0) + 1) % count($images);
+                }
             }
         }
         $this->markDirty();
+    }
+
+    public function pickImage(array $group): string
+    {
+        $images = is_array($group['images'] ?? null) ? $group['images'] : [];
+        if ($images === []) {
+            return '';
+        }
+
+        return (string) $images[((int) ($group['image_cursor'] ?? 0)) % count($images)];
     }
 
     public function deleteGroup(string $id): void
@@ -282,7 +334,9 @@ final class Store
         }
 
         $temp = $this->path . '.tmp';
-        $json = json_encode($this->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $out = $this->data;
+        $this->encryptSecrets($out);
+        $json = json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if (file_put_contents($temp, $json, LOCK_EX) === false) {
             throw new RuntimeException('ga bisa nulis ' . $this->path . ', cek permission folder data');
         }
@@ -311,8 +365,57 @@ final class Store
         $decoded['settings'] = array_replace_recursive($defaults['settings'], $decoded['settings'] ?? []);
         $decoded += ['groups' => [], 'history' => [], 'uploads' => [], 'templates' => []];
         $decoded['groups'] = $this->migrate($decoded);
+        $this->decryptSecrets($decoded);
 
         return $decoded;
+    }
+
+    private function decryptSecrets(array &$data): void
+    {
+        foreach (self::SECRETS as $path) {
+            $value = self::pick($data['settings'], $path);
+            if (!is_string($value) || !Secrets::isEncrypted($value)) {
+                continue;
+            }
+            self::put($data['settings'], $path, Secrets::decrypt($value));
+        }
+    }
+
+    private function encryptSecrets(array &$data): void
+    {
+        foreach (self::SECRETS as $path) {
+            $value = self::pick($data['settings'], $path);
+            if (!is_string($value) || $value === '') {
+                continue;
+            }
+            self::put($data['settings'], $path, Secrets::encrypt($value));
+        }
+    }
+
+    private static function pick(array $data, string $path): mixed
+    {
+        foreach (explode('.', $path) as $segment) {
+            if (!is_array($data) || !array_key_exists($segment, $data)) {
+                return null;
+            }
+            $data = $data[$segment];
+        }
+
+        return $data;
+    }
+
+    private static function put(array &$data, string $path, mixed $value): void
+    {
+        $segments = explode('.', $path);
+        $last = array_pop($segments);
+        $target = &$data;
+        foreach ($segments as $segment) {
+            if (!isset($target[$segment]) || !is_array($target[$segment])) {
+                $target[$segment] = [];
+            }
+            $target = &$target[$segment];
+        }
+        $target[$last] = $value;
     }
 
     /** template lama (satu teks satu jam) diubah jadi grup rotasi sekali teks */
@@ -322,7 +425,7 @@ final class Store
         $legacy = is_array($decoded['templates'] ?? null) ? $decoded['templates'] : [];
 
         if ($groups !== [] || $legacy === []) {
-            return $groups;
+            return self::normalizeGroups($groups);
         }
 
         foreach ($legacy as $template) {
@@ -344,13 +447,33 @@ final class Store
             ];
         }
 
+        return self::normalizeGroups($groups);
+    }
+
+    /** grup lama cuma punya satu gambar, sekarang gambar diputar kayak teks */
+    private static function normalizeGroups(array $groups): array
+    {
+        foreach ($groups as $index => $group) {
+            $images = is_array($group['images'] ?? null) ? $group['images'] : [];
+            if ($images === [] && (string) ($group['image'] ?? '') !== '') {
+                $images = [(string) $group['image']];
+            }
+
+            $groups[$index]['images'] = array_values(array_filter(
+                $images,
+                static fn (mixed $item): bool => is_string($item) && $item !== ''
+            ));
+            $groups[$index]['image_cursor'] = (int) ($group['image_cursor'] ?? 0);
+            $groups[$index]['image'] = $groups[$index]['images'][0] ?? '';
+        }
+
         return $groups;
     }
 
     private function defaults(): array
     {
         return [
-            'version' => 2,
+            'version' => 3,
             'settings' => [
                 'timezone' => 'Asia/Jakarta',
                 'grace_minutes' => 90,
@@ -363,6 +486,15 @@ final class Store
                 'telegram_notify_success' => true,
                 'telegram_notify_failure' => true,
                 'telegram_mode' => 'detail',
+                'telegram_offset' => 0,
+                'jitter_seconds' => 90,
+                'healthcheck_url' => '',
+                'healthcheck_fail_url' => '',
+                'log_retention_days' => 180,
+                'token_alert' => '',
+                'token_alert_at' => '',
+                'maintenance_at' => '',
+                'backup_at' => '',
                 'channels' => [
                     'threads' => [
                         'enabled' => true,

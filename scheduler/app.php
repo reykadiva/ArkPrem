@@ -14,6 +14,11 @@ session_set_cookie_params([
 session_name('arkprem_scheduler');
 session_start();
 
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('Cache-Control: no-store');
+
 require __DIR__ . '/views.php';
 
 function csrf(): string
@@ -93,6 +98,40 @@ if ($route === 'pimg') {    $path = $store->uploadFile((string) ($_GET['k'] ?? '
     exit;
 }
 
+if ($route === 'health') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $threads = $store->channel('threads');
+    echo json_encode([
+        'ok' => true,
+        'cron' => (string) $store->setting('last_run', ''),
+        'paused' => (bool) $store->setting('paused', false),
+        'groups' => count($store->groups()),
+        'threads' => trim((string) ($threads['access_token'] ?? '')) !== '',
+        'x' => trim((string) ($store->channel('x')['oauth2_access_token'] ?? '')) !== '',
+        'secrets' => Secrets::available() ? 'enc' : 'plain',
+        'history24' => $store->countSince(86400),
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($route === 'key') {
+    if (empty($_SESSION['authed'])) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+    $path = Secrets::keyFile();
+    if (!is_file($path)) {
+        http_response_code(404);
+        exit('kunci belum dibikin');
+    }
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="scheduler-store.key"');
+    header('Cache-Control: no-store');
+    readfile($path);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['do'] ?? '');
 
@@ -147,25 +186,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         switch ($action) {
             case 'group-save':
-                $image = trim((string) ($_POST['image'] ?? ''));
+                $existing = (string) ($_POST['id'] ?? '') !== '' ? $store->group((string) $_POST['id']) : null;
+                $images = [];
+                $drop = array_map('strval', (array) ($_POST['drop'] ?? []));
+                foreach ((array) ($existing['images'] ?? []) as $item) {
+                    if (!in_array((string) $item, $drop, true)) {
+                        $images[] = (string) $item;
+                    }
+                }
+                $url = trim((string) ($_POST['image'] ?? ''));
+                if ($url !== '') {
+                    $images[] = $url;
+                }
                 $uploaded = handleUpload($store);
                 if ($uploaded !== '') {
-                    $image = $uploaded;
+                    $images[] = $uploaded;
                 }
                 if (isset($_POST['image_clear'])) {
-                    $image = '';
+                    $images = [];
                 }
                 $saved = $store->saveGroup([
                     'id' => (string) ($_POST['id'] ?? ''),
                     'name' => $_POST['name'] ?? '',
                     'texts' => $_POST['texts'] ?? '',
                     'channel' => $_POST['channel'] ?? 'threads',
-                    'image' => $image,
+                    'images' => array_values(array_unique($images)),
                     'slots' => $_POST['slots'] ?? '',
                     'enabled' => !empty($_POST['enabled']),
                 ]);
                 $store->save();
-                flash('ok', 'template disimpan: ' . $saved['name'] . ' (' . count($saved['texts']) . ' teks)');
+                flash('ok', 'template disimpan: ' . $saved['name'] . ' (' . count($saved['texts']) . ' teks, ' . count($saved['images']) . ' gambar)');
                 go('templates');
 
             case 'group-delete':
@@ -223,6 +273,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'telegram_notify_success' => !empty($_POST['telegram_notify_success']),
                     'telegram_notify_failure' => !empty($_POST['telegram_notify_failure']),
                     'telegram_mode' => (string) ($_POST['telegram_mode'] ?? 'detail') === 'ringkas' ? 'ringkas' : 'detail',
+                    'jitter_seconds' => max(0, min(600, (int) ($_POST['jitter_seconds'] ?? 0))),
+                    'healthcheck_url' => trim((string) ($_POST['healthcheck_url'] ?? '')),
+                    'healthcheck_fail_url' => trim((string) ($_POST['healthcheck_fail_url'] ?? '')),
+                    'log_retention_days' => max(0, min(3650, (int) ($_POST['log_retention_days'] ?? 180))),
                     'channels' => [
                         'threads' => [
                             'enabled' => !empty($_POST['threads_enabled']),

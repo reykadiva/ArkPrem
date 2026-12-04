@@ -533,6 +533,34 @@ fieldset.field {
     margin-bottom: 10px;
 }
 
+.thumbs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.thumb-item {
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+}
+
+.thumb-item img {
+    display: block;
+    width: 100%;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.thumb-item .check {
+    padding: 6px 0 0;
+    font-size: 12px;
+}
+
 .preview {
     border: 1px solid var(--line);
     border-radius: var(--radius);

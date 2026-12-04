@@ -29,5 +29,9 @@ try {
     ));
 } catch (Throwable $e) {
     $logger->error('refresh gagal: ' . $e->getMessage());
+    try {
+        (new Notify($store, new Http(), $logger))->fatal('refresh token Threads gagal, ' . $e->getMessage());
+    } catch (Throwable) {
+    }
     exit(1);
 }

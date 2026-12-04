@@ -54,14 +54,15 @@ require '/home/USERNAME/scheduler/app.php';
 
 ## cron
 
-Dua baris, ganti `USERNAME` dan path PHP sesuai hosting:
+Tiga baris, ganti `USERNAME` dan path PHP sesuai hosting:
 
 ```
 */5 * * * * /opt/cpanel/ea-php83/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/post.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
 0 3 * * 1 /opt/cpanel/ea-php83/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/refresh-token.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
+30 3 * * 1 /opt/cpanel/ea-php83/root/usr/bin/php /home/USERNAME/public_html/scheduler/bin/backup.php >> /home/USERNAME/public_html/scheduler/storage/logs/cron.log 2>&1
 ```
 
-Baris pertama ngecek jadwal tiap 5 menit. Baris kedua refresh token Threads tiap Senin jam 3 pagi, karena tokennya mati di hari ke-60.
+Baris pertama ngecek jadwal tiap 5 menit, sekalian baca perintah telegram yang masuk. Baris kedua refresh token Threads tiap Senin jam 3 pagi, karena tokennya mati di hari ke-60. Baris ketiga ngirim backup `store.json` ke telegram setengah jam setelahnya.
 
 Angka `83` di path itu ngikutin versi PHP yang dipilih buat domain. Kalau domainnya 8.1, jadi `ea-php81`. Cek dulu di terminal hosting:
 ```
@@ -86,7 +87,9 @@ Konsekuensi OAuth 2.0: upload gambar ke X belum bisa, karena endpoint media X ma
 - **halaman Log** nampilin isi `storage/logs` dari panel, lengkap dengan filter "hanya masalah" biar baris gagal langsung kelihatan.
 - **notifikasi Telegram** ngabarin tiap kiriman, berhasil maupun gagal, lengkap dengan validasi dan alasannya. isi bot token dan chat id di Pengaturan, lalu klik Kirim tes buat lihat dua contoh formatnya.
 - **jam bentrok berarti numpuk.** Kalau tiga template semuanya jam 09:00, ketiganya posting di menit yang sama. Geser jam atau gedein jeda.
-- **batas karakter beda per channel.** Threads 500, X 280. Panel nolak nyimpen kalau kelebihan, ga motong teks diam-diam.
+- **batas karakter beda per channel.** Threads 500, X 280. teks yang lewat batas **dipecah otomatis** jadi beberapa post bersambung, dipotong di batas kalimat dan bukan di tengah kata. sampai 10 bagian.
+- **gambar diputar.** Kalau satu template punya beberapa gambar, gambarnya ganti tiap kiriman, jalan sendiri dari rotasi teks. Threads saja, karena X dengan OAuth 2.0 ga bisa kirim gambar.
+- **geseran jam** di Pengaturan bikin tiap slot bergeser acak 0 sampai N detik, biar ga persis menit bulat tiap hari. nilainya tetap sama tiap cron ngecek slot yang sama, jadi ga dobel kirim.
 - **gambar Threads harus publik.** Upload lewat panel aman, asal base URL di Pengaturan bener, karena Threads ngambil gambarnya dari URL itu.
 - **toleransi telat** di Pengaturan mencegah jadwal jam 9 nongol jam 8 malam kalau hosting sempat ngadat.
 - cron cPanel minimal 5 menit, jadi jam posting paling presisi sekitar segitu.
@@ -98,11 +101,51 @@ php scheduler/bin/post.php --dry-run          # lihat apa yang bakal dikirim, ta
 php scheduler/bin/post.php --dry-run --force  # abaikan jam, tampilkan semua template
 php scheduler/bin/post.php --force --simulate # uji alur kirim tanpa nyentuh API
 php scheduler/bin/post.php --no-notify        # jalan tanpa ngirim notifikasi
+php scheduler/bin/post.php --no-bot           # lewati pembacaan perintah telegram
 php scheduler/bin/post.php --id=tpl_xxxx      # kirim satu template saja, ikut jamnya
 php scheduler/bin/preview.php --count=3       # jadwal berikutnya per template
 php scheduler/bin/telegram-preview.php        # lihat contoh pesan notifikasi di terminal
+php scheduler/bin/backup.php                  # kirim store.json ke telegram sekarang
+php scheduler/bin/backup.php --with-key       # sekalian kirim file kunci enkripsi
 php scheduler/bin/refresh-token.php           # refresh token Threads manual
 ```
+
+## perintah dari telegram
+
+Kirim ke bot lo, dibaca tiap putaran cron jadi paling lambat nunggu 5 menit:
+
+- `/status` ringkasan: cron terakhir, jadwal jalan atau dijeda, daftar template bernomor, sisa umur token, jumlah kiriman 24 jam terakhir
+- `/jadwal` enam jadwal berikutnya, lengkap dengan posisi teks
+- `/kirim 2` kirim teks berikutnya dari template nomor 2 sekarang, ga nunggu jamnya
+- `/pause` dan `/lanjut` sama kayak tombol jeda di Dasbor
+
+Perintah cuma dilayani dari chat id yang lo isi di Pengaturan. `/kirim` tetap jalan walau jadwal lagi dijeda, karena itu memang manual.
+
+## keandalan
+
+**healthcheck.** Isi URL ping dari healthchecks.io (gratis) di Pengaturan, dan `bin/post.php` manggil URL itu tiap putaran. Kalau cron mati, ping berhenti, dan healthchecks yang ngabarin lo lewat email atau telegram. Ini satu-satunya alarm yang tetap bunyi walau servernya sendiri yang bermasalah. URL `scheduler.php?r=health` juga balikin JSON ringkas kalau mau dipantau dari luar.
+
+**alarm token.** Token Threads umurnya 60 hari dan refresh otomatis tiap Senin. Kalau refresh gagal, lo dapet notifikasi. Sisa umur juga diingetin di hari ke-14, 7, 3, dan 1. Kalau `bin/refresh-token.php` gagal total, pesannya masuk telegram juga.
+
+**backup mingguan.** `bin/backup.php` ngirim `store.json` sebagai dokumen ke telegram. tambahin baris cron-nya:
+
+```
+30 3 * * 1 cd /home/USERNAME/public_html/scheduler && /usr/local/bin/php bin/backup.php >> storage/logs/cron.log 2>&1
+```
+
+Isi backup ikut terenkripsi, jadi simpan file kunci terpisah (tombol **Unduh kunci enkripsi** di Pengaturan). Tanpa file itu, backup-nya ga kebaca.
+
+**log ga numpuk.** File log lebih tua dari N hari (default 180) dihapus otomatis sekali sehari oleh cron.
+
+## keamanan
+
+- password panel di-hash bcrypt, sesi pakai cookie httponly dan same-site, 7 percobaan salah dikunci 5 menit.
+- semua aksi POST pakai token CSRF.
+- **token disimpan terenkripsi** AES-256-GCM di `store.json`. kuncinya file terpisah di luar `public_html`, permission 0600. kalau ekstensi `openssl` ga ada, nilainya disimpan apa adanya dan `/health` bakal bilang `secrets: plain`.
+- `?diag=1` sekarang butuh kunci acak yang ada di `scheduler/storage/diag.key`, jadi path server ga kebuka buat umum.
+- `data/`, `storage/`, dan folder app ditutup `.htaccess`. upload gambar cuma bisa diakses lewat URL bertoken acak.
+- halaman panel kirim `X-Frame-Options: DENY`, `nosniff`, `no-store`. root situs maksa https dan kirim HSTS setahun.
+- `.gitignore` nahan `data/` dan log, jadi token ga ikut ke-commit.
 
 ## notifikasi telegram
 
@@ -119,14 +162,6 @@ Dua checkbox di atasnya bisa matiin notifikasi sukses atau gagal sendiri-sendiri
 Notifikasi juga dipakai buat laporan fatal: kalau `bin/post.php` mati di tengah jalan, pesannya masuk ke telegram, bukan cuma ke log.
 
 `bin/telegram-preview.php` nampilin contoh dua format itu di terminal tanpa ngirim apa pun. berguna kalau mau ngedit kata-katanya.
-
-## keamanan
-
-- password panel di-hash bcrypt, sesi pakai cookie httponly dan same-site.
-- semua aksi POST pakai token CSRF, rate limit 7 percobaan sebelum dikunci 5 menit.
-- kredensial dan riwayat di `data/store.json`, permission 0600.
-- `data/` ditutup `.htaccess`, `data/uploads/` cuma bisa diakses lewat URL bertoken acak.
-- `.gitignore` di folder ini nahan `data/` dan log, jadi token ga ikut ke-commit.
 
 ## kebutuhan server
 

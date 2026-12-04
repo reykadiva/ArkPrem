@@ -42,7 +42,7 @@ final class Notify
         $chat = (string) $this->store->setting('telegram_chat_id', '');
 
         if (Str::len($html) > self::LIMIT) {
-            $html = mb_substr($html, 0, self::LIMIT, 'UTF-8') . "\n...";
+            $html = Str::slice($html, 0, self::LIMIT) . "\n...";
         }
 
         try {
@@ -90,6 +90,10 @@ final class Notify
 
         if ((string) $result['media'] !== '') {
             $lines[] = 'gambar ' . self::h($result['media']);
+        }
+
+        if ((int) ($result['parts'] ?? 1) > 1) {
+            $lines[] = 'dipecah jadi ' . (int) $result['parts'] . ' bagian';
         }
 
         $lines[] = 'id <code>' . self::h($result['id']) . '</code>';
@@ -189,6 +193,26 @@ final class Notify
         $this->send("<b>scheduler berhenti di tengah jalan</b>\n\n<code>" . self::h(self::cut($message, 600)) . '</code>');
     }
 
+    public function tokenWarning(int $days, string $expiresAt): void
+    {
+        if (!$this->configured()) {
+            return;
+        }
+
+        $when = $days <= 0
+            ? 'token Threads udah kedaluwarsa'
+            : 'token Threads tinggal ' . $days . ' hari';
+        $until = $expiresAt === '' ? '' : "\nberlaku sampai " . self::when($expiresAt);
+
+        $this->send(implode("\n", [
+            '<b>' . self::h($when) . '</b>',
+            $until,
+            '',
+            'refresh otomatis jalan tiap Senin jam 03:00. kalau mau sekarang:',
+            '<code>php bin/refresh-token.php</code>',
+        ]));
+    }
+
     /** dua pesan contoh buat tombol tes di Pengaturan, isinya ngikutin format asli */
     public function samples(): array
     {
@@ -264,6 +288,6 @@ final class Notify
     {
         $value = trim(preg_replace('/\s+/', ' ', $value) ?? '');
 
-        return Str::len($value) > $max ? mb_substr($value, 0, $max, 'UTF-8') . '...' : $value;
+        return Str::len($value) > $max ? Str::slice($value, 0, $max) . '...' : $value;
     }
 }

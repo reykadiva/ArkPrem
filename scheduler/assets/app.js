@@ -70,7 +70,16 @@
     }
     var info = document.querySelector('[data-textinfo]');
     var preview = document.querySelector('[data-preview]');
-    var limit = parseInt(area.getAttribute('data-limit') || '500', 10);
+    var radios = document.querySelectorAll('input[name="channel"]');
+
+    function limit() {
+        var picked = document.querySelector('input[name="channel"]:checked');
+        if (picked) {
+            return picked.value === 'x' ? 280 : 500;
+        }
+
+        return parseInt(area.getAttribute('data-limit') || '500', 10);
+    }
 
     function blocks() {
         return area.value.split(/^\s*-{3,}\s*$/m).map(function (b) {
@@ -82,15 +91,18 @@
 
     function update() {
         var list = blocks();
+        var cap = limit();
         var longest = list.reduce(function (max, b) {
             return Math.max(max, Array.from(b).length);
         }, 0);
-        var over = list.filter(function (b) {
-            return Array.from(b).length > limit;
+        var split = list.filter(function (b) {
+            return Array.from(b).length > cap;
         }).length;
+
         if (info) {
-            info.textContent = list.length + ' blok, terpanjang ' + longest + ' / ' + limit + ' char' + (over ? ', ' + over + ' blok kelebihan' : '');
-            info.classList.toggle('over', over > 0);
+            info.textContent = list.length + ' blok, terpanjang ' + longest + ' / ' + cap + ' char'
+                + (split ? ', ' + split + ' blok bakal dipecah otomatis' : '');
+            info.classList.toggle('over', split > 0);
         }
         if (preview) {
             preview.textContent = list[0] || 'teks pertama muncul di sini';
@@ -98,5 +110,8 @@
     }
 
     area.addEventListener('input', update);
+    radios.forEach(function (radio) {
+        radio.addEventListener('change', update);
+    });
     update();
 })();
