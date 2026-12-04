@@ -642,3 +642,64 @@ fieldset.field {
         animation: none !important;
     }
 }
+
+.head-side {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.inline-form {
+    margin: 0;
+}
+
+.tabbar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.tabbar .tab {
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.tabbar .tab:hover {
+    color: var(--text);
+    border-color: #3a424e;
+    text-decoration: none;
+}
+
+.tabbar .tab[aria-current="page"],
+.tabbar .tab.on {
+    color: var(--accent);
+    border-color: rgba(240, 164, 74, 0.5);
+}
+
+.logbox {
+    margin: 0;
+    max-height: 560px;
+    overflow: auto;
+    background: #0b0d10;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px;
+    font: 12.5px/1.7 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #c8ced8;
+}
+
+.logbox span {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.logbox span.line-err {
+    color: #f0a49a;
+}

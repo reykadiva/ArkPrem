@@ -187,11 +187,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('ok', 'template diduplikat');
                 go('templates');
 
+            case 'pause-toggle':
+                $paused = (bool) $store->setting('paused', false);
+                $store->applySettings(['paused' => !$paused]);
+                $store->save();
+                flash('ok', $paused ? 'jadwal jalan lagi' : 'semua jadwal dijeda');
+                go(($_POST['back'] ?? 'dashboard') === 'templates' ? 'templates' : 'dashboard');
+
+            case 'test-telegram':
+                $store->applySettings([
+                    'telegram_bot_token' => trim((string) ($_POST['telegram_bot_token'] ?? '')),
+                    'telegram_chat_id' => trim((string) ($_POST['telegram_chat_id'] ?? '')),
+                ]);
+                $store->save();
+                $sent = (new Notify($store, new Http(), new Logger('panel')))
+                    ->send('tes dari panel arkprem scheduler. kalau lo baca ini, notifikasi gagal bakal nyampe ke sini.');
+                flash(
+                    $sent ? 'ok' : 'bad',
+                    $sent ? 'pesan tes kekirim ke telegram' : 'ga kekirim, cek token bot dan chat id di Pengaturan'
+                );
+                go('settings');
+
             case 'settings-save':
                 $patch = [
                     'timezone' => (string) ($_POST['timezone'] ?? 'Asia/Jakarta'),
                     'grace_minutes' => max(5, min(720, (int) ($_POST['grace_minutes'] ?? 90))),
                     'base_url' => rtrim(trim((string) ($_POST['base_url'] ?? '')), '/'),
+                    'telegram_bot_token' => trim((string) ($_POST['telegram_bot_token'] ?? '')),
+                    'telegram_chat_id' => trim((string) ($_POST['telegram_chat_id'] ?? '')),
                     'channels' => [
                         'threads' => [
                             'enabled' => !empty($_POST['threads_enabled']),
@@ -325,6 +348,9 @@ switch ($route) {
         break;
     case 'history':
         renderHistory($store);
+        break;
+    case 'logs':
+        renderLogs();
         break;
     case 'settings':
         renderSettings($store);

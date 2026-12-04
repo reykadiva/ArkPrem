@@ -29,9 +29,19 @@ if (!flock($lock, LOCK_EX | LOCK_NB)) {
 }
 
 try {
+    if ($store->setting('paused', false) && !$force) {
+        if (!$dryRun) {
+            $store->markRun();
+            $store->save();
+        }
+        exit(0);
+    }
+
     $publisher = new Publisher($store, $logger);
+    $notify = new Notify($store, new Http(), $logger);
     $now = new DateTimeImmutable('now');
     $grace = (int) $store->setting('grace_minutes', 90);
+    $failures = [];
 
     foreach ($store->templates() as $template) {
         if ($onlyId !== null && $template['id'] !== $onlyId) {
@@ -81,6 +91,7 @@ try {
                 ));
             } catch (Throwable $e) {
                 $store->record($key, $template, $channel, false, $e->getMessage());
+                $failures[] = sprintf('%s %s: %s', $channel, $template['name'], $e->getMessage());
                 $logger->error(sprintf(
                     '%s %s %s gagal: %s',
                     $occurrence->format('Y-m-d H:i'),
@@ -96,8 +107,16 @@ try {
         $store->markRun();
         $store->save();
     }
+
+    if ($failures !== [] && !$dryRun) {
+        $notify->failures($failures);
+    }
 } catch (Throwable $e) {
     $logger->error('fatal: ' . $e->getMessage());
+    try {
+        (new Notify($store, new Http(), $logger))->send('arkprem scheduler mati di tengah jalan: ' . $e->getMessage());
+    } catch (Throwable) {
+    }
     exit(1);
 } finally {
     flock($lock, LOCK_UN);

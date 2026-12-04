@@ -24,6 +24,7 @@ function render(string $title, string $active, string $content): void
         'dashboard' => 'Dasbor',
         'templates' => 'Template',
         'history' => 'Riwayat',
+        'logs' => 'Log',
         'settings' => 'Pengaturan',
     ];
     $flash = $_SESSION['flash'] ?? null;
@@ -80,6 +81,10 @@ function statusChips(Store $store): string
         [$xOk, 'X ' . ($xOk ? 'siap' : 'belum siap')],
         [$cron !== '', 'Cron ' . ago($cron)],
     ];
+
+    if ($store->setting('paused', false)) {
+        array_unshift($chips, [false, 'Dijeda']);
+    }
 
     $html = '<div class="chips">';
     foreach ($chips as [$ok, $label]) {
@@ -156,8 +161,24 @@ function renderDashboard(Store $store): void
             <h1>Dasbor</h1>
             <p class="muted"><?= e($now->format('l, j F Y, H:i')) ?> WIB</p>
         </div>
-        <?= statusChips($store) ?>
+        <div class="head-side">
+            <?= statusChips($store) ?>
+            <form method="post" class="inline-form">
+                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                <input type="hidden" name="do" value="pause-toggle">
+                <input type="hidden" name="back" value="dashboard">
+                <button class="btn <?= $store->setting('paused', false) ? 'btn-primary' : 'btn-ghost' ?>" type="submit">
+                    <?= $store->setting('paused', false) ? 'Jalankan lagi' : 'Jeda semua' ?>
+                </button>
+            </form>
+        </div>
     </div>
+
+    <?php if ($store->setting('paused', false)): ?>
+        <p class="alert alert-bad" role="status">
+            Semua jadwal dijeda. cron tetap jalan tiap 5 menit tapi ga ngirim apa pun sampai lo klik Jalankan lagi.
+        </p>
+    <?php endif; ?>
 
     <div class="stats">
         <div class="stat">
@@ -596,6 +617,21 @@ function renderSettings(Store $store): void
             </label>
         </section>
 
+        <section class="card">
+            <h2>Notifikasi Telegram</h2>
+            <p class="muted">Dipakai buat ngabarin kalau ada kiriman gagal. kosongin dua kolom ini kalau ga mau notifikasi.</p>
+            <label class="field">
+                <span class="label">Bot token</span>
+                <input class="input" type="text" name="telegram_bot_token" value="<?= e($store->setting('telegram_bot_token')) ?>" placeholder="123456789:AA...">
+                <span class="hint">dari @BotFather di telegram.</span>
+            </label>
+            <label class="field">
+                <span class="label">Chat id</span>
+                <input class="input tab" type="text" name="telegram_chat_id" value="<?= e($store->setting('telegram_chat_id')) ?>" placeholder="123456789">
+                <span class="hint">kirim /start ke bot lo, lalu buka api.telegram.org/bot&lt;token&gt;/getUpdates, chat id ada di sana.</span>
+            </label>
+        </section>
+
         <div class="save-bar">
             <button class="btn btn-primary" type="submit">Simpan pengaturan</button>
         </div>
@@ -623,7 +659,103 @@ function renderSettings(Store $store): void
             <p class="muted">Simpan dulu kredensialnya, lalu tes. hasilnya nama akun yang kebaca API.</p>
             <button class="btn" type="submit" <?= (string) ($x['consumer_key'] ?? '') === '' ? 'disabled' : '' ?>>Tes X</button>
         </form>
+
+        <form method="post" class="card">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="test-telegram">
+            <input type="hidden" name="telegram_bot_token" value="<?= e($store->setting('telegram_bot_token')) ?>" data-mirror="telegram_bot_token">
+            <input type="hidden" name="telegram_chat_id" value="<?= e($store->setting('telegram_chat_id')) ?>" data-mirror="telegram_chat_id">
+            <h2>Tes notifikasi</h2>
+            <p class="muted">Kirim satu pesan percobaan ke telegram. kalau masuk, jalur gagal-nya udah nyambung.</p>
+            <button class="btn" type="submit" <?= (string) $store->setting('telegram_bot_token') === '' ? 'disabled' : '' ?>>Kirim tes</button>
+        </form>
     </div>
     <?php
     render('Pengaturan', 'settings', (string) ob_get_clean());
+}
+
+function logTail(string $path, int $max): array
+{
+    if (!is_file($path)) {
+        return [];
+    }
+
+    $handle = @fopen($path, 'rb');
+    if ($handle === false) {
+        return [];
+    }
+
+    if ((int) filesize($path) > 262144) {
+        fseek($handle, -262144, SEEK_END);
+        fgets($handle);
+    }
+
+    $lines = [];
+    while (($line = fgets($handle)) !== false) {
+        $lines[] = rtrim($line, "\r\n");
+    }
+    fclose($handle);
+
+    return array_slice($lines, -$max);
+}
+
+function renderLogs(): void
+{
+    $dir = APP_ROOT . '/storage/logs';
+    $files = glob($dir . '/*.log') ?: [];
+    usort($files, static fn (string $a, string $b): int => (int) filemtime($b) <=> (int) filemtime($a));
+    $names = array_map('basename', $files);
+
+    $selected = (string) ($_GET['f'] ?? '');
+    if (!in_array($selected, $names, true)) {
+        $selected = $names[0] ?? '';
+    }
+    $errorsOnly = (string) ($_GET['err'] ?? '') === '1';
+
+    $lines = $selected === '' ? [] : logTail($dir . '/' . $selected, 400);
+    if ($errorsOnly) {
+        $lines = array_values(array_filter($lines, static fn (string $line): bool =>
+            stripos($line, 'ERROR') !== false || stripos($line, 'gagal') !== false || stripos($line, 'WARN') !== false));
+    }
+
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1>Log</h1>
+            <p class="muted">log ditulis cuma kalau ada yang dikirim, gagal, atau error. kosong berarti sepi.</p>
+        </div>
+        <a class="btn btn-ghost" href="?r=logs&amp;f=<?= e($selected) ?><?= $errorsOnly ? '&amp;err=1' : '' ?>">Muat ulang</a>
+    </div>
+
+    <?php if ($names === []): ?>
+        <section class="card">
+            <p class="empty">Belum ada file log. cron belum pernah nulis apa pun, atau belum pernah ada kejadian.</p>
+        </section>
+    <?php else: ?>
+        <div class="tabbar">
+            <?php foreach ($names as $name): ?>
+                <a class="tab" href="?r=logs&amp;f=<?= e($name) ?><?= $errorsOnly ? '&amp;err=1' : '' ?>" <?= $name === $selected ? 'aria-current="page"' : '' ?>><?= e($name) ?></a>
+            <?php endforeach; ?>
+            <a class="tab <?= $errorsOnly ? 'on' : '' ?>" href="?r=logs&amp;f=<?= e($selected) ?><?= $errorsOnly ? '' : '&amp;err=1' ?>">
+                <?= $errorsOnly ? 'semua baris' : 'hanya masalah' ?>
+            </a>
+        </div>
+
+        <section class="card">
+            <div class="card-head">
+                <h2><?= e($selected) ?></h2>
+                <span class="muted tab"><?= count($lines) ?> baris terakhir, <?= e(ago(date('c', (int) filemtime($dir . '/' . $selected)))) ?></span>
+            </div>
+            <?php if ($lines === []): ?>
+                <p class="empty">File ini kosong. normal, artinya ga ada kejadian yang perlu dicatat.</p>
+            <?php else: ?>
+                <pre class="logbox"><?php foreach ($lines as $line):
+                    $bad = stripos($line, 'ERROR') !== false || stripos($line, 'gagal') !== false;
+                    ?><span class="<?= $bad ? 'line-err' : '' ?>"><?= e($line) ?></span><?php echo "\n"; endforeach; ?></pre>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
+    <?php
+    render('Log', 'logs', (string) ob_get_clean());
 }

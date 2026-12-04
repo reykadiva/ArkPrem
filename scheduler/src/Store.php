@@ -304,6 +304,9 @@ final class Store
                 'base_url' => '',
                 'password_hash' => '',
                 'last_run' => '',
+                'paused' => false,
+                'telegram_bot_token' => '',
+                'telegram_chat_id' => '',
                 'channels' => [
                     'threads' => [
                         'enabled' => true,

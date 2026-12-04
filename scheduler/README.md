@@ -75,6 +75,9 @@ Konsekuensi OAuth 2.0: upload gambar ke X belum bisa, karena endpoint media X ma
 
 ## yang perlu diingat
 
+- **tombol jeda semua** di Dasbor menghentikan seluruh jadwal tanpa menyentuh cron. cron tetap jalan tiap 5 menit, cuma ga ngirim apa pun. klik lagi buat lanjut.
+- **halaman Log** nampilin isi `storage/logs` dari panel, lengkap dengan filter "hanya masalah" biar baris gagal langsung kelihatan.
+- **notifikasi Telegram** ngirim pesan kalau ada kiriman gagal. isi bot token dan chat id di Pengaturan, lalu klik Kirim tes buat mastiin jalurnya nyambung.
 - **jam bentrok berarti numpuk.** Kalau tiga template semuanya jam 09:00, ketiganya posting di menit yang sama. Geser jam atau gedein jeda.
 - **batas karakter beda per channel.** Threads 500, X 280. Panel nolak nyimpen kalau kelebihan, ga motong teks diam-diam.
 - **gambar Threads harus publik.** Upload lewat panel aman, asal base URL di Pengaturan bener, karena Threads ngambil gambarnya dari URL itu.
