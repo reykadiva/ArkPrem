@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 final class Store
 {
-    private const HISTORY_LIMIT = 800;
+    private const HISTORY_LIMIT = 900;
 
     private array $data;
     private string $path;
@@ -48,103 +48,151 @@ final class Store
     }
 
     /** @return array[] */
-    public function templates(): array
+    public function groups(): array
     {
-        $templates = $this->data['templates'];
-        usort($templates, static function (array $a, array $b): int {
-            return [$a['slot'], $a['name']] <=> [$b['slot'], $b['name']];
-        });
+        $groups = $this->data['groups'];
+        usort($groups, static fn (array $a, array $b): int => [$a['channel'], $a['slots'][0] ?? '', $a['name']] <=> [$b['channel'], $b['slots'][0] ?? '', $b['name']]);
 
-        return $templates;
+        return $groups;
     }
 
-    public function template(string $id): ?array
+    public function group(string $id): ?array
     {
-        foreach ($this->data['templates'] as $template) {
-            if ($template['id'] === $id) {
-                return $template;
+        foreach ($this->data['groups'] as $group) {
+            if ($group['id'] === $id) {
+                return $group;
             }
         }
 
         return null;
     }
 
-    public function saveTemplate(array $input): array
+    public function saveGroup(array $input): array
     {
-        $template = [
+        $slots = [];
+        foreach (preg_split('/[,;\s]+/', (string) ($input['slots'] ?? '')) ?: [] as $slot) {
+            $slot = trim($slot);
+            if ($slot === '') {
+                continue;
+            }
+            if (preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $slot, $m) !== 1) {
+                throw new RuntimeException('jam "' . $slot . '" ga valid, pakai format 08:00');
+            }
+            $slots[] = sprintf('%02d:%02d', (int) $m[1], (int) $m[2]);
+        }
+        $slots = array_values(array_unique($slots));
+        sort($slots);
+        if ($slots === []) {
+            throw new RuntimeException('isi minimal satu jam, contoh 08:00, 12:00');
+        }
+
+        $rawTexts = (string) ($input['texts'] ?? '');
+        $texts = array_values(array_filter(array_map(
+            static fn (string $t): string => trim($t),
+            preg_split('/^\s*-{3,}\s*$/m', $rawTexts) ?: []
+        ), static fn (string $t): bool => $t !== ''));
+
+        if ($texts === []) {
+            throw new RuntimeException('isi minimal satu teks');
+        }
+
+        $channel = (string) ($input['channel'] ?? 'threads');
+        if (!in_array($channel, ['threads', 'x'], true)) {
+            throw new RuntimeException('channel harus threads atau x');
+        }
+
+        $limit = $channel === 'x' ? 280 : 500;
+        foreach ($texts as $i => $text) {
+            $length = Str::len($text);
+            if ($length > $limit) {
+                throw new RuntimeException(sprintf('teks ke-%d kepanjangan: %d char, batas %s %d', $i + 1, $length, $channel, $limit));
+            }
+        }
+
+        $group = [
             'id' => (string) ($input['id'] ?? ''),
             'name' => trim((string) ($input['name'] ?? '')),
-            'body' => trim(str_replace("\r\n", "\n", (string) ($input['body'] ?? ''))),
-            'channels' => array_values(array_intersect(
-                array_map('strval', (array) ($input['channels'] ?? [])),
-                ['threads', 'x']
-            )),
+            'channel' => $channel,
             'image' => trim((string) ($input['image'] ?? '')),
-            'slot' => substr(trim((string) ($input['slot'] ?? '09:00')), 0, 5),
-            'every_days' => max(1, min(365, (int) ($input['every_days'] ?? 1))),
-            'start_date' => trim((string) ($input['start_date'] ?? date('Y-m-d'))),
+            'slots' => $slots,
+            'texts' => $texts,
             'enabled' => !empty($input['enabled']),
             'created_at' => date('c'),
         ];
 
-        $this->validate($template);
+        if ($group['name'] === '') {
+            throw new RuntimeException('nama grup masih kosong');
+        }
 
-        $existing = $template['id'] !== '' ? $this->template($template['id']) : null;
+        $existing = $group['id'] !== '' ? $this->group($group['id']) : null;
         if ($existing === null) {
-            $template['id'] = 'tpl_' . bin2hex(random_bytes(4));
-            $this->data['templates'][] = $template;
+            $group['id'] = 'grp_' . bin2hex(random_bytes(4));
+            $group['cursor'] = 0;
+            $this->data['groups'][] = $group;
         } else {
-            $template['created_at'] = $existing['created_at'] ?? date('c');
-            foreach ($this->data['templates'] as $index => $row) {
-                if ($row['id'] === $template['id']) {
-                    $this->data['templates'][$index] = $template;
+            $group['created_at'] = $existing['created_at'] ?? date('c');
+            $group['cursor'] = (int) ($existing['cursor'] ?? 0);
+            foreach ($this->data['groups'] as $index => $row) {
+                if ($row['id'] === $group['id']) {
+                    $this->data['groups'][$index] = $group;
                 }
             }
         }
 
         $this->markDirty();
 
-        return $template;
+        return $group;
     }
 
-    public function deleteTemplate(string $id): void
+    public function advanceCursor(string $id): void
     {
-        $this->data['templates'] = array_values(array_filter(
-            $this->data['templates'],
-            static fn (array $t): bool => $t['id'] !== $id
-        ));
-        $this->markDirty();
-    }
-
-    public function toggleTemplate(string $id): void
-    {
-        foreach ($this->data['templates'] as $index => $template) {
-            if ($template['id'] === $id) {
-                $this->data['templates'][$index]['enabled'] = !$template['enabled'];
+        foreach ($this->data['groups'] as $index => $group) {
+            if ($group['id'] === $id) {
+                $count = max(1, count($group['texts']));
+                $this->data['groups'][$index]['cursor'] = ((int) ($group['cursor'] ?? 0) + 1) % $count;
             }
         }
         $this->markDirty();
     }
 
-    public function duplicateTemplate(string $id): void
+    public function deleteGroup(string $id): void
     {
-        $source = $this->template($id);
-        if ($source === null) {
-            return;
-        }
-        $source['id'] = 'tpl_' . bin2hex(random_bytes(4));
-        $source['name'] = Str::cut($source['name'] . ' (copy)', 60);
-        $source['created_at'] = date('c');
-        $this->data['templates'][] = $source;
+        $this->data['groups'] = array_values(array_filter(
+            $this->data['groups'],
+            static fn (array $g): bool => $g['id'] !== $id
+        ));
         $this->markDirty();
     }
 
-    public function record(string $occurrence, array $template, string $channel, bool $ok, string $value): void
+    public function toggleGroup(string $id): void
+    {
+        foreach ($this->data['groups'] as $index => $group) {
+            if ($group['id'] === $id) {
+                $this->data['groups'][$index]['enabled'] = !$group['enabled'];
+            }
+        }
+        $this->markDirty();
+    }
+
+    public function duplicateGroup(string $id): void
+    {
+        $source = $this->group($id);
+        if ($source === null) {
+            return;
+        }
+        $source['id'] = 'grp_' . bin2hex(random_bytes(4));
+        $source['name'] = Str::cut($source['name'] . ' (copy)', 60);
+        $source['cursor'] = 0;
+        $source['created_at'] = date('c');
+        $this->data['groups'][] = $source;
+        $this->markDirty();
+    }
+
+    public function record(string $occurrence, string $label, string $channel, bool $ok, string $value): void
     {
         array_unshift($this->data['history'], [
             'occurrence' => $occurrence,
-            'template_id' => (string) ($template['id'] ?? ''),
-            'template_name' => (string) ($template['name'] ?? ''),
+            'template_name' => $label,
             'channel' => $channel,
             'ok' => $ok,
             'value' => $value,
@@ -248,38 +296,10 @@ final class Store
         $this->dirty = true;
     }
 
-    private function validate(array $template): void
-    {
-        if ($template['name'] === '') {
-            throw new RuntimeException('nama template masih kosong');
-        }
-        if ($template['body'] === '') {
-            throw new RuntimeException('teks post masih kosong');
-        }
-        if ($template['channels'] === []) {
-            throw new RuntimeException('pilih minimal satu channel');
-        }
-        if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $template['slot']) !== 1) {
-            throw new RuntimeException('jam harus format HH:MM, contoh 09:30');
-        }
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $template['start_date']) !== 1
-            || strtotime($template['start_date']) === false) {
-            throw new RuntimeException('tanggal mulai harus format YYYY-MM-DD');
-        }
-
-        $length = Str::len($template['body']);
-        foreach ($template['channels'] as $channel) {
-            $limit = $channel === 'x' ? 280 : 500;
-            if ($length > $limit) {
-                throw new RuntimeException(sprintf('teks %d char, %s cuma boleh %d', $length, $channel, $limit));
-            }
-        }
-    }
-
     private function readFile(): array
     {
         if (!is_file($this->path)) {
-            return array_replace($this->defaults(), ['templates' => $this->importMarkdown()]);
+            return $this->defaults();
         }
 
         $decoded = json_decode((string) file_get_contents($this->path), true);
@@ -289,15 +309,48 @@ final class Store
 
         $defaults = $this->defaults();
         $decoded['settings'] = array_replace_recursive($defaults['settings'], $decoded['settings'] ?? []);
-        $decoded += ['templates' => [], 'history' => [], 'uploads' => []];
+        $decoded += ['groups' => [], 'history' => [], 'uploads' => [], 'templates' => []];
+        $decoded['groups'] = $this->migrate($decoded);
 
         return $decoded;
+    }
+
+    /** template lama (satu teks satu jam) diubah jadi grup rotasi sekali teks */
+    private function migrate(array $decoded): array
+    {
+        $groups = is_array($decoded['groups'] ?? null) ? $decoded['groups'] : [];
+        $legacy = is_array($decoded['templates'] ?? null) ? $decoded['templates'] : [];
+
+        if ($groups !== [] || $legacy === []) {
+            return $groups;
+        }
+
+        foreach ($legacy as $template) {
+            $channels = (array) ($template['channels'] ?? ['threads']);
+            $body = (string) ($template['body'] ?? '');
+            if ($body === '') {
+                continue;
+            }
+            $groups[] = [
+                'id' => 'grp_' . substr(hash('sha1', (string) ($template['id'] ?? $body)), 0, 8),
+                'name' => (string) ($template['name'] ?? 'template lama'),
+                'channel' => in_array('threads', $channels, true) ? 'threads' : 'x',
+                'image' => (string) ($template['image'] ?? ''),
+                'slots' => [(string) ($template['slot'] ?? '09:00')],
+                'texts' => [$body],
+                'enabled' => !empty($template['enabled']),
+                'cursor' => 0,
+                'created_at' => (string) ($template['created_at'] ?? date('c')),
+            ];
+        }
+
+        return $groups;
     }
 
     private function defaults(): array
     {
         return [
-            'version' => 1,
+            'version' => 2,
             'settings' => [
                 'timezone' => 'Asia/Jakarta',
                 'grace_minutes' => 90,
@@ -330,53 +383,10 @@ final class Store
                     ],
                 ],
             ],
+            'groups' => [],
             'templates' => [],
             'history' => [],
             'uploads' => [],
         ];
-    }
-
-    /** @return array[] */
-    private function importMarkdown(): array
-    {
-        $files = glob(APP_ROOT . '/templates/*.md') ?: [];
-        sort($files);
-        $templates = [];
-
-        foreach ($files as $index => $file) {
-            $raw = (string) file_get_contents($file);
-            $meta = ['channels' => 'threads', 'image' => ''];
-            $body = $raw;
-
-            if (preg_match('/^---\R(.*?)\R---\R?(.*)$/s', $raw, $m) === 1) {
-                $body = $m[2];
-                foreach (preg_split('/\R/', $m[1]) ?: [] as $line) {
-                    $parts = explode(':', trim($line), 2);
-                    if (count($parts) === 2) {
-                        $meta[strtolower(trim($parts[0]))] = trim($parts[1]);
-                    }
-                }
-            }
-
-            $channels = array_values(array_intersect(
-                array_map(static fn (string $c): string => strtolower(trim($c)), explode(',', $meta['channels'])),
-                ['threads', 'x']
-            ));
-
-            $templates[] = [
-                'id' => 'tpl_' . bin2hex(random_bytes(4)),
-                'name' => pathinfo($file, PATHINFO_FILENAME),
-                'body' => trim($body),
-                'channels' => $channels === [] ? ['threads'] : $channels,
-                'image' => $meta['image'],
-                'slot' => $index % 2 === 0 ? '09:00' : '19:00',
-                'every_days' => 1,
-                'start_date' => date('Y-m-d'),
-                'enabled' => true,
-                'created_at' => date('c'),
-            ];
-        }
-
-        return $templates;
     }
 }

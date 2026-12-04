@@ -3,81 +3,60 @@ declare(strict_types=1);
 
 final class Schedule
 {
-    public static function start(array $template): DateTimeImmutable
+    /** @return array{slot:string,at:DateTimeImmutable}|null */
+    public static function due(array $group, DateTimeImmutable $now, int $graceMinutes): ?array
     {
-        $date = $template['start_date'] ?? date('Y-m-d');
-        $slot = $template['slot'] ?? '09:00';
-
-        return new DateTimeImmutable($date . ' ' . $slot);
-    }
-
-    /** occurrence yang jatuh tempo sekarang, atau null */
-    public static function due(array $template, DateTimeImmutable $now, int $graceMinutes): ?DateTimeImmutable
-    {
-        $start = self::start($template);
-        if ($now < $start) {
-            return null;
+        foreach ($group['slots'] ?? [] as $slot) {
+            $at = new DateTimeImmutable($now->format('Y-m-d') . ' ' . $slot);
+            if ($now < $at) {
+                continue;
+            }
+            if ($now <= $at->modify('+' . $graceMinutes . ' minutes')) {
+                return ['slot' => $slot, 'at' => $at];
+            }
         }
 
-        $every = self::interval($template);
-        $days = (int) floor(($now->getTimestamp() - $start->getTimestamp()) / 86400);
-        $index = intdiv($days, $every);
-        $candidate = $start->modify('+' . ($index * $every) . ' days');
-
-        $deadline = $candidate->modify('+' . $graceMinutes . ' minutes');
-
-        return $candidate <= $now && $now <= $deadline ? $candidate : null;
+        return null;
     }
 
     /** @return DateTimeImmutable[] */
-    public static function upcoming(array $template, DateTimeImmutable $now, int $count = 5): array
+    public static function upcoming(array $group, DateTimeImmutable $now, int $count = 5): array
     {
-        $start = self::start($template);
-        $every = self::interval($template);
-
-        $index = 0;
-        if ($now > $start) {
-            $days = (int) floor(($now->getTimestamp() - $start->getTimestamp()) / 86400);
-            $index = intdiv($days, $every);
-        }
-
         $out = [];
-        while (count($out) < $count) {
-            $candidate = $start->modify('+' . ($index * $every) . ' days');
-            if ($candidate > $now) {
-                $out[] = $candidate;
+        $days = 0;
+
+        while (count($out) < $count && $days < 14) {
+            $day = $now->modify('+' . $days . ' days')->format('Y-m-d');
+            foreach ($group['slots'] ?? [] as $slot) {
+                $at = new DateTimeImmutable($day . ' ' . $slot);
+                if ($at > $now) {
+                    $out[] = $at;
+                }
             }
-            $index++;
-            if ($index > 100000) {
-                break;
-            }
+            $days++;
         }
 
-        return $out;
+        usort($out, static fn (DateTimeImmutable $a, DateTimeImmutable $b): int => $a <=> $b);
+
+        return array_slice($out, 0, $count);
     }
 
-    public static function key(array $template, DateTimeImmutable $occurrence): string
+    public static function key(array $group, DateTimeImmutable $at): string
     {
-        return $template['id'] . '@' . $occurrence->format('Y-m-d H:i');
+        return $group['id'] . '@' . $at->format('Y-m-d H:i');
     }
 
-    public static function describe(array $template): string
+    public static function describe(array $group): string
     {
-        $every = self::interval($template);
-        $times = 'jam ' . $template['slot'];
+        $slots = $group['slots'] ?? [];
+        $count = count($group['texts'] ?? []);
 
-        if ($every === 1) {
-            return 'tiap hari ' . $times;
-        }
-        if ($every === 7) {
-            return 'tiap minggu ' . $times;
-        }
-
-        return 'tiap ' . $every . ' hari ' . $times;
+        return sprintf('jam %s, %d teks diputar', implode(' / ', $slots), $count);
     }
 
-    private static function interval(array $template): int
+    /** berapa kiriman per hari untuk satu grup */
+    public static function perDay(array $group): int
     {
-        return max(1, (int) ($template['every_days'] ?? 1));
+        return count($group['slots'] ?? []);
     }
 }

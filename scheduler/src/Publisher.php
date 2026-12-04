@@ -12,18 +12,17 @@ final class Publisher
         $this->threads = new Threads($this->http);
     }
 
-    public function send(string $channel, array $template): string
+    public function send(string $channel, string $text, string $image): string
     {
         return match ($channel) {
-            'threads' => $this->sendThreads($template),
-            'x' => $this->sendX($template),
+            'threads' => $this->sendThreads($text, $image),
+            'x' => $this->sendX($text, $image),
             default => throw new RuntimeException('channel ga didukung: ' . $channel),
         };
     }
 
-    public function imageUrl(array $template, string $baseUrl): ?string
+    public function imageUrl(string $image, string $baseUrl): ?string
     {
-        $image = (string) ($template['image'] ?? '');
         if ($image === '') {
             return null;
         }
@@ -43,7 +42,7 @@ final class Publisher
         return $image;
     }
 
-    private function sendThreads(array $template): string
+    private function sendThreads(string $text, string $image): string
     {
         $settings = $this->store->channel('threads');
         $userId = (string) ($settings['user_id'] ?? '');
@@ -56,13 +55,13 @@ final class Publisher
             throw new RuntimeException('threads: access token kosong, isi di Pengaturan lalu tes koneksi');
         }
 
-        $text = $this->bodyFor($template, 'threads');
-        $image = $this->imageUrl($template, $this->store->setting('base_url', '') ?: 'https://localhost');
+        $this->assertLength($text, 'threads');
+        $url = $this->imageUrl($image, (string) $this->store->setting('base_url', ''));
 
-        return $this->threads->publish($userId, $token, $text, $image);
+        return $this->threads->publish($userId, $token, $text, $url);
     }
 
-    private function sendX(array $template): string
+    private function sendX(string $text, string $image): string
     {
         $settings = $this->store->channel('x');
         $bearer = (string) ($settings['oauth2_access_token'] ?? '');
@@ -89,14 +88,32 @@ final class Publisher
             $bearer === '' ? null : $bearer,
         );
 
-        $text = $this->bodyFor($template, 'x');
+        $this->assertLength($text, 'x');
 
+        // gambar cuma bisa lewat OAuth 1.0a, dan app baru ga punya opsi itu
         $image = null;
-        if ($oauth1 && !empty($settings['post_media']) && (string) ($template['image'] ?? '') !== '') {
-            $image = $this->manualUploadBytes($template);
+        if ($oauth1 && !empty($settings['post_media']) && $image !== '') {
+            $image = $this->fetchImageBytes($image);
         }
 
         return $client->tweet($text, $image);
+    }
+
+    private function fetchImageBytes(string $image): ?string
+    {
+        if (str_starts_with($image, 'upload:')) {
+            $path = $this->store->uploadFile(substr($image, 7));
+
+            return $path === null ? null : (string) file_get_contents($path);
+        }
+
+        try {
+            return $this->http->download($image);
+        } catch (Throwable $e) {
+            $this->logger->warn('x: gambar dilewati, ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /** token OAuth 2.0 X cuma hidup sekitar 2 jam, jadi diperbarui sendiri sebelum kirim */
@@ -143,29 +160,10 @@ final class Publisher
         }
     }
 
-    private function manualUploadBytes(array $template): ?string
-    {
-        $image = (string) ($template['image'] ?? '');
-
-        if (str_starts_with($image, 'upload:')) {
-            $path = $this->store->uploadFile(substr($image, 7));
-
-            return $path === null ? null : (string) file_get_contents($path);
-        }
-
-        try {
-            return $this->http->download($image);
-        } catch (Throwable $e) {
-            $this->logger->warn('x: gambar dilewati, ' . $e->getMessage());
-
-            return null;
-        }
-    }
-
-    private function bodyFor(array $template, string $channel): string
+    private function assertLength(string $text, string $channel): void
     {
         $limit = $channel === 'x' ? 280 : 500;
-        $length = Str::len((string) $template['body']);
+        $length = Str::len($text);
         if ($length > $limit) {
             throw new RuntimeException(sprintf(
                 '%s: teks %d char, batasnya %d. pendekin dulu di panel',
@@ -174,7 +172,5 @@ final class Publisher
                 $limit
             ));
         }
-
-        return (string) $template['body'];
     }
 }

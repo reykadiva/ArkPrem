@@ -43,63 +43,79 @@ try {
     $grace = (int) $store->setting('grace_minutes', 90);
     $failures = [];
 
-    foreach ($store->templates() as $template) {
-        if ($onlyId !== null && $template['id'] !== $onlyId) {
+    foreach ($store->groups() as $group) {
+        if ($onlyId !== null && $group['id'] !== $onlyId) {
             continue;
         }
-        if (!$template['enabled']) {
-            continue;
-        }
-
-        $occurrence = $force ? $now : Schedule::due($template, $now, $grace);
-        if ($occurrence === null) {
+        if (!$group['enabled']) {
             continue;
         }
 
-        $key = Schedule::key($template, $occurrence);
+        $channel = (string) $group['channel'];
+        if (empty($store->channel($channel)['enabled'])) {
+            $logger->warn(sprintf('%s: channel %s lagi dimatikan di Pengaturan', $group['name'], $channel));
+            continue;
+        }
 
-        foreach ($template['channels'] as $channel) {
-            if (empty($store->channel($channel)['enabled'])) {
-                $logger->warn(sprintf('%s: channel %s lagi dimatikan di Pengaturan', $template['name'], $channel));
+        if ($force) {
+            $at = $now;
+        } else {
+            $due = Schedule::due($group, $now, $grace);
+            if ($due === null) {
                 continue;
             }
-            if (!$force && $store->posted($key, $channel)) {
-                continue;
-            }
+            $at = $due['at'];
+        }
 
-            if ($dryRun) {
-                $logger->info(sprintf(
-                    '[dry-run] %s %s %s (%d char)%s',
-                    $occurrence->format('Y-m-d H:i'),
-                    $channel,
-                    $template['name'],
-                    Str::len((string) $template['body']),
-                    (string) ($template['image'] ?? '') !== '' ? ' + gambar' : ''
-                ));
-                continue;
-            }
+        $key = Schedule::key($group, $at);
+        if (!$force && $store->posted($key, $channel)) {
+            continue;
+        }
 
-            try {
-                $id = $simulate ? 'simulated' : $publisher->send($channel, $template);
-                $store->record($key, $template, $channel, true, $id);
-                $logger->info(sprintf(
-                    '%s %s %s terkirim id=%s',
-                    $occurrence->format('Y-m-d H:i'),
-                    $channel,
-                    $template['name'],
-                    $id
-                ));
-            } catch (Throwable $e) {
-                $store->record($key, $template, $channel, false, $e->getMessage());
-                $failures[] = sprintf('%s %s: %s', $channel, $template['name'], $e->getMessage());
-                $logger->error(sprintf(
-                    '%s %s %s gagal: %s',
-                    $occurrence->format('Y-m-d H:i'),
-                    $channel,
-                    $template['name'],
-                    $e->getMessage()
-                ));
-            }
+        $texts = $group['texts'];
+        if ($texts === []) {
+            continue;
+        }
+        $index = ((int) ($group['cursor'] ?? 0)) % count($texts);
+        $text = $texts[$index];
+
+        if ($dryRun) {
+            $logger->info(sprintf(
+                '[dry-run] %s %s %s teks#%d/%d (%d char)%s',
+                $at->format('Y-m-d H:i'),
+                $channel,
+                $group['name'],
+                $index + 1,
+                count($texts),
+                Str::len($text),
+                (string) ($group['image'] ?? '') !== '' && $channel === 'threads' ? ' + gambar' : ''
+            ));
+            continue;
+        }
+
+        try {
+            $id = $simulate ? 'simulated' : $publisher->send($channel, $text, (string) ($group['image'] ?? ''));
+            $store->record($key, (string) $group['name'], $channel, true, $id);
+            $store->advanceCursor((string) $group['id']);
+            $logger->info(sprintf(
+                '%s %s %s teks#%d terkirim id=%s',
+                $at->format('Y-m-d H:i'),
+                $channel,
+                $group['name'],
+                $index + 1,
+                $id
+            ));
+        } catch (Throwable $e) {
+            $store->record($key, (string) $group['name'], $channel, false, $e->getMessage());
+            $failures[] = sprintf('%s %s: %s', $channel, $group['name'], $e->getMessage());
+            $logger->error(sprintf(
+                '%s %s %s teks#%d gagal: %s',
+                $at->format('Y-m-d H:i'),
+                $channel,
+                $group['name'],
+                $index + 1,
+                $e->getMessage()
+            ));
         }
     }
 

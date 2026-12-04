@@ -62,3 +62,41 @@
         });
     });
 })();
+
+(function () {
+    var area = document.querySelector('textarea[data-multitext]');
+    if (!area) {
+        return;
+    }
+    var info = document.querySelector('[data-textinfo]');
+    var preview = document.querySelector('[data-preview]');
+    var limit = parseInt(area.getAttribute('data-limit') || '500', 10);
+
+    function blocks() {
+        return area.value.split(/^\s*-{3,}\s*$/m).map(function (b) {
+            return b.trim();
+        }).filter(function (b) {
+            return b.length > 0;
+        });
+    }
+
+    function update() {
+        var list = blocks();
+        var longest = list.reduce(function (max, b) {
+            return Math.max(max, Array.from(b).length);
+        }, 0);
+        var over = list.filter(function (b) {
+            return Array.from(b).length > limit;
+        }).length;
+        if (info) {
+            info.textContent = list.length + ' blok, terpanjang ' + longest + ' / ' + limit + ' char' + (over ? ', ' + over + ' blok kelebihan' : '');
+            info.classList.toggle('over', over > 0);
+        }
+        if (preview) {
+            preview.textContent = list[0] || 'teks pertama muncul di sini';
+        }
+    }
+
+    area.addEventListener('input', update);
+    update();
+})();

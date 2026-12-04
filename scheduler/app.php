@@ -146,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         switch ($action) {
-            case 'template-save':
+            case 'group-save':
                 $image = trim((string) ($_POST['image'] ?? ''));
                 $uploaded = handleUpload($store);
                 if ($uploaded !== '') {
@@ -155,34 +155,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (isset($_POST['image_clear'])) {
                     $image = '';
                 }
-                $saved = $store->saveTemplate([
+                $saved = $store->saveGroup([
                     'id' => (string) ($_POST['id'] ?? ''),
                     'name' => $_POST['name'] ?? '',
-                    'body' => $_POST['body'] ?? '',
-                    'channels' => $_POST['channels'] ?? [],
+                    'texts' => $_POST['texts'] ?? '',
+                    'channel' => $_POST['channel'] ?? 'threads',
                     'image' => $image,
-                    'slot' => $_POST['slot'] ?? '09:00',
-                    'every_days' => $_POST['every_days'] ?? 1,
-                    'start_date' => $_POST['start_date'] ?? date('Y-m-d'),
+                    'slots' => $_POST['slots'] ?? '',
                     'enabled' => !empty($_POST['enabled']),
                 ]);
                 $store->save();
-                flash('ok', 'template disimpan: ' . $saved['name']);
+                flash('ok', 'template disimpan: ' . $saved['name'] . ' (' . count($saved['texts']) . ' teks)');
                 go('templates');
 
-            case 'template-delete':
-                $store->deleteTemplate((string) ($_POST['id'] ?? ''));
+            case 'group-delete':
+                $store->deleteGroup((string) ($_POST['id'] ?? ''));
                 $store->save();
                 flash('ok', 'template dihapus');
                 go('templates');
 
-            case 'template-toggle':
-                $store->toggleTemplate((string) ($_POST['id'] ?? ''));
+            case 'group-toggle':
+                $store->toggleGroup((string) ($_POST['id'] ?? ''));
                 $store->save();
                 go('templates');
 
-            case 'template-duplicate':
-                $store->duplicateTemplate((string) ($_POST['id'] ?? ''));
+            case 'group-duplicate':
+                $store->duplicateGroup((string) ($_POST['id'] ?? ''));
                 $store->save();
                 flash('ok', 'template diduplikat');
                 go('templates');
@@ -284,7 +282,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } catch (Throwable $e) {
         flash('bad', $e->getMessage());
-        go($action === 'template-save' ? 'templates' : 'settings');
+        go($action === 'group-save' ? 'templates' : 'settings');
     }
 }
 
@@ -344,7 +342,7 @@ switch ($route) {
         break;
     case 'editor':
         $id = (string) ($_GET['id'] ?? '');
-        renderEditor($store, $id === '' ? null : $store->template($id));
+        renderEditor($store, $id === '' ? null : $store->group($id));
         break;
     case 'history':
         renderHistory($store);

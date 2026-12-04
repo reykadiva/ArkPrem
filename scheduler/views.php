@@ -141,17 +141,29 @@ function renderLogin(): void
 function renderDashboard(Store $store): void
 {
     $now = new DateTimeImmutable('now');
-    $templates = $store->templates();
-    $enabled = array_values(array_filter($templates, static fn (array $t): bool => $t['enabled']));
+    $groups = $store->groups();
+    $enabled = array_values(array_filter($groups, static fn (array $g): bool => $g['enabled']));
 
     $upcoming = [];
-    foreach ($enabled as $template) {
-        foreach (Schedule::upcoming($template, $now, 3) as $when) {
-            $upcoming[] = ['when' => $when, 'template' => $template];
+    foreach ($enabled as $group) {
+        foreach (Schedule::upcoming($group, $now, 6) as $when) {
+            $upcoming[] = ['when' => $when, 'group' => $group];
         }
     }
     usort($upcoming, static fn (array $a, array $b): int => $a['when'] <=> $b['when']);
-    $upcoming = array_slice($upcoming, 0, 6);
+    $upcoming = array_slice($upcoming, 0, 8);
+
+    $sendPerDay = 0;
+    $totalTexts = 0;
+    $slots = [];
+    foreach ($enabled as $group) {
+        $sendPerDay += Schedule::perDay($group);
+        $totalTexts += count($group['texts']);
+        foreach ($group['slots'] as $slot) {
+            $slots[$slot] = true;
+        }
+    }
+    $slotPerDay = count($slots);
 
     $sent = $store->countSince(86400, true);
     $failed = $store->countSince(86400, false);
@@ -187,7 +199,12 @@ function renderDashboard(Store $store): void
         <div class="stat">
             <span class="stat-label">Template aktif</span>
             <strong class="tab"><?= count($enabled) ?></strong>
-            <span class="muted">dari <?= count($templates) ?> template</span>
+            <span class="muted">dari <?= count($groups) ?> grup</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Slot per hari</span>
+            <strong class="tab"><?= $slotPerDay ?></strong>
+            <span class="muted"><?= $sendPerDay ?> kiriman, <?= $totalTexts ?> teks diputar</span>
         </div>
         <div class="stat">
             <span class="stat-label">Terkirim 24 jam</span>
@@ -198,11 +215,6 @@ function renderDashboard(Store $store): void
             <span class="stat-label">Gagal 24 jam</span>
             <strong class="tab <?= $failed > 0 ? 'bad' : '' ?>"><?= $failed ?></strong>
             <a href="?r=history">lihat riwayat</a>
-        </div>
-        <div class="stat">
-            <span class="stat-label">Cron terakhir</span>
-            <strong class="small"><?= e(ago((string) $store->setting('last_run', ''))) ?></strong>
-            <span class="muted">jadwal dicek tiap 5 menit</span>
         </div>
     </div>
 
@@ -219,8 +231,8 @@ function renderDashboard(Store $store): void
                     <?php foreach ($upcoming as $item): ?>
                         <li>
                             <time class="tab" datetime="<?= e($item['when']->format('c')) ?>"><?= e($item['when']->format('d M H:i')) ?></time>
-                            <span><?= e($item['template']['name']) ?></span>
-                            <span class="muted"><?= e(implode(', ', $item['template']['channels'])) ?></span>
+                            <span class="grow"><?= e($item['group']['name']) ?></span>
+                            <span class="muted"><?= e($item['group']['channel']) ?></span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -254,21 +266,21 @@ function renderDashboard(Store $store): void
 function renderTemplates(Store $store): void
 {
     $now = new DateTimeImmutable('now');
-    $templates = $store->templates();
+    $groups = $store->groups();
 
     ob_start();
     ?>
     <div class="page-head">
         <div>
             <h1>Template</h1>
-            <p class="muted">Tiap template punya jam sendiri dan jeda ulang sendiri. ga ada urutan wajib.</p>
+            <p class="muted">Tiap template punya jam sendiri, banyak teks yang diputar, dan satu channel. rotasi teks jalan otomatis tiap kali kirim.</p>
         </div>
         <a class="btn btn-primary" href="?r=editor">Template baru</a>
     </div>
 
-    <?php if ($templates === []): ?>
+    <?php if ($groups === []): ?>
         <section class="card">
-            <p class="empty">Belum ada template. Klik Template baru buat nulis post pertama.</p>
+            <p class="empty">Belum ada template. Klik Template baru buat bikin grup pertama.</p>
         </section>
     <?php else: ?>
         <div class="scroll">
@@ -277,44 +289,49 @@ function renderTemplates(Store $store): void
                     <tr>
                         <th>Status</th>
                         <th>Nama</th>
-                        <th>Jadwal</th>
                         <th>Channel</th>
-                        <th>Posting berikutnya</th>
+                        <th>Jam</th>
+                        <th>Teks</th>
+                        <th>Berikutnya</th>
                         <th class="right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($templates as $template): ?>
-                    <?php $next = Schedule::upcoming($template, $now, 1); ?>
+                <?php foreach ($groups as $group): ?>
+                    <?php
+                    $next = Schedule::upcoming($group, $now, 1);
+                    $cursor = ((int) ($group['cursor'] ?? 0)) % max(1, count($group['texts']));
+                    ?>
                     <tr>
-                        <td><i class="dot <?= $template['enabled'] ? 'ok' : 'off' ?>" aria-hidden="true"></i><span class="sr"><?= $template['enabled'] ? 'aktif' : 'nonaktif' ?></span></td>
+                        <td><i class="dot <?= $group['enabled'] ? 'ok' : 'off' ?>" aria-hidden="true"></i><span class="sr"><?= $group['enabled'] ? 'aktif' : 'nonaktif' ?></span></td>
                         <td>
-                            <a href="?r=editor&amp;id=<?= e($template['id']) ?>"><?= e($template['name']) ?></a>
-                            <?php if ((string) ($template['image'] ?? '') !== ''): ?>
+                            <a href="?r=editor&amp;id=<?= e($group['id']) ?>"><?= e($group['name']) ?></a>
+                            <?php if ((string) ($group['image'] ?? '') !== ''): ?>
                                 <span class="tag">gambar</span>
                             <?php endif; ?>
                         </td>
-                        <td><?= e(Schedule::describe($template)) ?></td>
-                        <td class="muted"><?= e(implode(', ', $template['channels'])) ?></td>
-                        <td class="tab"><?= $next === [] ? 'selesai' : e($next[0]->format('d M H:i')) ?></td>
+                        <td class="muted"><?= e($group['channel']) ?></td>
+                        <td class="tab"><?= e(implode(' / ', $group['slots'])) ?></td>
+                        <td class="tab"><?= $cursor + 1 ?> / <?= count($group['texts']) ?></td>
+                        <td class="tab"><?= $next === [] ? '-' : e($next[0]->format('d M H:i')) ?></td>
                         <td class="right actions">
-                            <a class="btn btn-ghost small" href="?r=editor&amp;id=<?= e($template['id']) ?>">Ubah</a>
+                            <a class="btn btn-ghost small" href="?r=editor&amp;id=<?= e($group['id']) ?>">Ubah</a>
                             <form method="post">
                                 <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-                                <input type="hidden" name="id" value="<?= e($template['id']) ?>">
-                                <input type="hidden" name="do" value="template-toggle">
-                                <button class="btn btn-ghost small" type="submit"><?= $template['enabled'] ? 'Matikan' : 'Nyalakan' ?></button>
+                                <input type="hidden" name="id" value="<?= e($group['id']) ?>">
+                                <input type="hidden" name="do" value="group-toggle">
+                                <button class="btn btn-ghost small" type="submit"><?= $group['enabled'] ? 'Matikan' : 'Nyalakan' ?></button>
                             </form>
                             <form method="post">
                                 <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-                                <input type="hidden" name="id" value="<?= e($template['id']) ?>">
-                                <input type="hidden" name="do" value="template-duplicate">
+                                <input type="hidden" name="id" value="<?= e($group['id']) ?>">
+                                <input type="hidden" name="do" value="group-duplicate">
                                 <button class="btn btn-ghost small" type="submit">Duplikat</button>
                             </form>
-                            <form method="post" data-confirm="Hapus template <?= e($template['name']) ?>? riwayat kirimnya tetap disimpan.">
+                            <form method="post" data-confirm="Hapus template <?= e($group['name']) ?>? riwayat kirimnya tetap disimpan.">
                                 <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-                                <input type="hidden" name="id" value="<?= e($template['id']) ?>">
-                                <input type="hidden" name="do" value="template-delete">
+                                <input type="hidden" name="id" value="<?= e($group['id']) ?>">
+                                <input type="hidden" name="do" value="group-delete">
                                 <button class="btn btn-danger small" type="submit">Hapus</button>
                             </form>
                         </td>
@@ -328,78 +345,68 @@ function renderTemplates(Store $store): void
     render('Template', 'templates', (string) ob_get_clean());
 }
 
-function renderEditor(Store $store, ?array $template): void
+function renderEditor(Store $store, ?array $group): void
 {
-    $isNew = $template === null;
-    $template ??= [
+    $isNew = $group === null;
+    $group ??= [
         'id' => '',
         'name' => '',
-        'body' => '',
-        'channels' => ['threads'],
+        'channel' => 'threads',
         'image' => '',
-        'slot' => '09:00',
-        'every_days' => 1,
-        'start_date' => date('Y-m-d'),
+        'slots' => ['08:00', '12:00', '16:00', '20:00'],
+        'texts' => [''],
         'enabled' => true,
     ];
-    $current = imageSrc($store, (string) $template['image']);
+    $current = imageSrc($store, (string) $group['image']);
+    $limit = $group['channel'] === 'x' ? 280 : 500;
 
     ob_start();
     ?>
     <div class="page-head">
         <div>
             <h1><?= $isNew ? 'Template baru' : 'Ubah template' ?></h1>
-            <p class="muted">Satu template bisa jalan berulang dengan jeda berapa hari pun.</p>
+            <p class="muted">Satu template = satu channel, beberapa jam, dan banyak teks yang diputar bergantian.</p>
         </div>
         <a class="btn btn-ghost" href="?r=templates">Balik ke daftar</a>
     </div>
 
     <form method="post" enctype="multipart/form-data" class="split">
         <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-        <input type="hidden" name="do" value="template-save">
-        <input type="hidden" name="id" value="<?= e($template['id']) ?>">
+        <input type="hidden" name="do" value="group-save">
+        <input type="hidden" name="id" value="<?= e($group['id']) ?>">
 
         <section class="card">
             <label class="field">
                 <span class="label">Nama template</span>
-                <input class="input" type="text" name="name" value="<?= e($template['name']) ?>" maxlength="60" required placeholder="promo order mandiri">
-            </label>
-
-            <label class="field">
-                <span class="label">Teks post</span>
-                <textarea class="input" name="body" rows="9" data-counter required placeholder="tulis caption-nya di sini"><?= e($template['body']) ?></textarea>
-                <span class="hint"><span data-count>0</span> char. Threads maks 500, X maks 280.</span>
+                <input class="input" type="text" name="name" value="<?= e($group['name']) ?>" maxlength="60" required placeholder="buyer threads pagi">
             </label>
 
             <fieldset class="field">
                 <legend class="label">Channel</legend>
                 <label class="check">
-                    <input type="checkbox" name="channels[]" value="threads" <?= in_array('threads', $template['channels'], true) ? 'checked' : '' ?>>
-                    <span>Threads</span>
+                    <input type="radio" name="channel" value="threads" <?= $group['channel'] === 'threads' ? 'checked' : '' ?>>
+                    <span>Threads, maks 500 char per teks, bisa pakai gambar</span>
                 </label>
                 <label class="check">
-                    <input type="checkbox" name="channels[]" value="x" <?= in_array('x', $template['channels'], true) ? 'checked' : '' ?>>
-                    <span>X</span>
+                    <input type="radio" name="channel" value="x" <?= $group['channel'] === 'x' ? 'checked' : '' ?>>
+                    <span>X, maks 280 char per teks, teks saja</span>
                 </label>
             </fieldset>
 
-            <div class="field-row">
-                <label class="field">
-                    <span class="label">Jam posting</span>
-                    <input class="input tab" type="time" name="slot" value="<?= e($template['slot']) ?>" required>
-                </label>
-                <label class="field">
-                    <span class="label">Ulang tiap (hari)</span>
-                    <input class="input tab" type="number" name="every_days" min="1" max="365" value="<?= e($template['every_days']) ?>" required>
-                </label>
-                <label class="field">
-                    <span class="label">Mulai tanggal</span>
-                    <input class="input tab" type="date" name="start_date" value="<?= e($template['start_date']) ?>" required>
-                </label>
-            </div>
+            <label class="field">
+                <span class="label">Jam posting</span>
+                <input class="input tab" type="text" name="slots" value="<?= e(implode(', ', $group['slots'])) ?>" required placeholder="08:00, 12:00, 16:00, 20:00">
+                <span class="hint">pisahkan pakai koma. tiap jam, satu teks berikutnya yang dipakai.</span>
+            </label>
+
+            <label class="field">
+                <span class="label">Teks, satu per blok</span>
+                <textarea class="input" name="texts" rows="16" data-multitext="" data-limit="<?= $limit ?>" required placeholder="teks pertama&#10;---&#10;teks kedua&#10;---&#10;teks ketiga"><?= e(implode("\n---\n", $group['texts'])) ?></textarea>
+                <span class="hint" data-textinfo>0 blok, maksimal <?= $limit ?> char per blok</span>
+            </label>
 
             <label class="check">
-                <input type="checkbox" name="enabled" value="1" <?= $template['enabled'] ? 'checked' : '' ?>>
+                <input type="checkbox" name="enabled" value="1" <?= $group['enabled'] ? 'checked' : '' ?>>
                 <span>Aktif, ikut dijadwalkan cron</span>
             </label>
 
@@ -408,7 +415,7 @@ function renderEditor(Store $store, ?array $template): void
 
         <section class="card">
             <h2>Gambar</h2>
-            <p class="muted">Threads butuh gambar berupa URL publik, jadi hasil upload disajikan lewat panel ini. isi base URL di Pengaturan kalau domainnya beda.</p>
+            <p class="muted">Cuma dipakai Threads. X ga bisa kirim gambar dengan OAuth 2.0, jadi teks saja.</p>
 
             <?php if ($current !== ''): ?>
                 <img class="thumb" src="<?= e($current) ?>" alt="preview gambar template">
@@ -420,7 +427,7 @@ function renderEditor(Store $store, ?array $template): void
 
             <label class="field">
                 <span class="label">URL gambar</span>
-                <input class="input" type="url" name="image" value="<?= e(str_starts_with((string) $template['image'], 'upload:') ? '' : $template['image']) ?>" placeholder="https://arkprem.web.id/img/promo.png">
+                <input class="input" type="url" name="image" value="<?= e(str_starts_with((string) $group['image'], 'upload:') ? '' : $group['image']) ?>" placeholder="https://arkprem.web.id/img/promo.png">
             </label>
 
             <label class="field">
@@ -433,9 +440,9 @@ function renderEditor(Store $store, ?array $template): void
             <div class="preview">
                 <div class="preview-head">
                     <span class="avatar" aria-hidden="true">A</span>
-                    <span>arashieyyy</span>
+                    <span>@arashieyyy</span>
                 </div>
-                <p class="preview-body" data-preview>tulis caption-nya di sini</p>
+                <p class="preview-body" data-preview>teks pertama muncul di sini</p>
                 <?php if ($current !== ''): ?>
                     <img src="<?= e($current) ?>" alt="">
                 <?php endif; ?>
