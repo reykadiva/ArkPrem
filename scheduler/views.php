@@ -27,8 +27,10 @@ function render(string $title, string $active, string $content, bool $bare = fal
         'logs' => 'Log',
         'settings' => 'Pengaturan',
     ];
-    $flash = $_SESSION['flash'] ?? null;
-    unset($_SESSION['flash']);
+    $flash = $_SESSION['sched_flash'] ?? null;
+    unset($_SESSION['sched_flash']);
+    $adminMode = (bool) ($GLOBALS['sched_admin_mode'] ?? false);
+    $breakglass = (bool) ($GLOBALS['sched_breakglass'] ?? false);
     ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -51,14 +53,19 @@ function render(string $title, string $active, string $content, bool $bare = fal
             <a href="?r=<?= e($route) ?>" class="<?= $active === $route ? 'on' : '' ?>" <?= $active === $route ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
         <?php endforeach; ?>
     </nav>
+    <?php if (!$adminMode): ?>
     <form method="post" class="logout">
         <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
         <input type="hidden" name="do" value="logout">
         <button type="submit" class="btn btn-ghost">Keluar</button>
     </form>
     <?php endif; ?>
+    <?php endif; ?>
 </header>
 <main class="wrap">
+    <?php if ($breakglass): ?>
+        <p class="alert alert-bad" role="alert">Mode darurat aktif. panel ini ga lewat sesi admin. hapus <code>scheduler/storage/breakglass.enabled</code> kalau udah selesai.</p>
+    <?php endif; ?>
     <?php if (is_array($flash)): ?>
         <p class="alert alert-<?= e($flash['type']) ?>" role="status"><?= e($flash['text']) ?></p>
     <?php endif; ?>
@@ -131,19 +138,19 @@ function renderLogin(): void
     ob_start();
     ?>
     <section class="card narrow">
-        <h1>Masuk</h1>
-        <p class="muted">Panel jadwal posting arkprem.</p>
+        <h1>Mode darurat</h1>
+        <p class="muted">Akses normal panel ini lewat login admin di <code>admin.php</code>. halaman ini cuma kebuka kalau file <code>scheduler/storage/breakglass.enabled</code> ada di server, buat keadaan admin.php sendiri yang bermasalah.</p>
         <form method="post">
             <input type="hidden" name="do" value="login">
             <label class="field">
-                <span class="label">Password</span>
+                <span class="label">Password darurat</span>
                 <input class="input" type="password" name="password" required autofocus>
             </label>
             <button class="btn btn-primary" type="submit">Masuk</button>
         </form>
     </section>
     <?php
-    render('Masuk', 'login', (string) ob_get_clean(), true);
+    render('Mode darurat', 'login', (string) ob_get_clean(), true);
 }
 
 function renderDashboard(Store $store): void

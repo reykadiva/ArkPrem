@@ -3,3 +3,5 @@ data/*
 !data/.htaccess
 storage/logs/*.log
 storage/run.lock
+storage/*.key
+storage/breakglass.enabled

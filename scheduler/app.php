@@ -6,34 +6,32 @@ require __DIR__ . '/src/bootstrap.php';
 $store = new Store();
 date_default_timezone_set((string) $store->setting('timezone', 'Asia/Jakarta'));
 
-session_set_cookie_params([
-    'httponly' => true,
-    'samesite' => 'Lax',
-    'secure' => !empty($_SERVER['HTTPS']),
-]);
-session_name('arkprem_scheduler');
-session_start();
+$gate = AdminGate::boot();
+$adminMode = $gate->adminOk();
+$GLOBALS['sched_admin_mode'] = $adminMode;
+$GLOBALS['sched_breakglass'] = $gate->breakglassOn() && !$adminMode;
 
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 header('Cache-Control: no-store');
+header('X-Robots-Tag: noindex');
 
 require __DIR__ . '/views.php';
 
 function csrf(): string
 {
-    if (empty($_SESSION['csrf'])) {
-        $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    if (empty($_SESSION['sched_csrf'])) {
+        $_SESSION['sched_csrf'] = bin2hex(random_bytes(16));
     }
 
-    return $_SESSION['csrf'];
+    return $_SESSION['sched_csrf'];
 }
 
 function csrf_ok(): bool
 {
-    return isset($_POST['csrf'], $_SESSION['csrf'])
-        && hash_equals((string) $_SESSION['csrf'], (string) $_POST['csrf']);
+    return isset($_POST['csrf'], $_SESSION['sched_csrf'])
+        && hash_equals((string) $_SESSION['sched_csrf'], (string) $_POST['csrf']);
 }
 
 function go(string $route, string $extra = ''): void
@@ -44,7 +42,7 @@ function go(string $route, string $extra = ''): void
 
 function flash(string $type, string $text): void
 {
-    $_SESSION['flash'] = ['type' => $type, 'text' => $text];
+    $_SESSION['sched_flash'] = ['type' => $type, 'text' => $text];
 }
 
 function ago(string $iso): string
@@ -67,8 +65,8 @@ function ago(string $iso): string
 }
 
 $route = (string) ($_GET['r'] ?? 'dashboard');
-$authed = !empty($_SESSION['authed']);
-$needsSetup = $store->passwordHash() === '';
+$needsSetup = !$adminMode && $store->passwordHash() === '';
+$authed = $adminMode || $gate->breakglassOk();
 
 if ($route === 'asset') {
     $assets = ['app.css' => 'text/css; charset=utf-8', 'app.js' => 'application/javascript; charset=utf-8'];
@@ -99,6 +97,12 @@ if ($route === 'pimg') {    $path = $store->uploadFile((string) ($_GET['k'] ?? '
 }
 
 if ($route === 'health') {
+    $keyOk = hash_equals(AdminGate::healthKey(), (string) ($_GET['k'] ?? ''));
+    if (!$adminMode && !$keyOk) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     $threads = $store->channel('threads');
@@ -116,7 +120,7 @@ if ($route === 'health') {
 }
 
 if ($route === 'key') {
-    if (empty($_SESSION['authed'])) {
+    if (!$authed) {
         http_response_code(403);
         exit('forbidden');
     }
@@ -132,10 +136,19 @@ if ($route === 'key') {
     exit;
 }
 
+if (!$authed && $gate->blocked()) {
+    $gate->requireAdmin();
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['do'] ?? '');
 
-    if ($action === 'setup' && $needsSetup) {
+    if ($adminMode) {
+        if ($action === 'logout') {
+            unset($_SESSION['sched_csrf'], $_SESSION['sched_flash']);
+            go('dashboard');
+        }
+    } elseif ($action === 'setup' && $needsSetup) {
         if (!csrf_ok()) {
             flash('bad', 'form kedaluwarsa, coba lagi');
             go('setup');
@@ -147,34 +160,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $store->setPasswordHash(password_hash($password, PASSWORD_DEFAULT));
         $store->save();
-        $_SESSION['authed'] = true;
-        flash('ok', 'password tersimpan. panel siap dipakai');
+        $gate->openBreakglass();
+        flash('ok', 'password darurat tersimpan');
         go('dashboard');
-    }
-
-    if ($action === 'login') {
-        $fails = (int) ($_SESSION['fails'] ?? 0);
-        $blockedUntil = (int) ($_SESSION['blocked_until'] ?? 0);
+    } elseif ($action === 'login') {
+        $fails = (int) ($_SESSION['sched_fails'] ?? 0);
+        $blockedUntil = (int) ($_SESSION['sched_blocked_until'] ?? 0);
         if ($blockedUntil > time()) {
             flash('bad', 'kebanyakan percobaan. coba lagi dalam ' . ceil(($blockedUntil - time()) / 60) . ' menit');
             go('login');
         }
         if (password_verify((string) ($_POST['password'] ?? ''), $store->passwordHash())) {
             session_regenerate_id(true);
-            $_SESSION['authed'] = true;
-            unset($_SESSION['fails'], $_SESSION['blocked_until']);
+            $gate->openBreakglass();
+            unset($_SESSION['sched_fails'], $_SESSION['sched_blocked_until']);
             go('dashboard');
         }
-        $_SESSION['fails'] = $fails + 1;
+        $_SESSION['sched_fails'] = $fails + 1;
         if ($fails + 1 >= 7) {
-            $_SESSION['blocked_until'] = time() + 300;
+            $_SESSION['sched_blocked_until'] = time() + 300;
         }
         flash('bad', 'password salah');
         go('login');
-    }
-
-    if ($action === 'logout') {
-        session_destroy();
+    } elseif ($action === 'logout') {
+        $gate->closeBreakglass();
+        unset($_SESSION['sched_csrf']);
         go('login');
     }
 

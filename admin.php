@@ -48,6 +48,13 @@ if (!isset($_SESSION['admin_logged'])) {
     if (isset($_POST['pass'])) {
         if (ADMIN_PASSWORD !== '' && hash_equals((string)ADMIN_PASSWORD, (string)$_POST['pass'])) {
             $_SESSION['admin_logged'] = true;
+            // dipakai panel scheduler buat mastiin sesi ini asli dari login admin, bukan flag yang ditempel script lain
+            $_SESSION['ark_admin_at'] = time();
+            $_SESSION['ark_admin_ua'] = hash('sha256', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+            if (($_GET['go'] ?? '') === 'scheduler') {
+                header('Location: scheduler.php');
+                exit;
+            }
         } else {
             $error_login = "Password salah.";
         }
@@ -666,6 +673,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
             <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
             <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
+            <a href="scheduler.php" class="px-4 sm:px-6 py-2.5 bg-[#0E9594] hover:bg-[#0B7B7A] text-[#FFFFFF] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors inline-flex items-center gap-2"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i>Scheduler</a>
         </div>
 
         <!-- ================= ORDERS ================= -->

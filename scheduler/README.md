@@ -52,6 +52,25 @@ Folder `data/` wajib bisa ditulis PHP. Isinya kredensial, jadi dibikin ga bisa d
 require '/home/USERNAME/scheduler/app.php';
 ```
 
+## akses panel
+
+Panel ini **tidak punya password sendiri**. Satu-satunya jalan masuk adalah sesi admin dari `admin.php`:
+
+- tombol **Scheduler** ada di bar tab admin, sebelah Setting Web
+- buka `scheduler.php` tanpa sesi admin, langsung dilempar ke `admin.php?go=scheduler`, dan setelah password admin benar lo balik lagi ke scheduler
+- gate-nya ngecek tiga hal sekaligus: `admin_logged` beneran `true`, umur login admin belum lewat 12 jam, dan user-agent-nya sama dengan yang dipakai waktu login. jadi flag yang ditempel script lain, atau sesi yang dicuri lalu dipakai dari browser lain, dua-duanya ditolak
+- logout dari admin (`logout.php?type=admin`) otomatis nutup panel ini juga, karena sesinya satu
+
+**mode darurat.** Kalau `admin.php` sendiri yang bermasalah, bikin file kosong `scheduler/storage/breakglass.enabled` lewat File Manager. Selama file itu ada, panel balik nampilin form password sendiri, dan password yang dipakai adalah hash lama di `store.json`. Selesai urusan, hapus filenya. jangan dibiarin nyala.
+
+**endpoint `/health`** sekarang butuh sesi admin, atau kunci acak di `scheduler/storage/health.key`:
+
+```
+scheduler.php?r=health&k=<isi health.key>
+```
+
+itu yang dipakai pemantau uptime, karena mereka ga punya sesi admin.
+
 ## cron
 
 Tiga baris, ganti `USERNAME` dan path PHP sesuai hosting:
@@ -139,13 +158,13 @@ Isi backup ikut terenkripsi, jadi simpan file kunci terpisah (tombol **Unduh kun
 
 ## keamanan
 
-- password panel di-hash bcrypt, sesi pakai cookie httponly dan same-site, 7 percobaan salah dikunci 5 menit.
-- semua aksi POST pakai token CSRF.
-- **token disimpan terenkripsi** AES-256-GCM di `store.json`. kuncinya file terpisah di luar `public_html`, permission 0600. kalau ekstensi `openssl` ga ada, nilainya disimpan apa adanya dan `/health` bakal bilang `secrets: plain`.
+- **akses panel** lewat sesi admin (lihat bagian akses panel). ga ada password kedua, ga ada login terpisah, dan halaman panel ga bisa dibuka tanpa lewat `admin.php`.
+- token disimpan terenkripsi AES-256-GCM di `store.json`. kuncinya file terpisah di luar `public_html`, permission 0600. kalau ekstensi `openssl` ga ada, nilainya disimpan apa adanya dan `/health` bakal bilang `secrets: plain`.
 - `?diag=1` sekarang butuh kunci acak yang ada di `scheduler/storage/diag.key`, jadi path server ga kebuka buat umum.
 - `data/`, `storage/`, dan folder app ditutup `.htaccess`. upload gambar cuma bisa diakses lewat URL bertoken acak.
-- halaman panel kirim `X-Frame-Options: DENY`, `nosniff`, `no-store`. root situs maksa https dan kirim HSTS setahun.
-- `.gitignore` nahan `data/` dan log, jadi token ga ikut ke-commit.
+- halaman panel kirim `X-Frame-Options: DENY`, `nosniff`, `no-store`, `noindex`. root situs maksa https dan kirim HSTS setahun.
+- semua aksi POST tetap pakai token CSRF sendiri, dan rate limit 7 percobaan salah dikunci 5 menit buat mode darurat.
+- `.gitignore` nahan `data/`, log, kunci, dan file darurat, jadi token ga ikut ke-commit.
 
 ## notifikasi telegram
 
