@@ -12,16 +12,6 @@
    "note": "channel_with_discussion, kirim ke Mlight520, 8477 anggota"
   },
   {
-   "username": "animepromote",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "infozonakuota",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "promosigrup",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 8566 anggota"
@@ -30,11 +20,6 @@
    "username": "nongkipromote",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke LPMNONGKI, 13251 anggota"
-  },
-  {
-   "username": "wizardpm",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   },
   {
    "username": "lpmroleplay_anime",
@@ -62,49 +47,14 @@
    "note": "group, kirim ke grup langsung, 6149 anggota"
   },
   {
-   "username": "resellehijabdaalus",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "melankoliagenerasi90an",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "twintopupiklan",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "zrfashionreseller",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "jualbeliakunpubgm",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 3517 anggota"
   },
   {
-   "username": "secretypedia",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "changemanagementhrmisjpa",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "jualbeliakuninstagram",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 2411 anggota"
-  },
-  {
-   "username": "kacamataionnanoori",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   },
   {
    "username": "iklanshopee",
@@ -127,24 +77,9 @@
    "note": "group, kirim ke grup langsung, 1024 anggota"
   },
   {
-   "username": "dropshipfashionfemalee",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "kiwpromotegan",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke KIWSPROMOTE, 12272 anggota"
-  },
-  {
-   "username": "biliksewakualalumpur",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "westfilmsubindo",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   },
   {
    "username": "qe_promotelink",
@@ -160,16 +95,6 @@
    "username": "iklansukahati",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 721 anggota"
-  },
-  {
-   "username": "black_ressell",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "creamwdpremiumub",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   },
   {
    "username": "promosiceritawattpadindonesia",
@@ -197,21 +122,6 @@
    "note": "group, kirim ke grup langsung, 342 anggota"
   },
   {
-   "username": "alightmotionpremium",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "arabiankitchenhq",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "listmoviebyory",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "gabenstorepubg",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 3468 anggota"
@@ -235,11 +145,6 @@
    "username": "heavenmonster",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke lpmhompromote, 3615 anggota"
-  },
-  {
-   "username": "westpripromote",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   },
   {
    "username": "bio_promot",
@@ -267,34 +172,14 @@
    "note": "group, kirim ke grup langsung, 1015 anggota"
   },
   {
-   "username": "promotealona",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "sellerbuyershopee",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 583 anggota"
   },
   {
-   "username": "lovedesainer",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "kanerental",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke 1508171179, 923 anggota"
-  },
-  {
-   "username": "ntuoss",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "promotenct",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   },
   {
    "username": "rpipromote3",
@@ -317,34 +202,9 @@
    "note": "group, kirim ke grup langsung, 3831 anggota"
   },
   {
-   "username": "shoppingpakaianmurahrm15",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "reebornkuatmental",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke 1349576991, 8993 anggota"
-  },
-  {
-   "username": "brusapromote",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "walijual",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "akundoaibu",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "promoter",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   },
   {
    "username": "cloudyiespromote01",
@@ -377,39 +237,9 @@
    "note": "group, kirim ke grup langsung, 1684 anggota"
   },
   {
-   "username": "rumahsewajdt1",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "sewarumahshahalam",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "senseichannel",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "peacycha",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
-   "username": "akunreceh",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
-  },
-  {
    "username": "lorisewasemenanjungmalaysia",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 416 anggota"
-  },
-  {
-   "username": "laira_hijab",
-   "enabled": false,
-   "note": "channel_no_discussion, tidak bisa dikirimi promo"
   }
  ]
 }

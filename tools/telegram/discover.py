@@ -81,11 +81,15 @@ async def maintain(client, targets, state, limit):
         except errors.FloodWaitError:
             raise
         if entity is None:
-            target["enabled"] = False
+            target["_remove"] = True
             meta["dead"] = True
             meta["skip_reason"] = note or "tidak bisa dipakai"
+            state.setdefault("removed", {})[username] = {
+                "at": datetime.now(WIB).isoformat(),
+                "reason": note or "tidak bisa dipakai",
+            }
             mati += 1
-            print(f"maintain: @{username} dimatikan ({note})")
+            print(f"maintain: @{username} dihapus ({note})")
         await asyncio.sleep(0.5)
     print(f"maintain: {len(kandidat)} dicek, {mati} dimatikan")
     return mati > 0
@@ -100,7 +104,8 @@ async def discover(client, targets, state, queries, daily_new):
         print(f"discover: kuota {daily_new} grup hari ini sudah kepakai")
         return False
 
-    dikenal = {str(t["username"]).lower() for t in targets}
+    removed = {str(k).lower() for k in (state.get("removed") or {})}
+    dikenal = {str(t["username"]).lower() for t in targets} | removed
     ditambah = 0
     for query in queries:
         if ditambah >= sisa:
@@ -180,6 +185,7 @@ async def main():
     aktif = sum(1 for t in targets if t.get("enabled", True))
     print(f"total target {len(targets)}, aktif {aktif}")
     if berubah:
+        targets = [t for t in targets if not t.get("_remove")]
         targets_file["targets"] = targets
         save("targets.json", targets_file)
         save("state.json", state)

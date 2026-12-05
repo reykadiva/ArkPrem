@@ -334,10 +334,14 @@ async def main():
             return 0
         except DEAD_ERRORS:
             meta["dead"] = True
-            meta["skip_reason"] = "tidak bisa kirim, target dimatikan otomatis"
-            target["enabled"] = False
+            meta["skip_reason"] = "tidak bisa kirim, dihapus dari daftar"
+            state.setdefault("removed", {})[username] = {
+                "at": utcnow().isoformat(),
+                "reason": "kick atau tolak kirim",
+            }
+            target["_remove"] = True
             changed_targets = True
-            print(f"@{username} menolak atau mengeluarkan akun, dikeluarkan dari daftar")
+            print(f"@{username} menolak atau mengeluarkan akun, dihapus dari daftar")
             continue
         except errors.SlowModeWaitError as e:
             meta["last_error"] = f"slow mode {e.seconds}s"
@@ -361,7 +365,9 @@ async def main():
     state.setdefault("daily", {})[day] = sent_today + sent
     save("state.json", state)
     if changed_targets:
-        save("targets.json", {"note": "Username target. Channel dikirim ke grup diskusinya kalau ada.", "targets": targets})
+        bersih = [t for t in targets if not t.get("_remove")]
+        save("targets.json", {"note": "Username target. Channel dikirim ke grup diskusinya kalau ada.", "targets": bersih})
+        print(f"daftar target dipangkas: {len(targets) - len(bersih)} grup dihapus")
     await client.disconnect()
     print(f"selesai: {sent} pesan terkirim di slot {slot}")
     return 0

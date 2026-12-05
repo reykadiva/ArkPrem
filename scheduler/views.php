@@ -1069,11 +1069,7 @@ function renderTelegram(Store $store): void
     <section class="card">
         <div class="card-head">
             <h2>Daftar grup</h2>
-            <span class="muted tab">
-                <?= count($targets) ?> tersimpan,
-                <?= count(array_filter($targets, static fn ($row) => empty($row['enabled']))) ?> nonaktif
-                <?php if (isset($_GET['all'])): ?> <a href="?r=telegram">sembunyikan</a><?php else: ?> <a href="?r=telegram&amp;all=1">tampilkan</a><?php endif; ?>
-            </span>
+            <span class="muted tab"><?= count($targets) ?> grup</span>
         </div>
         <p class="muted">Centang aktif buat ikut dikirimi. Centang hapus buat buang grup yang mati atau nolak promo. Dua-duanya baru berlaku setelah disimpan.</p>
         <form method="post">
@@ -1092,7 +1088,7 @@ function renderTelegram(Store $store): void
                         }
                         $meta = is_array($state['targets'][$name] ?? null) ? $state['targets'][$name] : [];
                         ?>
-                        <tr<?= empty($row['enabled']) && !isset($_GET['all']) ? ' style="display:none"' : '' ?>>
+                        <tr>
                             <td><input type="checkbox" name="on[<?= (int) $index ?>]" value="1" <?= !empty($row['enabled']) ? 'checked' : '' ?>></td>
                             <td><input type="checkbox" name="del[<?= (int) $index ?>]" value="1"></td>
                             <td><code><?= e($name) ?></code></td>
