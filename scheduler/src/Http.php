@@ -16,6 +16,12 @@ final class Http
         $headers = $options['headers'] ?? [];
         $body = null;
 
+        // endpoint token X nolak baca body kalau Content-Type-nya dobel, jadi dibuang dulu lalu dipasang satu
+        $headers = array_values(array_filter(
+            $headers,
+            static fn (string $header): bool => stripos(trim($header), 'content-type:') !== 0
+        ));
+
         if (array_key_exists('json', $options)) {
             $body = json_encode($options['json'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $headers[] = 'Content-Type: application/json';
