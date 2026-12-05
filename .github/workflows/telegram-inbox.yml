@@ -2,8 +2,8 @@ name: Telegram auto reply
 
 on:
   schedule:
-    # tiap 10 menit
-    - cron: '*/10 * * * *'
+    # tiap 5 menit, ini batas paling rapat yang diizinkan GitHub
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: tools/telegram/requirements.txt
 
       - name: Install dependencies
         run: pip install -r tools/telegram/requirements.txt

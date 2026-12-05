@@ -115,6 +115,22 @@ Di tab Actions, pilih `Telegram promo sender`, klik `Run workflow`, biarkan `dry
 
 Kalau daftar target dan teksnya sudah masuk akal, nyalakan pengirim dari panel, tab Telegram.
 
+## biaya menit Actions
+
+Repo ini privat, jadi menit Actions dibatasi 2.000 per bulan di paket gratis. Satu job dibulatkan ke atas jadi 1 menit, berapa pun cepatnya.
+
+| jeda balas otomatis | job per hari | menit per bulan |
+|---|---|---|
+| 5 menit | 288 | sekitar 8.640 |
+| 10 menit | 144 | sekitar 4.320 |
+| 30 menit | 48 | sekitar 1.440 |
+
+artinya jeda 5 menit pun sudah jauh di atas kuota, dan kalau kuota habis, **semua** workflow berhenti, termasuk pengiriman promo. tiga pilihan yang masuk akal:
+
+1. **jalankan `watch.cmd` di komputer sendiri.** balasan tiap 30 detik, nol menit Actions, tapi hanya jalan selama jendelanya terbuka. butuh session lokal dari `login.cmd`.
+2. **jadikan repo publik.** menit Actions jadi tak terbatas, tapi daftar grup dan strategi ikut kebaca orang lain.
+3. **jeda 30 menit di Actions** dan biarkan lambat, yang penting tidak mati.
+
 ## balas otomatis DM
 
 Akun promo ini cuma buat nyebar, jadi tiap ada yang chat pribadi dia jawab sendiri lalu percakapannya ditandai sudah dibaca. Admin tetap di WA dan Telegram utama.
