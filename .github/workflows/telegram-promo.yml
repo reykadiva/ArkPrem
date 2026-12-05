@@ -35,32 +35,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r tools/telegram/requirements.txt
 
-      - name: Cek kill switch
-        id: gate
-        env:
-          TG_ENABLED: ${{ vars.TG_ENABLED }}
-          TG_DRY_RUN: ${{ inputs.dry_run }}
-          TG_AUDIT: ${{ inputs.audit }}
-        run: |
-          if [ "$TG_AUDIT" = "true" ]; then
-            echo "run=1" >> "$GITHUB_OUTPUT"
-            echo "mode audit, kill switch dilewati"
-            exit 0
-          fi
-          if [ "$TG_DRY_RUN" = "true" ]; then
-            echo "run=1" >> "$GITHUB_OUTPUT"
-            echo "dry run manual, kill switch dilewati"
-            exit 0
-          fi
-          if [ "$TG_ENABLED" != "1" ]; then
-            echo "run=0" >> "$GITHUB_OUTPUT"
-            echo "TG_ENABLED bukan 1, sender dilewati"
-          else
-            echo "run=1" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Audit target
-        if: steps.gate.outputs.run == '1' && inputs.audit == true
+        if: inputs.audit == true
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
@@ -68,22 +44,16 @@ jobs:
         run: python tools/telegram/audit.py
 
       - name: Kirim promo
-        if: steps.gate.outputs.run == '1' && inputs.audit != true
+        if: inputs.audit != true
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
           TG_DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
-          TG_MAX_PER_RUN: '82'
-          TG_DAILY_CAP: '328'
-          TG_MIN_GAP_DAYS: '2'
-          TG_AUTOJOIN: '1'
-          TG_MAX_JOIN: '10'
-          TG_RAMP_DAYS: '1'
         run: python tools/telegram/send.py
 
       - name: Simpan hasil audit
-        if: steps.gate.outputs.run == '1' && inputs.audit == true
+        if: inputs.audit == true
         run: |
           if [ ! -f tools/telegram/audit.json ]; then
             echo "audit.json tidak kebentuk"
@@ -96,7 +66,7 @@ jobs:
           git push
 
       - name: Simpan state
-        if: steps.gate.outputs.run == '1' && inputs.audit != true && inputs.dry_run != true
+        if: inputs.audit != true && inputs.dry_run != true
         run: |
           if git diff --quiet -- tools/telegram/state.json; then
             echo "state tidak berubah"

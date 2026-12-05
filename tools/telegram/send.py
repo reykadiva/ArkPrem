@@ -31,19 +31,12 @@ IMAGE_CACHE = BASE / ".imagecache"
 SITE = "https://arkprem.web.id"
 WIB = timezone(timedelta(hours=7))
 
-SLOT_KIND = {"08:00": "reseller", "12:00": "buyer", "16:00": "reseller", "20:00": "buyer"}
-
 DRY_RUN = os.getenv("TG_DRY_RUN") == "1"
-AUTOJOIN = os.getenv("TG_AUTOJOIN", "1") == "1"
-MAX_JOIN = int(os.getenv("TG_MAX_JOIN", "10"))
-PER_RUN_CEILING = int(os.getenv("TG_MAX_PER_RUN", "82"))
-DAILY_CEILING = int(os.getenv("TG_DAILY_CAP", "328"))
-BASE_PER_RUN = 8
-STEP_PER_LEVEL = 8
-RAMP_DAYS = int(os.getenv('TG_RAMP_DAYS', '1'))
-GAP_MIN, GAP_MAX = 40, 150
 MAX_WAIT = 300
 USER_AGENT = "Mozilla/5.0 (compatible; arkprem-scheduler/1.0)"
+
+DEFAULT_SLOTS = {"08:00": "reseller", "12:00": "buyer", "16:00": "reseller", "20:00": "buyer"}
+DEFAULT_GAP = [40, 150]
 
 
 def load(name, default):
@@ -70,29 +63,29 @@ def parse_ts(value):
         return None
 
 
-def pick_slot():
+def pick_slot(slots):
     """Slot jadwal yang sedang berlaku, atau slot berikutnya kalau di luar jam."""
     now = datetime.now(WIB)
     current = now.strftime("%H:00")
-    if current in SLOT_KIND:
+    if current in slots:
         return current, now.strftime("%Y-%m-%d")
-    for slot in sorted(SLOT_KIND):
+    for slot in sorted(slots):
         if slot > current:
             return slot, now.strftime("%Y-%m-%d")
-    return sorted(SLOT_KIND)[0], (now + timedelta(days=1)).strftime("%Y-%m-%d")
+    return sorted(slots)[0], (now + timedelta(days=1)).strftime("%Y-%m-%d")
 
 
-def plan_ramp(state):
+def plan_ramp(state, base, step, ceiling, ramp_days):
     ramp = state.setdefault("ramp", {"level": 0, "last_bump": "", "floods": 0})
     ramp.setdefault("level", 0)
     ramp.setdefault("floods", 0)
     last_bump = parse_ts(ramp.get("last_bump")) or utcnow()
-    if ramp["level"] < 30 and (utcnow() - last_bump) >= timedelta(days=RAMP_DAYS):
+    if ramp["level"] < 30 and (utcnow() - last_bump) >= timedelta(days=ramp_days):
         if int(ramp.get("floods", 0)) == 0:
             ramp["level"] += 1
         ramp["last_bump"] = utcnow().isoformat()
         ramp["floods"] = 0
-    return min(PER_RUN_CEILING, BASE_PER_RUN + STEP_PER_LEVEL * int(ramp["level"]))
+    return min(ceiling, base + step * int(ramp["level"]))
 
 
 def note_flood(state):
@@ -102,9 +95,9 @@ def note_flood(state):
     ramp["last_bump"] = utcnow().isoformat()
 
 
-def slot_pool(campaign, templates, slot):
+def slot_pool(campaign, templates, slot, slots):
     """Teks dan gambar untuk satu slot, dengan fallback ke templates.json lama."""
-    kind = SLOT_KIND.get(slot, "buyer")
+    kind = slots.get(slot, "buyer")
     block = (campaign.get("slots") or {}).get(slot) or {}
     texts = [t for t in (block.get("texts") or []) if isinstance(t, str) and t.strip()]
     images = [i for i in (block.get("images") or []) if isinstance(i, str) and i.strip()]
@@ -171,20 +164,31 @@ async def main():
     targets = load("targets.json", {"targets": []})["targets"]
     templates = load("templates.json", {"templates": []})["templates"]
     campaign = load("campaign.json", {})
+    settings = load("settings.json", {})
+    slots = settings.get("slots") or DEFAULT_SLOTS
+    autojoin = bool(settings.get("autojoin", True))
+    max_join = int(settings.get("max_join", 10))
+    per_run_max = int(settings.get("per_run_max", 48))
+    daily_cap = int(settings.get("daily_cap", 192))
+    base = int(settings.get("base_per_run", 8))
+    step = int(settings.get("step_per_run", 8))
+    ramp_days = int(settings.get("ramp_days", 1))
+    gap_pair = settings.get("gap_seconds") or DEFAULT_GAP
+    gap_min, gap_max = int(gap_pair[0]), int(gap_pair[1])
 
-    if not state.get("enabled", True):
-        print("kill switch mati (state.enabled=false), tidak ngirim apa pun")
+    if not bool(settings.get("enabled", state.get("enabled", True))):
+        print("kill switch mati (settings.enabled=false), tidak ngirim apa pun")
         return 0
 
-    slot, day = pick_slot()
-    kind, texts, images = slot_pool(campaign, templates, slot)
+    slot, day = pick_slot(slots)
+    kind, texts, images = slot_pool(campaign, templates, slot, slots)
     if not texts:
         print("tidak ada teks untuk slot ini, campaign.json dan templates.json kosong")
         return 1
 
-    per_run = plan_ramp(state)
+    per_run = plan_ramp(state, base, step, per_run_max, ramp_days)
     sent_today = int(state.get("daily", {}).get(day, 0))
-    daily_ceiling = min(DAILY_CEILING, per_run * len(SLOT_KIND))
+    daily_ceiling = min(daily_cap, per_run * len(slots))
     if sent_today >= daily_ceiling:
         save("state.json", state)
         print(f"batas harian {daily_ceiling} sudah kepakai ({sent_today}), berhenti")
@@ -240,7 +244,7 @@ async def main():
             meta["skip_reason"] = reason
             continue
 
-        if AUTOJOIN and joins < MAX_JOIN and isinstance(entity, Channel):
+        if autojoin and joins < max_join and isinstance(entity, Channel):
             try:
                 await client(functions.channels.JoinChannelRequest(entity))
                 joins += 1
@@ -297,7 +301,7 @@ async def main():
         print(f"terkirim {slot} {kind} -> @{username} (teks {index % len(texts) + 1})")
 
         if sent < len(queue):
-            await asyncio.sleep(random.uniform(GAP_MIN, GAP_MAX))
+            await asyncio.sleep(random.uniform(gap_min, gap_max))
 
     state.setdefault("daily", {})[day] = sent_today + sent
     save("state.json", state)

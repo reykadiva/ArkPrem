@@ -25,7 +25,6 @@ Bot token Telegram **tidak** dipakai di sini. Bot tidak bisa join grup orang dan
    | secret | `TG_API_ID` | angka dari my.telegram.org |
    | secret | `TG_API_HASH` | string dari my.telegram.org |
    | secret | `TG_SESSION` | baris panjang hasil `login.py` |
-   | variable | `TG_ENABLED` | `1` untuk nyalain, kosongkan untuk matiin |
 
 5. Commit dan push. Workflow `Telegram promo sender` jalan empat kali sehari jam 08:00, 12:00, 16:00, 20:00 WIB.
 
@@ -83,28 +82,29 @@ Kalau `campaign.json` belum ada, pengirim jatuh ke `templates.json` lama, dan it
 
 ## jatah pesan dan tangga
 
-Jumlah pesan per slot naik bertahap. Mulai 8 per slot, naik 8 **setiap hari** tanpa FloodWait, turun 8 setiap kena FloodWait. Plafonnya jumlah target yang aktif, sekarang 48.
+Semua angka diatur dari panel, tab Telegram, kartu **Pengaturan pengirim**. Tidak ada yang perlu diedit di GitHub.
 
-| hari | level | per slot | per hari |
-|---|---|---|---|
-| 1 | 0 | 8 | 32 |
-| 2 | 1 | 16 | 64 |
-| 3 | 2 | 24 | 96 |
-| 4 | 3 | 32 | 128 |
-| 5 | 4 | 40 | 160 |
-| 6 | 5 | 48 | 192 |
+| kolom di panel | arti |
+|---|---|
+| Maks pesan per slot | batas atas tangga. 48 berarti semua target aktif kena tiap slot |
+| Maks pesan per hari | rem keras, lewat dari ini run berhenti sampai besok |
+| Mulai dari | jatah hari pertama per slot |
+| Naik berapa | tambahan per slot setiap tangga naik |
+| Naik tiap berapa hari | 1 berarti tiap hari, 3 berarti tiap tiga hari |
+| Maks join per run | berapa grup yang diikuti per run |
+| Jeda antar pesan | rentang detik antar pesan |
+| Jenis teks per slot | buyer atau reseller untuk 08, 12, 16, 20 |
+| Pengirim nyala | satu-satunya saklar hidup atau mati |
 
-jadi penuh dalam sekitar 6 hari, bukan 2 minggu. kalau kena FloodWait, level turun satu dan hitungannya mundur sehari.
+Nilai tersimpan di `settings.json` dan dibaca ulang setiap run. Dengan setelan awal: hari 1 delapan per slot, naik delapan tiap hari, penuh di 48 pada hari keenam.
 
-kalau mau lebih cepat atau lebih lambat, ubah `TG_RAMP_DAYS` di workflow: `1` berarti naik tiap hari, `3` berarti naik tiap tiga hari.
-
-Urutan antrian tiap slot diacak dari target yang belum kebagian hari itu, jadi ga selalu grup yang sama yang kena di awal.
+Tombol **Naikkan level sekarang** menaikkan tangga satu langkah tanpa nunggu besok.
 
 ## kapan jalan
 
 Empat kali sehari, jam 08:00, 12:00, 16:00, dan 20:00 WIB, sama seperti slot scheduler arkprem. Cron di workflow pakai UTC, jadi tertulis `0 1,5,9,13 * * *`.
 
-Jatah per run diatur tangga di atas. Dengan 82 target, level 0 butuh sekitar 20 hari buat nyentuh semua grup sekali, dan makin cepat seiring level naik. Kalau lo mau lebih cepat sekarang juga, naikkan `TG_MAX_PER_RUN`, tapi risikonya ikut naik.
+Jatah per run diatur tangga di kartu Pengaturan pengirim. Dengan 48 target aktif dan setelan awal, semua grup kena tiap slot pada hari keenam. Kalau mau lebih cepat, naikkan angka **Naik berapa** atau klik **Naikkan level sekarang**.
 
 GitHub sering telat beberapa menit dari jam yang tertulis. Wajar, jangan dianggap gagal.
 
@@ -112,26 +112,25 @@ Satu hal yang perlu diingat: workflow terjadwal dimatikan GitHub sendiri kalau r
 
 ## tes dulu sebelum nyala
 
-Di tab Actions, pilih `Telegram promo sender`, klik `Run workflow`, biarkan `dry_run` tercentang. Run itu cuma mencetak target dan teks yang bakal dikirim, tanpa ngirim apa pun, dan tetap jalan walaupun `TG_ENABLED` belum diset.
+Di tab Actions, pilih `Telegram promo sender`, klik `Run workflow`, biarkan `dry_run` tercentang. Run itu cuma mencetak target dan teks yang bakal dikirim, tanpa ngirim apa pun, dan tetap jalan walaupun pengirim sedang dimatikan dari panel.
 
-Kalau daftar target dan teksnya sudah masuk akal, baru isi `TG_ENABLED` dengan `1`.
+Kalau daftar target dan teksnya sudah masuk akal, nyalakan pengirim dari panel, tab Telegram.
 
 ## soal join grup
 
 Grup diskusi publik hampir selalu menuntut lo jadi anggota dulu sebelum bisa kirim. Karena itu ada dua pilihan:
 
 - **manual** (default): lo join sendiri grup yang mau dipakai. pengirim langsung kirim ke yang sudah lo ikuti, dan target lain gagal dengan tanda `write_forbidden`.
-- **otomatis**: set `TG_AUTOJOIN` jadi `1` di workflow. pengirim akan join sendiri ke grup sebelum kirim, maksimal `TG_MAX_JOIN` grup per run, dengan jeda 6 sampai 15 detik setelah join.
+- **otomatis**: centang **Join grup otomatis** di Pengaturan pengirim. pengirim masuk sendiri ke grup sebelum kirim, maksimal sesuai kolom Maks join per run, dengan jeda 5 sampai 12 detik setelah join.
 
-Join otomatis itu sinyal yang lebih keras ke Telegram daripada cuma kirim. Nyalakan setelah akun lo kelihatan sehat beberapa hari, dan jangan naikkan `TG_MAX_JOIN` lebih dari 5.
+Join otomatis itu sinyal yang lebih keras ke Telegram daripada cuma kirim. Nyalakan setelah akun lo kelihatan sehat beberapa hari, dan jangan naikkan kolom Maks join per run lebih dari 5.
 
 ## matiin
 
 Tiga cara, dari paling cepat:
 
-1. set variable `TG_ENABLED` jadi kosong di repo
-2. ubah `"enabled": true` jadi `false` di `state.json`, commit
-3. matikan workflow-nya di tab Actions
+1. klik **Matikan pengirim** di panel, tab Telegram
+2. matikan workflow-nya di tab Actions kalau mau benar-benar berhenti
 
 ## yang perlu dipahami soal risiko
 
@@ -148,6 +147,7 @@ Pengaman yang sudah dipasang: 15 template berbeda, cooldown per grup, batas hari
 | `targets.json` | daftar username target dan status enabled |
 | `state.json` | cooldown per target per slot, kursor teks, hitungan harian. Di-commit balik oleh workflow |
 | `campaign.json` | 30 teks dan daftar gambar hasil sinkron dari Threads |
+| `settings.json` | semua angka pengiriman, diedit dari panel |
 | `send.py` | pengirim, dipanggil workflow |
 | `discover.py` | pencari target dan resolver grup diskusi |
 | `login.py` | sekali jalan di komputer sendiri, keluar session string |

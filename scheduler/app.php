@@ -417,15 +417,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     flash('bad', 'token github belum diisi');
                     go('telegram');
                 }
-                $current = $cloud->get('tools/telegram/state.json');
-                $state = $current !== null ? json_decode($current['content'], true) : null;
-                if (!is_array($state)) {
-                    $state = ['enabled' => true, 'recent_templates' => [], 'daily' => [], 'targets' => []];
+                $file = $cloud->get('tools/telegram/settings.json');
+                $config = $file !== null ? json_decode($file['content'], true) : null;
+                if (!is_array($config)) {
+                    $config = ['enabled' => true];
                 }
-                $state['enabled'] = !($state['enabled'] ?? true);
+                $config['enabled'] = !($config['enabled'] ?? true);
+                $payload = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $ok = $cloud->put('tools/telegram/settings.json', $payload . "\n", 'chore(telegram): ' . ((bool) $config['enabled'] ? 'nyalakan' : 'matikan') . ' pengirim dari panel');
+                flash($ok ? 'ok' : 'bad', $ok ? ((bool) $config['enabled'] ? 'pengirim dinyalakan' : 'pengirim dimatikan') : 'gagal commit ke github');
+                go('telegram');
+
+            case 'tg-config-save':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $file = $cloud->get('tools/telegram/settings.json');
+                $config = $file !== null ? json_decode($file['content'], true) : null;
+                if (!is_array($config)) {
+                    $config = [];
+                }
+                $config['enabled'] = !empty($_POST['enabled']);
+                $config['autojoin'] = !empty($_POST['autojoin']);
+                $config['per_run_max'] = max(1, min(500, (int) ($_POST['per_run_max'] ?? 48)));
+                $config['daily_cap'] = max(1, min(2000, (int) ($_POST['daily_cap'] ?? 192)));
+                $config['base_per_run'] = max(1, min(200, (int) ($_POST['base_per_run'] ?? 8)));
+                $config['step_per_run'] = max(0, min(200, (int) ($_POST['step_per_run'] ?? 8)));
+                $config['ramp_days'] = max(1, min(60, (int) ($_POST['ramp_days'] ?? 1)));
+                $config['max_join'] = max(0, min(100, (int) ($_POST['max_join'] ?? 10)));
+                $config['gap_seconds'] = [
+                    max(5, min(3600, (int) ($_POST['gap_min'] ?? 40))),
+                    max(10, min(7200, (int) ($_POST['gap_max'] ?? 150))),
+                ];
+                $slots = [];
+                foreach (['08:00', '12:00', '16:00', '20:00'] as $slot) {
+                    $kind = (string) ($_POST['slot_' . str_replace(':', '', $slot)] ?? 'buyer');
+                    $slots[$slot] = $kind === 'reseller' ? 'reseller' : 'buyer';
+                }
+                $config['slots'] = $slots;
+                $payload = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $ok = $cloud->put('tools/telegram/settings.json', $payload . "\n", 'chore(telegram): update pengaturan pengirim dari panel');
+                flash($ok ? 'ok' : 'bad', $ok ? 'pengaturan pengirim disimpan, run berikutnya langsung pakai' : 'gagal commit pengaturan ke github');
+                go('telegram');
+
+            case 'tg-ramp-bump':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $file = $cloud->get('tools/telegram/state.json');
+                $state = $file !== null ? json_decode($file['content'], true) : null;
+                if (!is_array($state)) {
+                    $state = ['enabled' => true, 'daily' => [], 'targets' => []];
+                }
+                $ramp = is_array($state['ramp'] ?? null) ? $state['ramp'] : [];
+                $ramp['level'] = (int) ($ramp['level'] ?? 0) + 1;
+                $ramp['last_bump'] = date('c');
+                $ramp['floods'] = 0;
+                $state['ramp'] = $ramp;
                 $payload = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                $ok = $cloud->put('tools/telegram/state.json', $payload . "\n", 'chore(telegram): ' . ((bool) $state['enabled'] ? 'nyalakan' : 'matikan') . ' pengirim dari panel');
-                flash($ok ? 'ok' : 'bad', $ok ? ((bool) $state['enabled'] ? 'pengirim dinyalakan' : 'pengirim dimatikan') : 'gagal commit ke github');
+                $ok = $cloud->put('tools/telegram/state.json', $payload . "\n", 'chore(telegram): naikkan level tangga dari panel');
+                flash($ok ? 'ok' : 'bad', $ok ? 'level tangga sekarang ' . (int) $ramp['level'] : 'gagal commit ke github');
                 go('telegram');
 
             case 'tg-campaign-sync':

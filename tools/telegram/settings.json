@@ -1,0 +1,20 @@
+{
+ "enabled": true,
+ "per_run_max": 48,
+ "daily_cap": 192,
+ "base_per_run": 8,
+ "step_per_run": 8,
+ "ramp_days": 1,
+ "autojoin": true,
+ "max_join": 10,
+ "gap_seconds": [
+  40,
+  150
+ ],
+ "slots": {
+  "08:00": "reseller",
+  "12:00": "buyer",
+  "16:00": "reseller",
+  "20:00": "buyer"
+ }
+}

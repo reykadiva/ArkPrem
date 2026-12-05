@@ -822,6 +822,7 @@ function renderTelegram(Store $store): void
     $state = [];
     $images = [];
     $campaign = [];
+    $config = [];
     $error = '';
     $loaded = false;
 
@@ -842,6 +843,10 @@ function renderTelegram(Store $store): void
             if ($stFile !== null) {
                 $state = json_decode($stFile['content'], true) ?: [];
             }
+            $cfgFile = $cloud->get('tools/telegram/settings.json');
+            if ($cfgFile !== null) {
+                $config = json_decode($cfgFile['content'], true) ?: [];
+            }
             $campaignFile = $cloud->get('tools/telegram/campaign.json');
             if ($campaignFile !== null) {
                 $campaign = json_decode($campaignFile['content'], true) ?: [];
@@ -850,11 +855,14 @@ function renderTelegram(Store $store): void
         }
     }
 
-    $enabled = (bool) ($state['enabled'] ?? true);
+    $enabled = (bool) ($config['enabled'] ?? $state['enabled'] ?? true);
     $today = gmdate('Y-m-d');
     $sentToday = (int) ($state['daily'][$today] ?? 0);
     $ramp = is_array($state['ramp'] ?? null) ? $state['ramp'] : [];
-    $perRun = (int) ($ramp['per_run'] ?? 2);
+    $perRun = min(
+        max(1, (int) ($config['per_run_max'] ?? 48)),
+        max(1, (int) ($config['base_per_run'] ?? 8) + (int) ($config['step_per_run'] ?? 8) * (int) ($ramp['level'] ?? 0))
+    );
     $rampLevel = (int) ($ramp['level'] ?? 0);
     $activeTargets = 0;
     foreach ($targets as $row) {
@@ -939,6 +947,88 @@ function renderTelegram(Store $store): void
         </form>
     </section>
 
+    <section class="card">
+        <div class="card-head">
+            <h2>Pengaturan pengirim</h2>
+            <span class="muted tab">level tangga <?= (int) ($rampLevel) ?></span>
+        </div>
+        <p class="muted">Semua angka di sini dibaca pengirim tiap kali jalan. Tidak perlu buka GitHub sama sekali.</p>
+        <form method="post">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="tg-config-save">
+            <label class="check">
+                <input type="checkbox" name="enabled" value="1" <?= !empty($config['enabled']) ? 'checked' : '' ?>>
+                <span>Pengirim nyala</span>
+            </label>
+            <label class="check">
+                <input type="checkbox" name="autojoin" value="1" <?= !empty($config['autojoin']) ? 'checked' : '' ?>>
+                <span>Join grup otomatis sebelum kirim</span>
+            </label>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Maks pesan per slot</span>
+                    <input class="input tab" type="number" name="per_run_max" min="1" max="500" value="<?= e((string) ($config['per_run_max'] ?? 48)) ?>">
+                    <span class="hint">batas atas tangga. 48 berarti semua target aktif kena tiap slot.</span>
+                </label>
+                <label class="field">
+                    <span class="label">Maks pesan per hari</span>
+                    <input class="input tab" type="number" name="daily_cap" min="1" max="2000" value="<?= e((string) ($config['daily_cap'] ?? 192)) ?>">
+                    <span class="hint">rem keras. lewat dari ini, run berhenti sampai besok.</span>
+                </label>
+            </div>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Mulai dari (per slot)</span>
+                    <input class="input tab" type="number" name="base_per_run" min="1" max="200" value="<?= e((string) ($config['base_per_run'] ?? 8)) ?>">
+                </label>
+                <label class="field">
+                    <span class="label">Naik berapa</span>
+                    <input class="input tab" type="number" name="step_per_run" min="0" max="200" value="<?= e((string) ($config['step_per_run'] ?? 8)) ?>">
+                </label>
+                <label class="field">
+                    <span class="label">Naik tiap berapa hari</span>
+                    <input class="input tab" type="number" name="ramp_days" min="1" max="60" value="<?= e((string) ($config['ramp_days'] ?? 1)) ?>">
+                </label>
+            </div>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Maks join per run</span>
+                    <input class="input tab" type="number" name="max_join" min="0" max="100" value="<?= e((string) ($config['max_join'] ?? 10)) ?>">
+                </label>
+                <label class="field">
+                    <span class="label">Jeda antar pesan (detik)</span>
+                    <input class="input tab" type="number" name="gap_min" min="5" max="3600" value="<?= e((string) (($config['gap_seconds'][0] ?? 40))) ?>">
+                </label>
+                <label class="field">
+                    <span class="label">sampai</span>
+                    <input class="input tab" type="number" name="gap_max" min="10" max="7200" value="<?= e((string) (($config['gap_seconds'][1] ?? 150))) ?>">
+                </label>
+            </div>
+            <fieldset class="field">
+                <legend class="label">Jenis teks per slot</legend>
+                <div class="field-row">
+                    <?php foreach (['08:00', '12:00', '16:00', '20:00'] as $slot):
+                        $key = 'slot_' . str_replace(':', '', $slot);
+                        $now = (string) (($config['slots'][$slot] ?? '') ?: ($slot === '12:00' || $slot === '20:00' ? 'buyer' : 'reseller'));
+                        ?>
+                        <label class="field">
+                            <span class="label"><?= e($slot) ?> WIB</span>
+                            <select class="input" name="<?= e($key) ?>">
+                                <option value="buyer" <?= $now === 'buyer' ? 'selected' : '' ?>>buyer</option>
+                                <option value="reseller" <?= $now === 'reseller' ? 'selected' : '' ?>>reseller</option>
+                            </select>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
+            <button type="submit" class="btn">Simpan pengaturan</button>
+        </form>
+        <form method="post" class="inline-form">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="tg-ramp-bump">
+            <button type="submit" class="btn btn-ghost">Naikkan level sekarang</button>
+        </form>
+    </section>
     <?php if ($loaded): ?>
     <section class="card">
         <div class="card-head">
