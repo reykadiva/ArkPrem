@@ -1,6 +1,6 @@
 # Telegram promo sender
 
-Userbot yang ngirim satu dari 15 template promo ke grup diskusi publik, jalan dari GitHub Actions tiap 30 menit.
+Userbot yang ngirim satu dari 15 template promo ke grup diskusi publik, jalan dari GitHub Actions empat kali sehari.
 
 Bot token Telegram **tidak** dipakai di sini. Bot tidak bisa join grup orang dan tidak bisa kirim ke chat yang bukan miliknya, jadi yang dipakai adalah session akun biasa (MTProto). Artinya: pakai akun burner dulu, bukan akun utama.
 
@@ -27,7 +27,7 @@ Bot token Telegram **tidak** dipakai di sini. Bot tidak bisa join grup orang dan
    | secret | `TG_SESSION` | baris panjang hasil `login.py` |
    | variable | `TG_ENABLED` | `1` untuk nyalain, kosongkan untuk matiin |
 
-5. Commit dan push. Workflow `Telegram promo sender` langsung jalan tiap 30 menit.
+5. Commit dan push. Workflow `Telegram promo sender` jalan empat kali sehari jam 08:00, 12:00, 16:00, 20:00 WIB.
 
 Session string dan OTP **jangan pernah** masuk repo atau chat. `tools/` sudah dikecualikan dari deploy FTP, jadi isinya tidak pernah nyampe ke public_html.
 
