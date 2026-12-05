@@ -78,7 +78,7 @@ Pengirim tidak punya teks sendiri lagi. Sumbernya `campaign.json` yang dibuat da
 
 Tiap grup punya kursor sendiri per slot, jadi teks dan gambar bergiliran urut, bukan acak. Satu grup maksimal sekali per slot per hari. Gambar ikut dari Threads, diunduh sekali lalu di-cache.
 
-Kalau `campaign.json` belum ada, pengirim jatuh ke `templates.json` lama, dan itu cuma 15 teks untuk semua slot.
+Kalau `campaign.json` belum ada, pengirim berhenti dan bilang katalognya kosong. Jadi klik sinkron dulu sebelum nyalain.
 
 ## jatah pesan dan tangga
 
@@ -143,7 +143,6 @@ Pengaman yang sudah dipasang: 15 template berbeda, cooldown per grup, batas hari
 | file | isi |
 |---|---|
 | `images/` | gambar promo, dipakai acak per grup. upload lewat panel |
-| `templates.json` | 15 teks promo, token `{link}` diganti otomatis |
 | `targets.json` | daftar username target dan status enabled |
 | `state.json` | cooldown per target per slot, kursor teks, hitungan harian. Di-commit balik oleh workflow |
 | `campaign.json` | 30 teks dan daftar gambar hasil sinkron dari Threads |

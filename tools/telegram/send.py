@@ -3,7 +3,7 @@
 
 Katalog diambil dari campaign.json yang dibuat panel admin: 30 teks, 15 buyer
 dan 15 reseller, plus daftar gambar dari Threads. Kalau campaign.json belum ada,
-script jatuh ke templates.json lama.
+script berhenti dan nyuruh sinkron dari panel.
 
 Slot dan jenis teks:
   08:00 reseller   12:00 buyer   16:00 reseller   20:00 buyer
@@ -95,14 +95,14 @@ def note_flood(state):
     ramp["last_bump"] = utcnow().isoformat()
 
 
-def slot_pool(campaign, templates, slot, slots):
-    """Teks dan gambar untuk satu slot, dengan fallback ke templates.json lama."""
+def slot_pool(campaign, slot, slots):
+    """Teks dan gambar untuk satu slot, wajib dari campaign.json."""
     kind = slots.get(slot, "buyer")
     block = (campaign.get("slots") or {}).get(slot) or {}
     texts = [t for t in (block.get("texts") or []) if isinstance(t, str) and t.strip()]
     images = [i for i in (block.get("images") or []) if isinstance(i, str) and i.strip()]
     if not texts:
-        texts = [t for t in templates if isinstance(t, str) and t.strip()]
+        raise SystemExit(f"slot {slot} kosong di campaign.json, klik Sinkron katalog dari Threads di panel")
     return kind, texts, images
 
 
@@ -162,7 +162,6 @@ async def main():
 
     state = load("state.json", {"enabled": True, "daily": {}, "targets": {}})
     targets = load("targets.json", {"targets": []})["targets"]
-    templates = load("templates.json", {"templates": []})["templates"]
     campaign = load("campaign.json", {})
     settings = load("settings.json", {})
     slots = settings.get("slots") or DEFAULT_SLOTS
@@ -181,9 +180,9 @@ async def main():
         return 0
 
     slot, day = pick_slot(slots)
-    kind, texts, images = slot_pool(campaign, templates, slot, slots)
+    kind, texts, images = slot_pool(campaign, slot, slots)
     if not texts:
-        print("tidak ada teks untuk slot ini, campaign.json dan templates.json kosong")
+        print("katalog kosong, klik Sinkron katalog dari Threads di panel")
         return 1
 
     per_run = plan_ramp(state, base, step, per_run_max, ramp_days)

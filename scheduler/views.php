@@ -817,7 +817,6 @@ function renderTelegram(Store $store): void
     $branch = (string) $store->setting('tg_branch', 'main');
     $hasToken = (string) $store->setting('tg_gh_token', '') !== '';
 
-    $templates = [];
     $targets = [];
     $state = [];
     $images = [];
@@ -829,15 +828,12 @@ function renderTelegram(Store $store): void
     if (!$cloud->configured()) {
         $error = 'token github belum diisi, jadi panel ini belum bisa baca atau nulis apa pun.';
     } else {
-        $tplFile = $cloud->get('tools/telegram/templates.json');
         $tgtFile = $cloud->get('tools/telegram/targets.json');
         if ($tplFile === null || $tgtFile === null) {
             $error = 'repo kebaca tapi file userbot ga ketemu. cek nama repo dan branch di bawah.';
         } else {
             $loaded = true;
-            $tplJson = json_decode($tplFile['content'], true);
             $tgtJson = json_decode($tgtFile['content'], true);
-            $templates = is_array($tplJson['templates'] ?? null) ? $tplJson['templates'] : [];
             $targets = is_array($tgtJson['targets'] ?? null) ? $tgtJson['targets'] : [];
             $stFile = $cloud->get('tools/telegram/state.json');
             if ($stFile !== null) {
@@ -1064,30 +1060,6 @@ function renderTelegram(Store $store): void
         </form>
     </section>
 
-    <section class="card">
-        <div class="card-head">
-            <h2>Template promo</h2>
-            <span class="muted tab"><?= count($templates) ?> teks</span>
-        </div>
-        <p class="muted">Token <code>{link}</code> diganti otomatis jadi link dengan ref per grup. Satu teks per kotak, baris kosong diabaikan.</p>
-        <form method="post">
-            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-            <input type="hidden" name="do" value="tg-templates-save">
-            <?php for ($i = 0; $i < 15; $i++): ?>
-                <label class="field">
-                    <span class="label">Teks <?= $i + 1 ?></span>
-                    <textarea class="input" name="tpl[]" rows="3"><?= e((string) ($templates[$i] ?? '')) ?></textarea>
-                </label>
-            <?php endfor; ?>
-            <?php foreach (array_slice($templates, 15) as $extra): ?>
-                <label class="field">
-                    <span class="label">Teks tambahan</span>
-                    <textarea class="input" name="tpl[]" rows="3"><?= e((string) $extra) ?></textarea>
-                </label>
-            <?php endforeach; ?>
-            <button type="submit" class="btn">Simpan template</button>
-        </form>
-    </section>
 
     <section class="card">
         <div class="card-head">

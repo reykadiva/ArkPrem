@@ -296,32 +296,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 go('telegram');
 
-            case 'tg-templates-save':
-                $cloud = TgCloud::fromStore($store);
-                if (!$cloud->configured()) {
-                    flash('bad', 'token github belum diisi');
-                    go('telegram');
-                }
-                $texts = [];
-                foreach ((array) ($_POST['tpl'] ?? []) as $row) {
-                    $text = trim(str_replace("\r", '', (string) $row));
-                    if ($text !== '') {
-                        $texts[] = $text;
-                    }
-                }
-                if (count($texts) === 0) {
-                    flash('bad', 'semua template kosong, ga ada yang disimpan');
-                    go('telegram');
-                }
-                $payload = json_encode([
-                    'version' => 2,
-                    'note' => 'Template promo arkprem. {link} diganti otomatis jadi https://arkprem.web.id/?ref=tg_<username>.',
-                    'templates' => $texts,
-                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                $ok = $cloud->put('tools/telegram/templates.json', $payload . "\n", 'chore(telegram): update template dari panel admin');
-                flash($ok ? 'ok' : 'bad', $ok ? count($texts) . ' template disimpan, run berikutnya langsung pakai' : 'gagal commit ke github, cek token');
-                go('telegram');
-
             case 'tg-targets-save':
                 $cloud = TgCloud::fromStore($store);
                 if (!$cloud->configured()) {
