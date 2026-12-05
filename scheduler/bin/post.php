@@ -72,6 +72,12 @@ try {
             continue;
         }
 
+        $block = $store->channelBlock($channel);
+        if ($block !== null && empty($block['stale'])) {
+            $logger->warn(sprintf('%s: channel %s ditahan sementara (%s)', $group['name'], $channel, $block['reason']));
+            continue;
+        }
+
         if ($force) {
             $at = $now;
         } else {
@@ -174,6 +180,17 @@ try {
                 $failed[] = $context + ['error' => $error];
                 if (!$noNotify && $mode === 'detail') {
                     $notify->failed($context, $error);
+                }
+
+                // kredensial ditolak: tahan kanalnya biar ga nembak tiap 5 menit sampai jadwal habis
+                $authProblem = $error->stage === PublishException::CREDENTIALS
+                    || in_array($error->status, [401, 403], true);
+                if ($authProblem && $store->channelBlock($channel) === null) {
+                    $store->blockChannel($channel, $error->short());
+                    $logger->error('channel ' . $channel . ' ditahan sementara: ' . $error->short());
+                    if (!$noNotify && $mode === 'detail') {
+                        $notify->channelBlocked($channel, $error->short());
+                    }
                 }
             }
         }

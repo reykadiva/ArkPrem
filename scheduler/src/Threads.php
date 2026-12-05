@@ -31,7 +31,7 @@ final class Threads
             throw new PublishException(PublishException::API, 'container ga balikin id', (string) $created['body']);
         }
 
-        $this->awaitContainer($userId, $token, (string) $creationId, $timeout);
+        $this->awaitContainer($token, (string) $creationId, $timeout);
 
         $published = $this->http->request('POST', self::BASE . '/' . rawurlencode($userId) . '/threads_publish', [
             'form' => ['creation_id' => (string) $creationId, 'access_token' => $token],
@@ -72,13 +72,14 @@ final class Threads
         ];
     }
 
-    private function awaitContainer(string $userId, string $token, string $creationId, int $timeout): void
+    private function awaitContainer(string $token, string $creationId, int $timeout): void
     {
         $deadline = time() + $timeout;
         while (time() < $deadline) {
+            // status dicek di node container-nya sendiri, bukan di bawah user id
             $status = $this->http->request('GET', sprintf(
                 '%s/%s?fields=status,error_message&access_token=%s',
-                self::BASE . '/' . rawurlencode($userId),
+                self::BASE,
                 rawurlencode($creationId),
                 rawurlencode($token)
             ));
@@ -93,6 +94,26 @@ final class Threads
             }
             sleep(3);
         }
+    }
+
+    /** uji jalur container tanpa nerbitin apa pun: container yang ga dipublish bakal kedaluwarsa sendiri */
+    public function checkContainer(string $userId, string $token, int $timeout = 45): string
+    {
+        $created = $this->http->request('POST', self::BASE . '/' . rawurlencode($userId) . '/threads', ['form' => [
+            'media_type' => 'TEXT',
+            'text' => 'tes koneksi scheduler, ga dipublish',
+            'access_token' => $token,
+        ]]);
+        $this->assertOk($created, 'bikin container');
+
+        $id = (string) ($created['json']['id'] ?? '');
+        if ($id === '') {
+            throw new PublishException(PublishException::API, 'container ga balikin id', (string) $created['body']);
+        }
+
+        $this->awaitContainer($token, $id, $timeout);
+
+        return $id;
     }
 
     private function assertOk(array $response, string $stage): void

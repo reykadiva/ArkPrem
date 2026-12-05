@@ -146,6 +146,8 @@ Perintah cuma dilayani dari chat id yang lo isi di Pengaturan. `/kirim` tetap ja
 
 **alarm token.** Token Threads umurnya 60 hari dan refresh otomatis tiap Senin. Kalau refresh gagal, lo dapet notifikasi. Sisa umur juga diingetin di hari ke-14, 7, 3, dan 1. Kalau `bin/refresh-token.php` gagal total, pesannya masuk telegram juga.
 
+**kanal yang kredensialnya ditolak ditahan 6 jam.** tanpa ini, satu token mati bikin 18 pesan gagal per slot karena cron nyoba tiap 5 menit sampai masa tenggang habis. sekarang kanal itu diskip, lo dapet satu pesan berisi alasannya, dan platform lain tetap jalan. tombol **Coba lagi sekarang** di Dasbor buat nyalain lagi setelah token diganti. nyalain ulang juga otomatis kalau lo klik Tes Threads atau Tes X dan hasilnya sukses.
+
 **backup mingguan.** `bin/backup.php` ngirim `store.json` sebagai dokumen ke telegram. tambahin baris cron-nya:
 
 ```

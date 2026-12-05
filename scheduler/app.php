@@ -330,15 +330,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             case 'test-threads':
                 $token = trim((string) ($_POST['threads_token'] ?? ''));
-                $profile = (new Threads(new Http()))->profile($token);
-                if ($profile['id'] !== '') {
-                    $store->applySettings(['channels' => ['threads' => [
-                        'access_token' => $token,
-                        'user_id' => $profile['id'],
-                    ]]]);
-                    $store->save();
-                }
-                flash('ok', 'threads nyambung sebagai @' . $profile['username'] . ' (id ' . $profile['id'] . ')');
+                $client = new Threads(new Http(60));
+                $profile = $client->profile($token);
+                $container = $client->checkContainer($profile['id'], $token);
+                $store->applySettings(['channels' => ['threads' => [
+                    'access_token' => $token,
+                    'user_id' => $profile['id'],
+                ]]]);
+                $store->unblockChannel('threads');
+                $store->save();
+                flash('ok', 'threads nyambung sebagai @' . $profile['username'] . ', container dan cek status jalan (id ' . $container . ')');
                 go('settings');
 
             case 'test-x':
@@ -353,15 +354,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $bearer === '' ? null : $bearer
                 );
                 $me = $client->me();
+                $store->unblockChannel('x');
+                $store->save();
                 flash('ok', 'x nyambung sebagai @' . $me['username'] . ' pakai ' . ($bearer === '' ? 'OAuth 1.0a' : 'OAuth 2.0'));
                 go('settings');
+
+            case 'channel-unblock':
+                $target = (string) ($_POST['channel'] ?? '');
+                if (in_array($target, ['threads', 'x'], true)) {
+                    $store->unblockChannel($target);
+                    $store->save();
+                    flash('ok', 'kanal ' . $target . ' nyala lagi, cron coba di putaran berikutnya');
+                }
+                go('dashboard');
 
             default:
                 flash('bad', 'aksi ga dikenal');
                 go('dashboard');
         }
     } catch (Throwable $e) {
-        flash('bad', $e->getMessage());
+        $message = $e->getMessage();
+        if ($e instanceof PublishException && $e->detail !== '') {
+            $message .= ': ' . Str::cut($e->detail, 200);
+        }
+        flash('bad', $message);
         go($action === 'group-save' ? 'templates' : 'settings');
     }
 }

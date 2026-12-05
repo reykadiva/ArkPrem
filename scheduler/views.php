@@ -204,10 +204,25 @@ function renderDashboard(Store $store): void
         </div>
     </div>
 
+    <?php foreach (['threads' => 'Threads', 'x' => 'X'] as $channelKey => $channelLabel): ?>
+        <?php $block = $store->channelBlock($channelKey); ?>
+        <?php if ($block !== null && empty($block['stale'])): ?>
+            <div class="alert alert-bad" role="alert">
+                <strong><?= e($channelLabel) ?> ditahan sementara.</strong>
+                <?= e($block['reason']) ?>
+                <form method="post" class="inline-form">
+                    <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                    <input type="hidden" name="do" value="channel-unblock">
+                    <input type="hidden" name="channel" value="<?= e($channelKey) ?>">
+                    <button class="btn btn-ghost small" type="submit">Coba lagi sekarang</button>
+                </form>
+            </div>
+        <?php endif; ?>
+    <?php endforeach; ?>
+
     <?php if ($store->setting('paused', false)): ?>
         <p class="alert alert-bad" role="status">
-            Semua jadwal dijeda. cron tetap jalan tiap 5 menit tapi ga ngirim apa pun sampai lo klik Jalankan lagi.
-        </p>
+            Semua jadwal dijeda. cron tetap jalan tiap 5 menit tapi ga ngirim apa pun sampai lo klik Jalankan lagi.        </p>
     <?php endif; ?>
 
     <div class="stats">

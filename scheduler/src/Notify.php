@@ -246,6 +246,28 @@ final class Notify
         ]));
     }
 
+    /** kanal dimatikan sementara karena kredensialnya ditolak, biar ga ada 18 pesan gagal per slot */
+    public function channelBlocked(string $channel, string $reason): void
+    {
+        if (!$this->configured()) {
+            return;
+        }
+
+        $hint = $channel === 'x'
+            ? 'bikin access token baru di developers.x.com, tempel di Pengaturan, lalu klik Tes X.'
+            : 'bikin long lived token baru di developers.facebook.com, tempel di Pengaturan, lalu klik Tes Threads.';
+
+        $this->send(implode("\n", [
+            '<b>kanal ' . self::channelLabel($channel) . ' dimatikan sementara</b>',
+            '',
+            'alasan ' . self::h($reason),
+            '',
+            'kiriman ke ' . self::channelLabel($channel) . ' dilewati sampai kredensialnya dibenerin, atau otomatis nyoba lagi 6 jam lagi. platform lain tetap jalan.',
+            '',
+            self::h($hint),
+        ]));
+    }
+
     /** dua pesan contoh buat tombol tes di Pengaturan, isinya ngikutin format asli */
     public function samples(): array
     {

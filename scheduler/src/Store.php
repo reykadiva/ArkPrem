@@ -44,6 +44,39 @@ final class Store
         return $this->data['settings']['channels'][$name] ?? [];
     }
 
+    /** kanal yang kredensialnya ditolak dimatikan sementara biar ga nembak tiap 5 menit */
+    public function blockChannel(string $name, string $reason): void
+    {
+        $this->applySettings(['channels' => [$name => [
+            'blocked_at' => date('c'),
+            'blocked_reason' => $reason,
+        ]]]);
+    }
+
+    public function unblockChannel(string $name): void
+    {
+        $this->applySettings(['channels' => [$name => [
+            'blocked_at' => '',
+            'blocked_reason' => '',
+        ]]]);
+    }
+
+    /** @return array{at:string,reason:string}|null */
+    public function channelBlock(string $name, int $hours = 6): ?array
+    {
+        $channel = $this->channel($name);
+        $at = (string) ($channel['blocked_at'] ?? '');
+        if ($at === '') {
+            return null;
+        }
+
+        return [
+            'at' => $at,
+            'reason' => (string) ($channel['blocked_reason'] ?? ''),
+            'stale' => (time() - (int) strtotime($at)) > $hours * 3600,
+        ];
+    }
+
     public function applySettings(array $patch): void
     {
         $this->data['settings'] = array_replace_recursive($this->data['settings'], $patch);
@@ -501,6 +534,8 @@ final class Store
                         'user_id' => '',
                         'access_token' => '',
                         'expires_at' => '',
+                        'blocked_at' => '',
+                        'blocked_reason' => '',
                     ],
                     'x' => [
                         'enabled' => false,
@@ -515,6 +550,8 @@ final class Store
                         'oauth2_issued_at' => '',
                         'post_media' => false,
                         'api_base' => 'https://api.x.com/2',
+                        'blocked_at' => '',
+                        'blocked_reason' => '',
                     ],
                 ],
             ],
