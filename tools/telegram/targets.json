@@ -1,415 +1,415 @@
 {
-    "note":  "Username target. Channel dikirim ke grup diskusinya kalau ada. enabled=false artinya dilewati.",
-    "targets":  [
-                    {
-                        "username":  "Drakordramakoreasubindo",
-                        "enabled":  false,
-                        "note":  "promo_hub, 379000 subs, post 2026-12-04, id"
-                    },
-                    {
-                        "username":  "moolight02",
-                        "enabled":  false,
-                        "note":  "audience, 8420 subs, post 2026-12-04"
-                    },
-                    {
-                        "username":  "animepromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 8000 subs, post 2026-12-05"
-                    },
-                    {
-                        "username":  "infozonakuota",
-                        "enabled":  false,
-                        "note":  "other, 462 subs, post 2026-12-01"
-                    },
-                    {
-                        "username":  "promosigrup",
-                        "enabled":  false,
-                        "note":  "promo_hub, 8571 subs"
-                    },
-                    {
-                        "username":  "nongkipromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 13300 subs, post 2026-12-05"
-                    },
-                    {
-                        "username":  "wizardpm",
-                        "enabled":  false,
-                        "note":  "promo_hub, 6170 subs, post 2026-12-05"
-                    },
-                    {
-                        "username":  "lpmroleplay_anime",
-                        "enabled":  false,
-                        "note":  "promo_hub, 24113 subs"
-                    },
-                    {
-                        "username":  "dracinsui",
-                        "enabled":  false,
-                        "note":  "audience, 51400 subs, post 2026-12-01"
-                    },
-                    {
-                        "username":  "iklan24jams",
-                        "enabled":  false,
-                        "note":  "promo_hub, 19611 subs"
-                    },
-                    {
-                        "username":  "resellerhijabbyaida",
-                        "enabled":  false,
-                        "note":  "other, 15454 subs"
-                    },
-                    {
-                        "username":  "rumahsewakuantan",
-                        "enabled":  false,
-                        "note":  "promo_hub, 6150 subs"
-                    },
-                    {
-                        "username":  "resellehijabdaalus",
-                        "enabled":  false,
-                        "note":  "other, 5497 subs"
-                    },
-                    {
-                        "username":  "melankoliagenerasi90an",
-                        "enabled":  false,
-                        "note":  "promo_hub, 7280 subs, post 2022-03-25"
-                    },
-                    {
-                        "username":  "twintopupiklan",
-                        "enabled":  false,
-                        "note":  "promo_hub, 6750 subs, post 2021-11-13"
-                    },
-                    {
-                        "username":  "zrfashionreseller",
-                        "enabled":  false,
-                        "note":  "other, 1680 subs, post 2026-11-14"
-                    },
-                    {
-                        "username":  "jualbeliakunpubgm",
-                        "enabled":  false,
-                        "note":  "fjb, 3517 subs"
-                    },
-                    {
-                        "username":  "secretypedia",
-                        "enabled":  false,
-                        "note":  "fjb, 2774 subs"
-                    },
-                    {
-                        "username":  "changemanagementhrmisjpa",
-                        "enabled":  false,
-                        "note":  "promo_hub, 2547 subs"
-                    },
-                    {
-                        "username":  "jualbeliakuninstagram",
-                        "enabled":  false,
-                        "note":  "fjb, 2413 subs"
-                    },
-                    {
-                        "username":  "kacamataionnanoori",
-                        "enabled":  false,
-                        "note":  "other, 1801 subs"
-                    },
-                    {
-                        "username":  "iklanshopee",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1287 subs"
-                    },
-                    {
-                        "username":  "iklanusahaanda",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1205 subs"
-                    },
-                    {
-                        "username":  "iklan_aje",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1038 subs, my"
-                    },
-                    {
-                        "username":  "jualbeliakunfreefire",
-                        "enabled":  false,
-                        "note":  "fjb, 1023 subs"
-                    },
-                    {
-                        "username":  "dropshipfashionfemalee",
-                        "enabled":  false,
-                        "note":  "other, 1180 subs, post 2025-03-18"
-                    },
-                    {
-                        "username":  "kiwpromotegan",
-                        "enabled":  false,
-                        "note":  "promo_hub, 12280 subs"
-                    },
-                    {
-                        "username":  "biliksewakualalumpur",
-                        "enabled":  false,
-                        "note":  "other, 343 subs, post 2026-12-01, my"
-                    },
-                    {
-                        "username":  "westfilmsubindo",
-                        "enabled":  false,
-                        "note":  "promo_hub, 979 subs, id"
-                    },
-                    {
-                        "username":  "qe_promotelink",
-                        "enabled":  false,
-                        "note":  "promo_hub, 811 subs, my"
-                    },
-                    {
-                        "username":  "grosirhijabflow",
-                        "enabled":  false,
-                        "note":  "fjb, 722 subs"
-                    },
-                    {
-                        "username":  "iklansukahati",
-                        "enabled":  false,
-                        "note":  "promo_hub, 721 subs"
-                    },
-                    {
-                        "username":  "black_ressell",
-                        "enabled":  false,
-                        "note":  "other, 658 subs"
-                    },
-                    {
-                        "username":  "creamwdpremiumub",
-                        "enabled":  false,
-                        "note":  "other, 644 subs"
-                    },
-                    {
-                        "username":  "promosiceritawattpadindonesia",
-                        "enabled":  false,
-                        "note":  "promo_hub, 528 subs"
-                    },
-                    {
-                        "username":  "wowshopjbakun",
-                        "enabled":  false,
-                        "note":  "fjb, 473 subs"
-                    },
-                    {
-                        "username":  "gmaiklan",
-                        "enabled":  false,
-                        "note":  "promo_hub, 418 subs"
-                    },
-                    {
-                        "username":  "grouppulsa",
-                        "enabled":  false,
-                        "note":  "other, 374 subs"
-                    },
-                    {
-                        "username":  "santaiiklan1",
-                        "enabled":  false,
-                        "note":  "promo_hub, 342 subs, my"
-                    },
-                    {
-                        "username":  "alightmotionpremium",
-                        "enabled":  false,
-                        "note":  "other, 335 subs"
-                    },
-                    {
-                        "username":  "arabiankitchenhq",
-                        "enabled":  false,
-                        "note":  "promo_hub, 301 subs"
-                    },
-                    {
-                        "username":  "listmoviebyory",
-                        "enabled":  false,
-                        "note":  "promo_hub, 8360 subs, post 2026-08-31, id"
-                    },
-                    {
-                        "username":  "gabenstorepubg",
-                        "enabled":  false,
-                        "note":  "fjb, 3468 subs"
-                    },
-                    {
-                        "username":  "iklanrumahsewamelaka",
-                        "enabled":  false,
-                        "note":  "promo_hub, 2639 subs, my"
-                    },
-                    {
-                        "username":  "resellersgroup1",
-                        "enabled":  false,
-                        "note":  "fjb, 1913 subs"
-                    },
-                    {
-                        "username":  "jualbeliakunmlmurah",
-                        "enabled":  false,
-                        "note":  "fjb, 925 subs, post 2025-01-16"
-                    },
-                    {
-                        "username":  "heavenmonster",
-                        "enabled":  false,
-                        "note":  "promo_hub, 3615 subs"
-                    },
-                    {
-                        "username":  "westpripromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1590 subs"
-                    },
-                    {
-                        "username":  "bio_promot",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1578 subs"
-                    },
-                    {
-                        "username":  "buxxcommunity",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1483 subs"
-                    },
-                    {
-                        "username":  "tempatpencariakunterhapus",
-                        "enabled":  false,
-                        "note":  "other, 1370 subs"
-                    },
-                    {
-                        "username":  "ydpromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1159 subs"
-                    },
-                    {
-                        "username":  "wrjinganpromotebebas",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1016 subs"
-                    },
-                    {
-                        "username":  "promotealona",
-                        "enabled":  false,
-                        "note":  "promo_hub, 1110 subs, post 2022-05-01"
-                    },
-                    {
-                        "username":  "sellerbuyershopee",
-                        "enabled":  false,
-                        "note":  "promo_hub, 584 subs"
-                    },
-                    {
-                        "username":  "lovedesainer",
-                        "enabled":  false,
-                        "note":  "audience, 1575 subs"
-                    },
-                    {
-                        "username":  "kanerental",
-                        "enabled":  false,
-                        "note":  "other, 924 subs"
-                    },
-                    {
-                        "username":  "ntuoss",
-                        "enabled":  false,
-                        "note":  "promo_hub, 874 subs"
-                    },
-                    {
-                        "username":  "promotenct",
-                        "enabled":  false,
-                        "note":  "promo_hub, 650 subs"
-                    },
-                    {
-                        "username":  "rpipromote3",
-                        "enabled":  false,
-                        "note":  "promo_hub, 621 subs"
-                    },
-                    {
-                        "username":  "promote_dex",
-                        "enabled":  false,
-                        "note":  "promo_hub, 503 subs"
-                    },
-                    {
-                        "username":  "jametpromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 469 subs"
-                    },
-                    {
-                        "username":  "lpmpromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 3832 subs"
-                    },
-                    {
-                        "username":  "shoppingpakaianmurahrm15",
-                        "enabled":  false,
-                        "note":  "other, 2200 subs, post 2026-11-17"
-                    },
-                    {
-                        "username":  "reebornkuatmental",
-                        "enabled":  false,
-                        "note":  "other, 8995 subs"
-                    },
-                    {
-                        "username":  "brusapromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 484 subs, post 2022-02-06"
-                    },
-                    {
-                        "username":  "walijual",
-                        "enabled":  false,
-                        "note":  "other, 466 subs, post 2023-04-17"
-                    },
-                    {
-                        "username":  "akundoaibu",
-                        "enabled":  false,
-                        "note":  "other, 449 subs, post 2021-09-10"
-                    },
-                    {
-                        "username":  "promoter",
-                        "enabled":  false,
-                        "note":  "promo_hub, 419 subs, post 2026-06-19"
-                    },
-                    {
-                        "username":  "cloudyiespromote01",
-                        "enabled":  false,
-                        "note":  "promo_hub, 908 subs"
-                    },
-                    {
-                        "username":  "bsc_fin",
-                        "enabled":  false,
-                        "note":  "promo_hub, 716 subs"
-                    },
-                    {
-                        "username":  "capernihpromote",
-                        "enabled":  false,
-                        "note":  "promo_hub, 562 subs"
-                    },
-                    {
-                        "username":  "bio_rpp_16",
-                        "enabled":  false,
-                        "note":  "promo_hub, 492 subs"
-                    },
-                    {
-                        "username":  "roleplayersqvv",
-                        "enabled":  false,
-                        "note":  "promo_hub, 376 subs"
-                    },
-                    {
-                        "username":  "queenpromote",
-                        "enabled":  false,
-                        "note":  "other, 1683 subs"
-                    },
-                    {
-                        "username":  "rumahsewajdt1",
-                        "enabled":  false,
-                        "note":  "other, 2480 subs, post 2022-03-27, my"
-                    },
-                    {
-                        "username":  "sewarumahshahalam",
-                        "enabled":  false,
-                        "note":  "other, 1940 subs, post 2019-02-25, my"
-                    },
-                    {
-                        "username":  "senseichannel",
-                        "enabled":  false,
-                        "note":  "other, 794 subs"
-                    },
-                    {
-                        "username":  "peacycha",
-                        "enabled":  false,
-                        "note":  "other, 718 subs"
-                    },
-                    {
-                        "username":  "akunreceh",
-                        "enabled":  false,
-                        "note":  "other, 506 subs"
-                    },
-                    {
-                        "username":  "lorisewasemenanjungmalaysia",
-                        "enabled":  false,
-                        "note":  "other, 415 subs, my"
-                    },
-                    {
-                        "username":  "laira_hijab",
-                        "enabled":  false,
-                        "note":  "hijab reseller, dikembalikan setelah hilang saat simpan"
-                    }
-                ]
+ "note": "Username target. Channel dikirim ke grup diskusinya kalau ada. enabled=false artinya dilewati.",
+ "targets": [
+  {
+   "username": "Drakordramakoreasubindo",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke drakor_dramakorea_indo, 379280 anggota"
+  },
+  {
+   "username": "moolight02",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke Mlight520, 8477 anggota"
+  },
+  {
+   "username": "animepromote",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "infozonakuota",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "promosigrup",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 8566 anggota"
+  },
+  {
+   "username": "nongkipromote",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke LPMNONGKI, 13251 anggota"
+  },
+  {
+   "username": "wizardpm",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "lpmroleplay_anime",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke 2363831421, 24113 anggota"
+  },
+  {
+   "username": "dracinsui",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke 5646060829, 51452 anggota"
+  },
+  {
+   "username": "iklan24jams",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 19605 anggota"
+  },
+  {
+   "username": "resellerhijabbyaida",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 15449 anggota"
+  },
+  {
+   "username": "rumahsewakuantan",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 6149 anggota"
+  },
+  {
+   "username": "resellehijabdaalus",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "melankoliagenerasi90an",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "twintopupiklan",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "zrfashionreseller",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "jualbeliakunpubgm",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 3517 anggota"
+  },
+  {
+   "username": "secretypedia",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "changemanagementhrmisjpa",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "jualbeliakuninstagram",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 2411 anggota"
+  },
+  {
+   "username": "kacamataionnanoori",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "iklanshopee",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1287 anggota"
+  },
+  {
+   "username": "iklanusahaanda",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1206 anggota"
+  },
+  {
+   "username": "iklan_aje",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1038 anggota"
+  },
+  {
+   "username": "jualbeliakunfreefire",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1024 anggota"
+  },
+  {
+   "username": "dropshipfashionfemalee",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "kiwpromotegan",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke KIWSPROMOTE, 12272 anggota"
+  },
+  {
+   "username": "biliksewakualalumpur",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "westfilmsubindo",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "qe_promotelink",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 812 anggota"
+  },
+  {
+   "username": "grosirhijabflow",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 721 anggota"
+  },
+  {
+   "username": "iklansukahati",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 721 anggota"
+  },
+  {
+   "username": "black_ressell",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "creamwdpremiumub",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "promosiceritawattpadindonesia",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke promosiceritawattpadindo, 528 anggota"
+  },
+  {
+   "username": "wowshopjbakun",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 473 anggota"
+  },
+  {
+   "username": "gmaiklan",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 418 anggota"
+  },
+  {
+   "username": "grouppulsa",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 375 anggota"
+  },
+  {
+   "username": "santaiiklan1",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 342 anggota"
+  },
+  {
+   "username": "alightmotionpremium",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "arabiankitchenhq",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "listmoviebyory",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "gabenstorepubg",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 3468 anggota"
+  },
+  {
+   "username": "iklanrumahsewamelaka",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 2639 anggota"
+  },
+  {
+   "username": "resellersgroup1",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1912 anggota"
+  },
+  {
+   "username": "jualbeliakunmlmurah",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke jualakunpalingmurah, 925 anggota"
+  },
+  {
+   "username": "heavenmonster",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke lpmhompromote, 3615 anggota"
+  },
+  {
+   "username": "westpripromote",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "bio_promot",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1578 anggota"
+  },
+  {
+   "username": "buxxcommunity",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1482 anggota"
+  },
+  {
+   "username": "tempatpencariakunterhapus",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke 1411691624, 1370 anggota"
+  },
+  {
+   "username": "ydpromote",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke 1220968273, 1159 anggota"
+  },
+  {
+   "username": "wrjinganpromotebebas",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1015 anggota"
+  },
+  {
+   "username": "promotealona",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "sellerbuyershopee",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 583 anggota"
+  },
+  {
+   "username": "lovedesainer",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "kanerental",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke 1508171179, 923 anggota"
+  },
+  {
+   "username": "ntuoss",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "promotenct",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "rpipromote3",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 619 anggota"
+  },
+  {
+   "username": "promote_dex",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 506 anggota"
+  },
+  {
+   "username": "jametpromote",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke jametpromoteLPM, 468 anggota"
+  },
+  {
+   "username": "lpmpromote",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 3831 anggota"
+  },
+  {
+   "username": "shoppingpakaianmurahrm15",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "reebornkuatmental",
+   "enabled": true,
+   "note": "channel_with_discussion, kirim ke 1349576991, 8993 anggota"
+  },
+  {
+   "username": "brusapromote",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "walijual",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "akundoaibu",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "promoter",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "cloudyiespromote01",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 908 anggota"
+  },
+  {
+   "username": "bsc_fin",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 716 anggota"
+  },
+  {
+   "username": "capernihpromote",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 562 anggota"
+  },
+  {
+   "username": "bio_rpp_16",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 492 anggota"
+  },
+  {
+   "username": "roleplayersqvv",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 376 anggota"
+  },
+  {
+   "username": "queenpromote",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 1684 anggota"
+  },
+  {
+   "username": "rumahsewajdt1",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "sewarumahshahalam",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "senseichannel",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "peacycha",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "akunreceh",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  },
+  {
+   "username": "lorisewasemenanjungmalaysia",
+   "enabled": true,
+   "note": "group, kirim ke grup langsung, 416 anggota"
+  },
+  {
+   "username": "laira_hijab",
+   "enabled": false,
+   "note": "channel_no_discussion, tidak bisa dikirimi promo"
+  }
+ ]
 }
