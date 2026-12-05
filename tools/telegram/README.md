@@ -115,6 +115,22 @@ Di tab Actions, pilih `Telegram promo sender`, klik `Run workflow`, biarkan `dry
 
 Kalau daftar target dan teksnya sudah masuk akal, nyalakan pengirim dari panel, tab Telegram.
 
+## balas otomatis DM
+
+Akun promo ini cuma buat nyebar, jadi tiap ada yang chat pribadi dia jawab sendiri lalu percakapannya ditandai sudah dibaca. Admin tetap di WA dan Telegram utama.
+
+Jalan tiap 10 menit lewat workflow `Telegram auto reply`. Yang diatur dari panel:
+
+| kolom | arti |
+|---|---|
+| Balas setiap DM masuk | saklar hidup atau mati |
+| Jeda per orang | berapa jam sebelum orang yang sama dibalas lagi |
+| Maks balasan per putaran | batas biar tidak kena FloodWait |
+| Chat diperiksa | berapa dialog terakhir yang dicek tiap putaran |
+| Teks balasan | isi pesannya, baris baru dipertahankan |
+
+Cuma chat pribadi yang dibalas. Grup, channel, dan bot dilewati. Pesan yang masuk sebelum fitur ini dinyalakan tidak dibalas, biar tidak ada kiriman telat ke orang yang chat berbulan lalu.
+
 ## soal join grup
 
 Grup diskusi publik hampir selalu menuntut lo jadi anggota dulu sebelum bisa kirim. Karena itu ada dua pilihan:

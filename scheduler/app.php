@@ -413,6 +413,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $discover['queries'] = array_values(array_unique($queries));
                 }
                 $config['discover'] = $discover;
+                $auto = is_array($config['autoreply'] ?? null) ? $config['autoreply'] : [];
+                $auto['enabled'] = !empty($_POST['autoreply_enabled']);
+                $auto['cooldown_hours'] = max(1, min(168, (int) ($_POST['autoreply_cooldown'] ?? 12)));
+                $auto['max_per_run'] = max(1, min(100, (int) ($_POST['autoreply_max'] ?? 20)));
+                $auto['dialogs_limit'] = max(20, min(500, (int) ($_POST['autoreply_dialogs'] ?? 150)));
+                $teks = trim(str_replace("\r", "", (string) ($_POST['autoreply_text'] ?? '')));
+                if ($teks !== '') {
+                    $auto['text'] = $teks;
+                }
+                $config['autoreply'] = $auto;
+
                 $slots = [];
                 foreach (['08:00', '12:00', '16:00', '20:00'] as $slot) {
                     $kind = (string) ($_POST['slot_' . str_replace(':', '', $slot)] ?? 'buyer');

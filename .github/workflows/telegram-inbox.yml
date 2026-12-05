@@ -1,0 +1,46 @@
+name: Telegram auto reply
+
+on:
+  schedule:
+    # tiap 10 menit
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: telegram-reply
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r tools/telegram/requirements.txt
+
+      - name: Balas DM masuk
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+        run: python tools/telegram/reply.py
+
+      - name: Simpan state
+        run: |
+          if git diff --quiet -- tools/telegram/state.json; then
+            echo "tidak ada perubahan"
+            exit 0
+          fi
+          git config user.name "arkprem-bot"
+          git config user.email "bot@arkprem.web.id"
+          git add tools/telegram/state.json
+          git commit -m "chore(telegram): catatan balas otomatis"
+          git push

@@ -995,6 +995,32 @@ function renderTelegram(Store $store): void
                     <span class="hint">satu per baris. dipakai pencarian global Telegram buat cari grup baru.</span>
                 </label>
             </fieldset>
+            <fieldset class="field">
+                <legend class="label">Balas otomatis DM</legend>
+                <label class="check">
+                    <input type="checkbox" name="autoreply_enabled" value="1" <?= !empty($config['autoreply']['enabled']) ? 'checked' : '' ?>>
+                    <span>Balas setiap DM masuk ke akun promo, sekali per orang</span>
+                </label>
+                <div class="field-row">
+                    <label class="field">
+                        <span class="label">Jeda per orang (jam)</span>
+                        <input class="input tab" type="number" name="autoreply_cooldown" min="1" max="168" value="<?= e((string) (($config['autoreply']['cooldown_hours'] ?? 12))) ?>">
+                    </label>
+                    <label class="field">
+                        <span class="label">Maks balasan per putaran</span>
+                        <input class="input tab" type="number" name="autoreply_max" min="1" max="100" value="<?= e((string) (($config['autoreply']['max_per_run'] ?? 20))) ?>">
+                    </label>
+                    <label class="field">
+                        <span class="label">Chat diperiksa</span>
+                        <input class="input tab" type="number" name="autoreply_dialogs" min="20" max="500" value="<?= e((string) (($config['autoreply']['dialogs_limit'] ?? 150))) ?>">
+                    </label>
+                </div>
+                <label class="field">
+                    <span class="label">Teks balasan</span>
+                    <textarea class="input" name="autoreply_text" rows="5"><?= e((string) (($config['autoreply']['text'] ?? ''))) ?></textarea>
+                    <span class="hint">dikirim apa adanya, baris baru dipertahankan. pesan yang masuk sebelum fitur ini nyala tidak dibalas.</span>
+                </label>
+            </fieldset>
             <button type="submit" class="btn">Simpan pengaturan</button>
         </form>
         <form method="post" class="inline-form">
