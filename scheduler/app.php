@@ -353,38 +353,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash($ok ? 'ok' : 'bad', $msg);
                 go('telegram');
 
-            case 'tg-image-upload':
-                $cloud = TgCloud::fromStore($store);
-                if (!$cloud->configured()) {
-                    flash('bad', 'token github belum diisi');
-                    go('telegram');
-                }
-                $file = $_FILES['tg_image'] ?? null;
-                if (!is_array($file) || ($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
-                    flash('bad', 'ga ada file yang kekirim');
-                    go('telegram');
-                }
-                if ((int) ($file['size'] ?? 0) > 4 * 1024 * 1024) {
-                    flash('bad', 'gambar lebih dari 4MB, perkecil dulu');
-                    go('telegram');
-                }
-                $info = @getimagesize((string) $file['tmp_name']);
-                $ext = match (is_array($info) ? (int) $info[2] : 0) {
-                    IMAGETYPE_PNG => 'png',
-                    IMAGETYPE_JPEG => 'jpg',
-                    IMAGETYPE_WEBP => 'webp',
-                    default => '',
-                };
-                if ($ext === '') {
-                    flash('bad', 'format gambar harus png, jpg, atau webp');
-                    go('telegram');
-                }
-                $name = 'promo-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
-                $binary = (string) @file_get_contents((string) $file['tmp_name']);
-                $ok = $cloud->put('tools/telegram/images/' . $name, $binary, 'chore(telegram): tambah gambar promo dari panel');
-                flash($ok ? 'ok' : 'bad', $ok ? 'gambar masuk repo: ' . $name : 'gagal upload gambar ke github');
-                go('telegram');
-
             case 'tg-state-toggle':
                 $cloud = TgCloud::fromStore($store);
                 if (!$cloud->configured()) {

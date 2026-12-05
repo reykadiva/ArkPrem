@@ -59,7 +59,6 @@ Target juga bisa ditambah manual di `targets.json`. `enabled: false` bikin satu 
 
 - satu target minimal 2 hari sekali, jumlah per run ikut tangga di bawah
 - template dipilih acak dan tidak diulang sebelum 5 pesan terakhir lewat
-- kalau ada gambar di `images/`, tiap grup dapat gambar acak. kalau kosong, jalan pakai teks
 - link otomatis jadi `https://arkprem.web.id/?ref=tg_<username>`, jadi tiap grup punya jejak klik sendiri
 - jeda antar pesan 45 sampai 180 detik, bukan burst
 - `FloodWait` dituruti: tidur sesuai permintaan Telegram, run berhenti, state disimpan
@@ -142,7 +141,6 @@ Pengaman yang sudah dipasang: 15 template berbeda, cooldown per grup, batas hari
 
 | file | isi |
 |---|---|
-| `images/` | gambar promo, dipakai acak per grup. upload lewat panel |
 | `targets.json` | daftar username target dan status enabled |
 | `state.json` | cooldown per target per slot, kursor teks, hitungan harian. Di-commit balik oleh workflow |
 | `campaign.json` | 30 teks dan daftar gambar hasil sinkron dari Threads |

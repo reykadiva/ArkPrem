@@ -446,54 +446,6 @@ function renderEditor(Store $store, ?array $group): void
             <button class="btn btn-primary" type="submit">Simpan template</button>
         </section>
 
-        <section class="card">
-            <h2>Gambar</h2>
-            <p class="muted">Cuma dipakai Threads. kalau isinya lebih dari satu, gambar diputar bergantian tiap kiriman, jalan sendiri dari rotasi teks. X ga bisa kirim gambar dengan OAuth 2.0.</p>
-
-            <?php if ($images !== []): ?>
-                <div class="thumbs">
-                    <?php foreach ($images as $image): ?>
-                        <figure class="thumb-item">
-                            <img src="<?= e(imageSrc($store, $image)) ?>" alt="">
-                            <label class="check">
-                                <input type="checkbox" name="drop[]" value="<?= e($image) ?>">
-                                <span>Buang gambar ini</span>
-                            </label>
-                        </figure>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-
-            <label class="field">
-                <span class="label">Tambah dari URL</span>
-                <input class="input" type="url" name="image" value="" placeholder="https://arkprem.web.id/img/promo.png">
-            </label>
-
-            <label class="field">
-                <span class="label">Atau upload file</span>
-                <input class="input" type="file" name="image_file" accept="image/png,image/jpeg,image/webp">
-                <span class="hint">JPG, PNG, WEBP. maks 5MB. masuk ke daftar, ga nimpa yang lama.</span>
-            </label>
-
-            <?php if ($images !== []): ?>
-                <label class="check">
-                    <input type="checkbox" name="image_clear" value="1">
-                    <span>Kosongin semua gambar</span>
-                </label>
-            <?php endif; ?>
-
-            <h2>Pratinjau</h2>
-            <div class="preview">
-                <div class="preview-head">
-                    <span class="avatar" aria-hidden="true">A</span>
-                    <span>@arashieyyy</span>
-                </div>
-                <p class="preview-body" data-preview>teks pertama muncul di sini</p>
-                <?php if ($images !== []): ?>
-                    <img src="<?= e(imageSrc($store, $images[0])) ?>" alt="">
-                <?php endif; ?>
-            </div>
-        </section>
     </form>
     <?php
     render($isNew ? 'Template baru' : 'Ubah template', 'templates', (string) ob_get_clean());
@@ -819,7 +771,6 @@ function renderTelegram(Store $store): void
 
     $targets = [];
     $state = [];
-    $images = [];
     $campaign = [];
     $config = [];
     $error = '';
@@ -847,7 +798,6 @@ function renderTelegram(Store $store): void
             if ($campaignFile !== null) {
                 $campaign = json_decode($campaignFile['content'], true) ?: [];
             }
-            $images = $cloud->listDir('tools/telegram/images');
         }
     }
 
@@ -1089,27 +1039,6 @@ function renderTelegram(Store $store): void
     </section>
 
 
-    <section class="card">
-        <div class="card-head">
-            <h2>Gambar</h2>
-            <span class="muted tab"><?= count($images) ?> file</span>
-        </div>
-        <?php if ($images === []): ?>
-            <p class="empty">Belum ada gambar. Pengirim jalan pakai teks doang sampai lo upload satu.</p>
-        <?php else: ?>
-            <p class="muted"><?= e(implode(', ', array_slice($images, 0, 8))) ?><?= count($images) > 8 ? ', dan ' . (count($images) - 8) . ' lainnya' : '' ?></p>
-        <?php endif; ?>
-        <form method="post" enctype="multipart/form-data">
-            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-            <input type="hidden" name="do" value="tg-image-upload">
-            <label class="field">
-                <span class="label">Tambah gambar</span>
-                <input class="input" type="file" name="tg_image" accept="image/png,image/jpeg,image/webp">
-                <span class="hint">png, jpg, atau webp, maksimal 4MB. tiap grup dapat gambar acak dari daftar ini.</span>
-            </label>
-            <button type="submit" class="btn">Upload</button>
-        </form>
-    </section>
 
     <section class="card">
         <div class="card-head">
