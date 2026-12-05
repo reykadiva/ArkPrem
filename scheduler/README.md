@@ -1,6 +1,6 @@
 # arkprem scheduler
 
-Panel jadwal posting Threads dan X. PHP murni, data JSON, jalan lewat cron cPanel. Tanpa Docker, tanpa VPS, tanpa biaya bulanan.
+Panel jadwal posting Threads. PHP murni, data JSON, jalan lewat cron cPanel. Tanpa Docker, tanpa VPS, tanpa biaya bulanan.
 
 Alamatnya `https://arkprem.web.id/scheduler.php`, satu folder dengan site jadi ga perlu upload terpisah.
 
@@ -13,7 +13,7 @@ web/
     app.php              router, login, semua aksi
     views.php            tampilan
     assets/              css dan js
-    src/                 store, jadwal, klien Threads dan X
+    src/                 store, jadwal, klien Threads
     bin/                 skrip CLI buat cron
     templates/           contoh post, diimport sekali pas pertama jalan
     data/                kredensial, riwayat, gambar upload (ga masuk git)
@@ -29,13 +29,11 @@ Contoh skema 4 post sehari, 2 audiens, 2 platform:
 | template | channel | jam | teks | gambar |
 |---|---|---|---|---|
 | Buyer Threads | threads | 08:00, 16:00 | 15 | ya |
-| Buyer X | x | 08:00, 16:00 | 15 | tidak |
 | Reseller Threads | threads | 12:00, 20:00 | 15 | ya |
-| Reseller X | x | 12:00, 20:00 | 15 | tidak |
 
-hasilnya per hari: 08:00 buyer, 12:00 reseller, 16:00 buyer, 20:00 reseller. tiap jam kirim ke satu channel, jadi total 8 kiriman. tiap template muter 15 teks, artinya satu teks kepakai lagi setelah 15 kali kiriman.
+hasilnya per hari: 08:00 buyer, 12:00 reseller, 16:00 buyer, 20:00 reseller. tiap jam kirim ke satu channel, jadi total 4 kiriman. tiap template muter 15 teks, artinya satu teks kepakai lagi setelah 15 kali kiriman.
 
-kenapa dipisah per channel: X cuma boleh 280 char dan ga bisa gambar, Threads sampai 500 char dan bisa gambar. jadi teks panjang untuk Threads ditulis terpisah dari versi pendek untuk X.
+sekarang cuma ada satu channel, Threads, dengan batas 500 char per teks dan dukungan gambar.
 
 Cron ngecek tiap 5 menit. Kalau jam sekarang lewat salah satu jam template dan belum pernah dikirim untuk slot itu, posting jalan. Kejadian yang sudah sukses dicatat di `data/store.json`, jadi ga dobel.
 
@@ -94,20 +92,14 @@ Kalau hosting pakai PHP native, ganti jadi `/usr/local/bin/php`.
 
 **Threads.** Bikin app di `developers.facebook.com`, tambahin produk Threads API, ambil long lived access token. Tempel di Pengaturan, klik Tes Threads.
 
-**X.** App yang dibikin setelah 1 Desember 2026 cuma dapet OAuth 2.0, OAuth 1.0a ditutup. Jadi yang dibutuhin: OAuth 2.0 Client ID, Client Secret, access token, dan refresh token, semuanya dari tab Keys and tokens. Access token X cuma hidup 2 jam, scheduler memperbaruinya sendiri sebelum kirim dan menyimpan token hasil rotasi.
-
-Kalau app lo masih app lama yang punya OAuth 1.0a, isi 4 kunci OAuth 1.0a aja, itu ga pernah kedaluwarsa dan bisa upload gambar. Dua mode ini bisa dipakai bergantian.
-
-Konsekuensi OAuth 2.0: upload gambar ke X belum bisa, karena endpoint media X masih OAuth 1.0a. Teks jalan normal.
-
 ## yang perlu diingat
 
 - **tombol jeda semua** di Dasbor menghentikan seluruh jadwal tanpa menyentuh cron. cron tetap jalan tiap 5 menit, cuma ga ngirim apa pun. klik lagi buat lanjut.
 - **halaman Log** nampilin isi `storage/logs` dari panel, lengkap dengan filter "hanya masalah" biar baris gagal langsung kelihatan.
 - **notifikasi Telegram** ngabarin tiap kiriman, berhasil maupun gagal, lengkap dengan validasi dan alasannya. isi bot token dan chat id di Pengaturan, lalu klik Kirim tes buat lihat dua contoh formatnya.
 - **jam bentrok berarti numpuk.** Kalau tiga template semuanya jam 09:00, ketiganya posting di menit yang sama. Geser jam atau gedein jeda.
-- **batas karakter beda per channel.** Threads 500, X 280. teks yang lewat batas **dipecah otomatis** jadi beberapa post bersambung, dipotong di batas kalimat dan bukan di tengah kata. sampai 10 bagian.
-- **gambar diputar.** Kalau satu template punya beberapa gambar, gambarnya ganti tiap kiriman, jalan sendiri dari rotasi teks. Threads saja, karena X dengan OAuth 2.0 ga bisa kirim gambar.
+- **batas karakter.** Threads 500. teks yang lewat batas **dipecah otomatis** jadi beberapa post bersambung, dipotong di batas kalimat dan bukan di tengah kata. sampai 10 bagian.
+- **gambar diputar.** Kalau satu template punya beberapa gambar, gambarnya ganti tiap kiriman, jalan sendiri dari rotasi teks.
 - **geseran jam** di Pengaturan bikin tiap slot bergeser acak 0 sampai N detik, biar ga persis menit bulat tiap hari. nilainya tetap sama tiap cron ngecek slot yang sama, jadi ga dobel kirim.
 - **gambar Threads harus publik.** Upload lewat panel aman, asal base URL di Pengaturan bener, karena Threads ngambil gambarnya dari URL itu.
 - **toleransi telat** di Pengaturan mencegah jadwal jam 9 nongol jam 8 malam kalau hosting sempat ngadat.

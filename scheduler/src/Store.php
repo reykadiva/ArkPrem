@@ -10,14 +10,6 @@ final class Store
         'telegram_bot_token',
         'tg_gh_token',
         'channels.threads.access_token',
-        'channels.x.consumer_key',
-        'channels.x.consumer_secret',
-        'channels.x.access_token',
-        'channels.x.access_token_secret',
-        'channels.x.oauth2_access_token',
-        'channels.x.oauth2_refresh_token',
-        'channels.x.oauth2_client_id',
-        'channels.x.oauth2_client_secret',
     ];
 
     private array $data;
@@ -28,6 +20,49 @@ final class Store
     {
         $this->path = $path ?? APP_ROOT . '/data/store.json';
         $this->data = $this->readFile();
+        $this->purgeLegacyX();
+    }
+
+    /**
+     * X udah ga dipakai. Sisa datanya dibuang sekali di sini: kredensial,
+     * grup yang masih nunjuk ke X, dan baris riwayat hasil kiriman X.
+     */
+    private function purgeLegacyX(): void
+    {
+        $changed = false;
+
+        if (isset($this->data['settings']['channels']['x'])) {
+            unset($this->data['settings']['channels']['x']);
+            $changed = true;
+        }
+
+        foreach ((array) ($this->data['groups'] ?? []) as $index => $group) {
+            if (($group['channel'] ?? '') !== 'x') {
+                continue;
+            }
+            $this->data['groups'][$index]['channel'] = 'threads';
+            $this->data['groups'][$index]['enabled'] = false;
+            $changed = true;
+        }
+
+        $history = [];
+        $historyDropped = false;
+        foreach ((array) ($this->data['history'] ?? []) as $row) {
+            if (is_array($row) && ($row['channel'] ?? '') === 'x') {
+                $historyDropped = true;
+                continue;
+            }
+            $history[] = $row;
+        }
+        if ($historyDropped) {
+            $this->data['history'] = $history;
+            $changed = true;
+        }
+
+        if ($changed) {
+            $this->markDirty();
+            $this->save();
+        }
     }
 
     public function settings(): array
@@ -145,7 +180,7 @@ final class Store
         }
 
         $channel = (string) ($input['channel'] ?? 'threads');
-        if (!in_array($channel, ['threads', 'x'], true)) {
+        if (!in_array($channel, ['threads'], true)) {
             throw new RuntimeException('channel harus threads atau x');
         }
 
@@ -484,7 +519,7 @@ final class Store
             $groups[] = [
                 'id' => 'grp_' . substr(hash('sha1', (string) ($template['id'] ?? $body)), 0, 8),
                 'name' => (string) ($template['name'] ?? 'template lama'),
-                'channel' => in_array('threads', $channels, true) ? 'threads' : 'x',
+                'channel' => 'threads',
                 'image' => (string) ($template['image'] ?? ''),
                 'slots' => [(string) ($template['slot'] ?? '09:00')],
                 'texts' => [$body],
@@ -548,22 +583,6 @@ final class Store
                         'user_id' => '',
                         'access_token' => '',
                         'expires_at' => '',
-                        'blocked_at' => '',
-                        'blocked_reason' => '',
-                    ],
-                    'x' => [
-                        'enabled' => false,
-                        'consumer_key' => '',
-                        'consumer_secret' => '',
-                        'access_token' => '',
-                        'access_token_secret' => '',
-                        'oauth2_access_token' => '',
-                        'oauth2_refresh_token' => '',
-                        'oauth2_client_id' => '',
-                        'oauth2_client_secret' => '',
-                        'oauth2_issued_at' => '',
-                        'post_media' => false,
-                        'api_base' => 'https://api.x.com/2',
                         'blocked_at' => '',
                         'blocked_reason' => '',
                     ],

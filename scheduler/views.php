@@ -81,15 +81,12 @@ function render(string $title, string $active, string $content, bool $bare = fal
 function statusChips(Store $store): string
 {
     $threads = $store->channel('threads');
-    $x = $store->channel('x');
     $cron = (string) $store->setting('last_run', '');
 
     $threadsOk = !empty($threads['enabled']) && (string) ($threads['access_token'] ?? '') !== '';
-    $xOk = !empty($x['enabled']) && (string) ($x['consumer_key'] ?? '') !== '';
 
     $chips = [
         [$threadsOk, 'Threads ' . ($threadsOk ? 'siap' : 'belum siap')],
-        [$xOk, 'X ' . ($xOk ? 'siap' : 'belum siap')],
         [$cron !== '', 'Cron ' . ago($cron)],
     ];
 
@@ -205,7 +202,7 @@ function renderDashboard(Store $store): void
         </div>
     </div>
 
-    <?php foreach (['threads' => 'Threads', 'x' => 'X'] as $channelKey => $channelLabel): ?>
+    <?php foreach (['threads' => 'Threads'] as $channelKey => $channelLabel): ?>
         <?php $block = $store->channelBlock($channelKey); ?>
         <?php if ($block !== null && empty($block['stale'])): ?>
             <div class="alert alert-bad" role="alert">
@@ -427,10 +424,6 @@ function renderEditor(Store $store, ?array $group): void
                     <input type="radio" name="channel" value="threads" <?= $group['channel'] === 'threads' ? 'checked' : '' ?>>
                     <span>Threads, maks 500 char per teks, bisa pakai gambar</span>
                 </label>
-                <label class="check">
-                    <input type="radio" name="channel" value="x" <?= $group['channel'] === 'x' ? 'checked' : '' ?>>
-                    <span>X, maks 280 char per teks, teks saja</span>
-                </label>
             </fieldset>
 
             <label class="field">
@@ -556,59 +549,9 @@ function renderHistory(Store $store): void
     render('Riwayat', 'history', (string) ob_get_clean());
 }
 
-function renderXAuth(Store $store, string $clientId, string $redirect, bool $hasPkce): void
-{
-    ob_start();
-    ?>
-    <div class="page-head">
-        <div>
-            <h1>Otorisasi X</h1>
-            <p class="muted">Bikin token X baru dari panel. hasilnya langsung kesimpen, ga perlu tempel manual.</p>
-        </div>
-        <a class="btn btn-ghost" href="?r=settings">Balik ke Pengaturan</a>
-    </div>
-
-    <?php if ($clientId === ''): ?>
-        <p class="alert alert-bad" role="alert">Client ID X belum keisi. isi dulu di Pengaturan bagian X, minimal client id dan client secret.</p>
-    <?php else: ?>
-        <section class="card">
-            <h2>1. alamat balik</h2>
-            <p class="muted">harus sama persis dengan Callback URI yang lo daftarin di app X. kalau beda, X bakal nolak di langkah 3.</p>
-            <form method="post">
-                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-                <input type="hidden" name="do" value="x-auth-start">
-                <label class="field">
-                    <span class="label">Redirect URI</span>
-                    <input class="input tab" type="url" name="redirect_uri" value="<?= e($redirect) ?>" required>
-                    <span class="hint">kalau app X lo cuma naruh alamat lain, ganti kolom ini biar sama.</span>
-                </label>
-                <button class="btn btn-primary" type="submit">Buka halaman izin X</button>
-            </form>
-        </section>
-
-        <section class="card">
-            <h2>2. balik ke sini</h2>
-            <p class="muted">habis lo klik Setujui di X, browser balik ke alamat di atas. kalau halamannya ga kebuka atau alamatnya beda, salin URL lengkap dari address bar ke kolom ini.</p>
-            <form method="post">
-                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-                <input type="hidden" name="do" value="x-auth-finish">
-                <label class="field">
-                    <span class="label">URL balik atau kode otorisasi</span>
-                    <textarea class="input" name="callback" rows="3" placeholder="https://arkprem.web.id/scheduler.php?r=xauth&amp;state=...&amp;code=..."></textarea>
-                </label>
-                <button class="btn" type="submit" <?= $hasPkce ? '' : 'disabled' ?>>Tukar jadi token</button>
-                <span class="hint"><?= $hasPkce ? 'sesi PKCE siap, tinggal tukar.' : 'klik langkah 1 dulu, sesi PKCE belum ada.' ?></span>
-            </form>
-        </section>
-    <?php endif; ?>
-    <?php
-    render('Otorisasi X', 'settings', (string) ob_get_clean());
-}
-
 function renderSettings(Store $store): void
 {
     $threads = $store->channel('threads');
-    $x = $store->channel('x');
     $zones = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Singapore', 'UTC'];
 
     ob_start();
@@ -678,61 +621,7 @@ function renderSettings(Store $store): void
             </label>
         </section>
 
-        <section class="card">
-            <h2>X</h2>
-            <label class="check">
-                <input type="checkbox" name="x_enabled" value="1" <?= !empty($x['enabled']) ? 'checked' : '' ?>>
-                <span>Kirim ke X</span>
-            </label>
-            <div class="field-row">
-                <label class="field">
-                    <span class="label">Consumer key</span>
-                    <input class="input" type="text" name="x_consumer_key" value="<?= e($x['consumer_key'] ?? '') ?>">
-                </label>
-                <label class="field">
-                    <span class="label">Consumer secret</span>
-                    <input class="input" type="password" name="x_consumer_secret" value="<?= e($x['consumer_secret'] ?? '') ?>">
-                </label>
-            </div>
-            <div class="field-row">
-                <label class="field">
-                    <span class="label">Access token</span>
-                    <input class="input" type="text" name="x_access_token" value="<?= e($x['access_token'] ?? '') ?>">
-                </label>
-                <label class="field">
-                    <span class="label">Access token secret</span>
-                    <input class="input" type="password" name="x_access_secret" value="<?= e($x['access_token_secret'] ?? '') ?>">
-                </label>
-            </div>
-            <label class="check">
-                <input type="checkbox" name="x_media" value="1" <?= !empty($x['post_media']) ? 'checked' : '' ?>>
-                <span>Upload gambar ke X (cuma jalan dengan OAuth 1.0a)</span>
-            </label>
-
-            <h2 style="margin-top:18px">OAuth 2.0</h2>
-            <p class="muted">Kalau app lo ngasih access token yang panjang plus refresh token, isi di sini. token ini cuma hidup sekitar 2 jam, scheduler memperbaruinya sendiri tiap mau kirim.</p>
-            <p class="muted">refresh token ditolak atau udah mati? bikin yang baru lewat <a href="?r=xauth">halaman otorisasi X</a>, ga perlu terminal.</p>
-            <label class="field">
-                <span class="label">OAuth 2.0 access token</span>
-                <textarea class="input" name="x_oauth2_access_token" rows="2"><?= e($x['oauth2_access_token'] ?? '') ?></textarea>
-            </label>
-            <label class="field">
-                <span class="label">OAuth 2.0 refresh token</span>
-                <textarea class="input" name="x_oauth2_refresh_token" rows="2"><?= e($x['oauth2_refresh_token'] ?? '') ?></textarea>
-            </label>
-            <div class="field-row">
-                <label class="field">
-                    <span class="label">OAuth 2.0 client id</span>
-                    <input class="input" type="text" name="x_oauth2_client_id" value="<?= e($x['oauth2_client_id'] ?? '') ?>">
-                    <span class="hint">kosongin kalau sama dengan consumer key.</span>
-                </label>
-                <label class="field">
-                    <span class="label">OAuth 2.0 client secret</span>
-                    <input class="input" type="password" name="x_oauth2_client_secret" value="<?= e($x['oauth2_client_secret'] ?? '') ?>">
-                    <span class="hint">kosongin kalau app-nya public client.</span>
-                </label>
-            </div>
-        </section>
+        
 
         <section class="card">
             <h2>Keamanan</h2>
@@ -807,21 +696,7 @@ function renderSettings(Store $store): void
             <button class="btn" type="submit" <?= (string) ($threads['access_token'] ?? '') === '' ? 'disabled' : '' ?>>Tes Threads</button>
         </form>
 
-        <form method="post" class="card">
-            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
-            <input type="hidden" name="do" value="test-x">
-            <input type="hidden" name="x_consumer_key" value="<?= e($x['consumer_key'] ?? '') ?>" data-mirror="x_consumer_key">
-            <input type="hidden" name="x_consumer_secret" value="<?= e($x['consumer_secret'] ?? '') ?>" data-mirror="x_consumer_secret">
-            <input type="hidden" name="x_access_token" value="<?= e($x['access_token'] ?? '') ?>" data-mirror="x_access_token">
-            <input type="hidden" name="x_access_secret" value="<?= e($x['access_token_secret'] ?? '') ?>" data-mirror="x_access_secret">
-            <input type="hidden" name="x_oauth2_access_token" value="<?= e($x['oauth2_access_token'] ?? '') ?>" data-mirror="x_oauth2_access_token">
-            <input type="hidden" name="x_oauth2_refresh_token" value="<?= e($x['oauth2_refresh_token'] ?? '') ?>" data-mirror="x_oauth2_refresh_token">
-            <input type="hidden" name="x_oauth2_client_id" value="<?= e($x['oauth2_client_id'] ?? '') ?>" data-mirror="x_oauth2_client_id">
-            <input type="hidden" name="x_oauth2_client_secret" value="<?= e($x['oauth2_client_secret'] ?? '') ?>" data-mirror="x_oauth2_client_secret">
-            <h2>Tes koneksi X</h2>
-            <p class="muted">Simpan dulu kredensialnya, lalu tes. tes ini nyoba refresh token dulu, jadi keliatan kalau token-nya yang mati, bukan cuma aksesnya.</p>
-            <button class="btn" type="submit" <?= (string) ($x['consumer_key'] ?? '') === '' ? 'disabled' : '' ?>>Tes X</button>
-        </form>
+        
 
         <form method="post" class="card">
             <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">

@@ -109,7 +109,6 @@ final class TelegramBot
             'jadwal ' . ($this->store->setting('paused', false) ? 'dijeda' : 'jalan'),
             'grup aktif ' . count($active) . ' dari ' . count($groups),
             'threads ' . ($days === null ? 'expiry belum kecatat' : ($days <= 0 ? 'token kedaluwarsa' : 'token ' . $days . ' hari lagi')),
-            'x ' . (trim((string) ($this->store->channel('x')['oauth2_access_token'] ?? '')) === '' ? 'belum ada token' : 'OAuth 2.0 siap'),
             sprintf('24 jam terakhir %d terkirim, %d gagal', $this->store->countSince(86400, true), $this->store->countSince(86400, false)),
         ];
 
@@ -252,7 +251,7 @@ final class TelegramBot
 
     private static function channel(string $channel): string
     {
-        return $channel === 'x' ? 'X' : 'Threads';
+        return 'Threads';
     }
 
     private static function day(DateTimeImmutable $at): string

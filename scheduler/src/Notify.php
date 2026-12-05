@@ -132,10 +132,6 @@ final class Notify
         $lines[] = 'id <code>' . self::h($result['id']) . '</code>';
         $lines[] = 'lama ' . number_format(((int) $result['ms']) / 1000, 1, ',', '.') . ' s';
 
-        if ($ctx['channel'] === 'x') {
-            $lines[] = '<a href="https://x.com/i/status/' . rawurlencode((string) $result['id']) . '">buka post di X</a>';
-        }
-
         $this->send(implode("\n", $lines));
     }
 
@@ -159,10 +155,6 @@ final class Notify
 
         if ($e->status > 0) {
             $lines[] = 'http ' . $e->status;
-        }
-
-        if ($e->status === 402) {
-            $lines[] = 'saldo kredit API X kosong, isi credit di console.x.com bagian Billing';
         }
 
         if ($e->detail !== '') {
@@ -257,13 +249,7 @@ final class Notify
             return;
         }
 
-        if ($status === 402) {
-            $hint = 'saldo kredit API X lo kosong. isi credit di console.x.com bagian Billing, lalu klik Tes X.';
-        } elseif ($channel === 'x') {
-            $hint = 'bikin access token baru di developers.x.com, tempel di Pengaturan, lalu klik Tes X.';
-        } else {
-            $hint = 'bikin long lived token baru di developers.facebook.com, tempel di Pengaturan, lalu klik Tes Threads.';
-        }
+        $hint = 'bikin long lived token baru di developers.facebook.com, tempel di Pengaturan, lalu klik Tes Threads.';
 
         $this->send(implode("\n", [
             '<b>kanal ' . self::channelLabel($channel) . ' dimatikan sementara</b>',
@@ -323,7 +309,7 @@ final class Notify
 
     private static function channelLabel(string $channel): string
     {
-        return $channel === 'x' ? 'X' : 'Threads';
+        return 'Threads';
     }
 
     private static function when(string $slot): string

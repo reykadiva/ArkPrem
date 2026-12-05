@@ -42,7 +42,6 @@ final class Publisher
                 $attach = $index === 0 ? $image : '';
                 [$id, $label] = match ($channel) {
                     'threads' => $this->publishThreads($part, $attach, $replyTo),
-                    'x' => $this->publishX($part, $attach, $replyTo),
                     default => throw new PublishException(PublishException::CREDENTIALS, 'channel ga didukung: ' . $channel),
                 };
                 if ($index === 0) {
@@ -76,7 +75,7 @@ final class Publisher
 
     public static function limit(string $channel): int
     {
-        return $channel === 'x' ? 280 : 500;
+        return 500;
     }
 
     public function imageUrl(string $image, string $baseUrl): ?string
@@ -118,109 +117,6 @@ final class Publisher
         $media = $url === null ? '' : $this->mediaLabel($image);
 
         return [$this->threads->publish($userId, $token, $text, $url, $replyTo), $media];
-    }
-
-    /** @return array{0:string,1:string} */
-    private function publishX(string $text, string $image, ?string $replyTo): array
-    {
-        $settings = $this->store->channel('x');
-        $bearer = trim((string) ($settings['oauth2_access_token'] ?? ''));
-        $oauth1 = !empty($settings['consumer_key'])
-            && !empty($settings['consumer_secret'])
-            && !empty($settings['access_token'])
-            && !empty($settings['access_token_secret']);
-
-        if ($bearer === '' && !$oauth1) {
-            throw new PublishException(PublishException::CREDENTIALS, 'x: isi OAuth 2.0 access token, atau lengkapi 4 kunci OAuth 1.0a di Pengaturan');
-        }
-
-        if ($bearer !== '') {
-            $bearer = $this->freshBearer($settings);
-        }
-
-        $client = new X(
-            $this->http,
-            (string) ($settings['consumer_key'] ?? ''),
-            (string) ($settings['consumer_secret'] ?? ''),
-            (string) ($settings['access_token'] ?? ''),
-            (string) ($settings['access_token_secret'] ?? ''),
-            (string) ($settings['api_base'] ?? 'https://api.x.com/2'),
-            $bearer === '' ? null : $bearer,
-        );
-
-        // media X cuma jalan lewat OAuth 1.0a, app baru ga punya opsi itu
-        $binary = null;
-        $media = '';
-        if ($oauth1 && !empty($settings['post_media']) && $image !== '') {
-            $binary = $this->fetchImageBytes($image);
-            if ($binary !== null) {
-                $media = self::humanBytes(strlen($binary));
-            }
-        }
-
-        return [$client->tweet($text, $binary, $replyTo), $media];
-    }
-
-    private function fetchImageBytes(string $image): ?string
-    {
-        if (str_starts_with($image, 'upload:')) {
-            $path = $this->store->uploadFile(substr($image, 7));
-
-            return $path === null ? null : (string) file_get_contents($path);
-        }
-
-        try {
-            return $this->http->download($image);
-        } catch (Throwable $e) {
-            $this->logger->warn('x: gambar dilewati, ' . $e->getMessage());
-
-            return null;
-        }
-    }
-
-    /** token OAuth 2.0 X cuma hidup sekitar 2 jam, jadi diperbarui sendiri sebelum kirim */
-    private function freshBearer(array $settings): string
-    {
-        $access = (string) $settings['oauth2_access_token'];
-        $refresh = (string) ($settings['oauth2_refresh_token'] ?? '');
-        $clientId = (string) ($settings['oauth2_client_id'] ?? '') !== ''
-            ? (string) $settings['oauth2_client_id']
-            : (string) ($settings['consumer_key'] ?? '');
-
-        if ($refresh === '' || $clientId === '') {
-            return $access;
-        }
-
-        $issued = (int) strtotime((string) ($settings['oauth2_issued_at'] ?? ''));
-        if ($issued > 0 && (time() - $issued) < 3600) {
-            return $access;
-        }
-
-        try {
-            $fresh = (new X($this->http))->refreshOauth2(
-                $refresh,
-                $clientId,
-                (string) ($settings['oauth2_client_secret'] ?? '')
-            );
-            if ($fresh['access_token'] === '') {
-                return $access;
-            }
-
-            $this->store->applySettings(['channels' => ['x' => [
-                'oauth2_access_token' => $fresh['access_token'],
-                'oauth2_refresh_token' => $fresh['refresh_token'],
-                'oauth2_issued_at' => date('c'),
-            ]]]);
-            $this->store->save();
-            $this->logger->info('x: access token diperbarui otomatis');
-
-            return $fresh['access_token'];
-        } catch (Throwable $e) {
-            $why = $e instanceof PublishException && $e->detail !== '' ? ' | ' . $e->detail : '';
-            $this->logger->warn('x: refresh token gagal, pakai yang lama, ' . $e->getMessage() . $why);
-
-            return $access;
-        }
     }
 
     private function mediaLabel(string $image): string

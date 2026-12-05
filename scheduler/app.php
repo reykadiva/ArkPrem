@@ -112,7 +112,6 @@ if ($route === 'health') {
         'paused' => (bool) $store->setting('paused', false),
         'groups' => count($store->groups()),
         'threads' => trim((string) ($threads['access_token'] ?? '')) !== '',
-        'x' => trim((string) ($store->channel('x')['oauth2_access_token'] ?? '')) !== '',
         'secrets' => Secrets::available() ? 'enc' : 'plain',
         'history24' => $store->countSince(86400),
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -138,94 +137,6 @@ if ($route === 'key') {
 
 if (!$authed && $gate->blocked()) {
     $gate->requireAdmin();
-}
-
-if ($route === 'xauth') {
-    $channelX = $store->channel('x');
-    $clientId = trim((string) ($channelX['oauth2_client_id'] ?? '')) ?: trim((string) ($channelX['consumer_key'] ?? ''));
-    $clientSecret = trim((string) ($channelX['oauth2_client_secret'] ?? ''));
-    $redirect = trim((string) $store->setting('x_redirect_uri', ''))
-        ?: 'https://arkprem.web.id/scheduler.php?r=xauth';
-    $pkce = is_array($_SESSION['x_pkce'] ?? null) ? $_SESSION['x_pkce'] : null;
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        if (!csrf_ok()) {
-            flash('bad', 'form kedaluwarsa, coba lagi');
-            go('xauth');
-        }
-
-        $action = (string) ($_POST['do'] ?? '');
-
-        if ($action === 'x-auth-start') {
-            $redirect = trim((string) ($_POST['redirect_uri'] ?? '')) ?: $redirect;
-            $store->applySettings(['x_redirect_uri' => $redirect]);
-            $store->save();
-            $verifier = X::newVerifier();
-            $_SESSION['x_pkce'] = ['verifier' => $verifier, 'state' => bin2hex(random_bytes(16)), 'at' => time()];
-            header('Location: ' . (new X(new Http()))->authorizeUrl(
-                $clientId,
-                $redirect,
-                (string) $_SESSION['x_pkce']['state'],
-                X::challenge($verifier)
-            ));
-            exit;
-        }
-
-        if ($action === 'x-auth-finish') {
-            $pasted = trim((string) ($_POST['callback'] ?? ''));
-            $query = (string) parse_url($pasted, PHP_URL_QUERY);
-            parse_str($query !== '' ? $query : $pasted, $params);
-            $_GET['code'] = (string) ($params['code'] ?? '');
-            $_GET['state'] = (string) ($params['state'] ?? '');
-            $_GET['error'] = (string) ($params['error'] ?? '');
-        }
-    }
-
-    $code = (string) ($_GET['code'] ?? '');
-    $state = (string) ($_GET['state'] ?? '');
-    $denied = (string) ($_GET['error'] ?? '');
-
-    if ($denied !== '') {
-        flash('bad', 'x nolak otorisasi: ' . $denied);
-        go('xauth');
-    }
-
-    if ($code !== '') {
-        if ($pkce === null) {
-            flash('bad', 'sesi otorisasi ilang, mulai dari langkah 1 lagi');
-            go('xauth');
-        }
-        if ($state !== '' && !hash_equals((string) $pkce['state'], $state)) {
-            flash('bad', 'state ga cocok, mulai dari langkah 1 lagi');
-            go('xauth');
-        }
-
-        try {
-            $token = (new X(new Http(60)))->exchangeCode(
-                $code,
-                (string) $pkce['verifier'],
-                $clientId,
-                $clientSecret,
-                $redirect
-            );
-            $store->applySettings(['channels' => ['x' => [
-                'oauth2_access_token' => $token['access_token'],
-                'oauth2_refresh_token' => $token['refresh_token'],
-                'oauth2_issued_at' => date('c'),
-            ]]]);
-            $store->unblockChannel('x');
-            $store->save();
-            unset($_SESSION['x_pkce']);
-            flash('ok', 'token x baru kesimpen, klik Tes X buat mastiin');
-        } catch (PublishException $e) {
-            $detail = $e->detail === '' ? '' : ': ' . Str::cut($e->detail, 220);
-            flash('bad', $e->getMessage() . $detail);
-        }
-        go('xauth');
-    }
-
-    renderXAuth($store, $clientId, $redirect, $pkce !== null);
-    exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -535,19 +446,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'user_id' => trim((string) ($_POST['threads_user_id'] ?? '')),
                             'access_token' => trim((string) ($_POST['threads_token'] ?? '')),
                         ],
-                        'x' => [
-                            'enabled' => !empty($_POST['x_enabled']),
-                            'consumer_key' => trim((string) ($_POST['x_consumer_key'] ?? '')),
-                            'consumer_secret' => trim((string) ($_POST['x_consumer_secret'] ?? '')),
-                            'access_token' => trim((string) ($_POST['x_access_token'] ?? '')),
-                            'access_token_secret' => trim((string) ($_POST['x_access_secret'] ?? '')),
-                            'oauth2_access_token' => trim((string) ($_POST['x_oauth2_access_token'] ?? '')),
-                            'oauth2_refresh_token' => trim((string) ($_POST['x_oauth2_refresh_token'] ?? '')),
-                            'oauth2_client_id' => trim((string) ($_POST['x_oauth2_client_id'] ?? '')),
-                            'oauth2_client_secret' => trim((string) ($_POST['x_oauth2_client_secret'] ?? '')),
-                            'post_media' => !empty($_POST['x_media']),
-                            'api_base' => trim((string) ($_POST['x_api_base'] ?? '')) ?: 'https://api.x.com/2',
-                        ],
                     ],
                 ];
                 $store->applySettings($patch);
@@ -578,50 +476,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('ok', 'threads nyambung sebagai @' . $profile['username'] . ', container dan cek status jalan (id ' . $container . ')');
                 go('settings');
 
-            case 'test-x':
-                $bearer = trim((string) ($_POST['x_oauth2_access_token'] ?? ''));
-                $refresh = trim((string) ($_POST['x_oauth2_refresh_token'] ?? ''));
-                $clientId = trim((string) ($_POST['x_oauth2_client_id'] ?? ''));
-                $clientSecret = trim((string) ($_POST['x_oauth2_client_secret'] ?? ''));
-
-                // tes = sekalian buktiin refresh token masih idup, karena access token cuma 2 jam
-                if ($bearer !== '' && $refresh !== '' && $clientId !== '') {
-                    try {
-                        $fresh = (new X(new Http()))->refreshOauth2($refresh, $clientId, $clientSecret);
-                        if ($fresh['access_token'] !== '') {
-                            $bearer = $fresh['access_token'];
-                            $store->applySettings(['channels' => ['x' => [
-                                'oauth2_access_token' => $fresh['access_token'],
-                                'oauth2_refresh_token' => $fresh['refresh_token'],
-                                'oauth2_issued_at' => date('c'),
-                            ]]]);
-                            $store->save();
-                        }
-                    } catch (PublishException $e) {
-                        $detail = $e->detail === '' ? '' : ' | ' . Str::cut($e->detail, 200);
-                        flash('bad', 'refresh token ditolak: ' . $e->getMessage() . $detail);
-                        go('settings');
-                    }
-                }
-
-                $client = new X(
-                    new Http(),
-                    trim((string) ($_POST['x_consumer_key'] ?? '')),
-                    trim((string) ($_POST['x_consumer_secret'] ?? '')),
-                    trim((string) ($_POST['x_access_token'] ?? '')),
-                    trim((string) ($_POST['x_access_secret'] ?? '')),
-                    'https://api.x.com/2',
-                    $bearer === '' ? null : $bearer
-                );
-                $me = $client->me();
-                $store->unblockChannel('x');
-                $store->save();
-                flash('ok', 'x nyambung sebagai @' . $me['username'] . ' pakai ' . ($bearer === '' ? 'OAuth 1.0a' : 'OAuth 2.0'));
-                go('settings');
-
             case 'channel-unblock':
                 $target = (string) ($_POST['channel'] ?? '');
-                if (in_array($target, ['threads', 'x'], true)) {
+                if ($target === 'threads') {
                     $store->unblockChannel($target);
                     $store->save();
                     flash('ok', 'kanal ' . $target . ' nyala lagi, cron coba di putaran berikutnya');
