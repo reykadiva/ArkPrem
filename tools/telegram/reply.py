@@ -78,11 +78,12 @@ async def main():
     replies = state.setdefault("replies", {})
     started = parse_ts(replies.get("_started_at"))
     if started is None:
-        replies["_started_at"] = datetime.now(timezone.utc).isoformat()
+        replies["_started_at"] = (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()
         started = parse_ts(replies["_started_at"])
         save("state.json", state)
-        print("patokan awal dipasang, pesan lama tidak dibalas")
+        print("patokan awal dipasang 6 jam ke belakang")
 
+    print(f"balas otomatis nyala, periksa {dialogs_limit} chat terakhir")
     client = TelegramClient(StringSession(session), int(api_id), api_hash)
     await client.connect()
     if not await client.is_user_authorized():
@@ -92,6 +93,7 @@ async def main():
 
     terkirim = 0
     dilewati = 0
+    diperiksa = 0
     try:
         dialogs = await client.get_dialogs(limit=dialogs_limit)
         for dialog in dialogs:
@@ -100,20 +102,22 @@ async def main():
             entity = dialog.entity
             if not isinstance(entity, User) or entity.bot or entity.is_self:
                 continue
-            if not dialog.unread_count:
-                continue
-
             key = str(entity.id)
-            terakhir = parse_ts((replies.get(key) or {}).get("at"))
+            catatan = replies.get(key) or {}
+            terakhir = parse_ts(catatan.get("at"))
             if terakhir and (datetime.now(timezone.utc) - terakhir) < cooldown:
                 dilewati += 1
                 continue
 
-            pesan = await client.get_messages(entity, limit=max(5, dialog.unread_count))
-            masuk = [m for m in pesan if not m.out and m.date >= started]
-            if not masuk:
-                await client.send_read_acknowledge(entity)
+            pesan_terakhir = dialog.message
+            if pesan_terakhir is None or pesan_terakhir.out:
                 continue
+            if pesan_terakhir.id <= int(catatan.get("last_id", 0)):
+                continue
+            if pesan_terakhir.date < started:
+                continue
+
+            diperiksa += 1
 
             try:
                 await client.send_message(entity, text, link_preview=False)
@@ -127,9 +131,10 @@ async def main():
             await client.send_read_acknowledge(entity)
             replies[key] = {
                 "at": datetime.now(timezone.utc).isoformat(),
+                "last_id": pesan_terakhir.id,
                 "name": " ".join(filter(None, [entity.first_name, entity.last_name]))[:60],
                 "username": getattr(entity, "username", "") or "",
-                "count": int((replies.get(key) or {}).get("count", 0)) + 1,
+                "count": int(catatan.get("count", 0)) + 1,
             }
             terkirim += 1
             nama = replies[key]["username"] or replies[key]["name"] or key
@@ -139,8 +144,11 @@ async def main():
     finally:
         await client.disconnect()
 
+    jejak = parse_ts(replies.get("_last_run"))
+    if jejak is None or (datetime.now(timezone.utc) - jejak) > timedelta(minutes=55):
+        replies["_last_run"] = datetime.now(timezone.utc).isoformat()
     save("state.json", state)
-    print(f"selesai: {terkirim} dibalas, {dilewati} masih cooldown")
+    print(f"selesai: {diperiksa} kandidat, {terkirim} dibalas, {dilewati} masih cooldown")
     return 0
 
 
