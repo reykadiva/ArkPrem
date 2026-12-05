@@ -72,14 +72,16 @@ def parse_ts(value):
 
 
 def pick_slot(slots):
+    """Slot yang sedang berlaku, atau None kalau sekarang bukan jam slot.
+
+    Dipakai supaya pemicu dari cron boleh nembak kapan saja tanpa bikin slot
+    berikutnya terkirim lebih awal.
+    """
     now = datetime.now(WIB)
     current = now.strftime("%H:00")
     if current in slots:
         return current, now.strftime("%Y-%m-%d")
-    for slot in sorted(slots):
-        if slot > current:
-            return slot, now.strftime("%Y-%m-%d")
-    return sorted(slots)[0], (now + timedelta(days=1)).strftime("%Y-%m-%d")
+    return None, None
 
 
 def plan_ramp(state, base, step, ceiling, ramp_days):
@@ -222,6 +224,10 @@ async def main():
         return 0
 
     slot, day = pick_slot(slots)
+    if slot is None:
+        jam = datetime.now(WIB).strftime("%H:%M")
+        print(f"sekarang {jam} WIB, bukan jam slot ({', '.join(sorted(slots))}), tidak ada yang dikirim")
+        return 0
     kind, texts, images = slot_pool(campaign, slot, slots)
     per_run = plan_ramp(state, base, step, per_run_max, ramp_days)
     sent_today = int(state.get("daily", {}).get(day, 0))
