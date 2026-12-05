@@ -56,13 +56,6 @@ def parse_ts(value):
 
 
 async def main():
-    api_id = os.getenv("TG_API_ID")
-    api_hash = os.getenv("TG_API_HASH")
-    session = os.getenv("TG_SESSION")
-    if not (api_id and api_hash and session):
-        print("kredensial TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
-        return 1
-
     settings = load("settings.json", {})
     config = settings.get("autoreply") or {}
     if not bool(config.get("enabled", False)):
@@ -76,6 +69,18 @@ async def main():
 
     state = load("state.json", {})
     replies = state.setdefault("replies", {})
+    jejak = parse_ts(replies.get("_last_run"))
+    if jejak is None or (datetime.now(timezone.utc) - jejak) > timedelta(minutes=55):
+        replies["_last_run"] = datetime.now(timezone.utc).isoformat()
+        save("state.json", state)
+
+    api_id = os.getenv("TG_API_ID")
+    api_hash = os.getenv("TG_API_HASH")
+    session = os.getenv("TG_SESSION")
+    if not (api_id and api_hash and session):
+        print("kredensial belum lengkap:", end=" ")
+        print(f"api_id={bool(api_id)} api_hash={bool(api_hash)} session={bool(session)}")
+        return 1
     started = parse_ts(replies.get("_started_at"))
     if started is None:
         replies["_started_at"] = (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()
@@ -144,9 +149,6 @@ async def main():
     finally:
         await client.disconnect()
 
-    jejak = parse_ts(replies.get("_last_run"))
-    if jejak is None or (datetime.now(timezone.utc) - jejak) > timedelta(minutes=55):
-        replies["_last_run"] = datetime.now(timezone.utc).isoformat()
     save("state.json", state)
     print(f"selesai: {diperiksa} kandidat, {terkirim} dibalas, {dilewati} masih cooldown")
     return 0
