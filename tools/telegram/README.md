@@ -8,16 +8,15 @@ Bot token Telegram **tidak** dipakai di sini. Bot tidak bisa join grup orang dan
 
 1. Bikin akun Telegram baru khusus buat ini. Jangan pakai nomor akun utama.
 2. Buka `my.telegram.org/apps` pakai nomor akun baru itu, bikin app, catat `api_id` dan `api_hash`.
-3. Di komputer sendiri:
+3. Di komputer sendiri, pakai Python 3.11 di venv terpisah. Jangan pakai 3.14 atau 3.15, telethon belum stabil di situ dan pip bawaan 3.14 di mesin ini rusak.
 
    ```
    cd tools/telegram
-   pip install -r requirements.txt
-   export TG_API_ID=... TG_API_HASH=...      # Windows: set TG_API_ID=...
-   python login.py
+   py -3.11 -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-   Masukkan nomor, kode OTP, dan password 2FA kalau ada. Skrip mencetak satu baris session string.
+   Lalu jalankan `login.cmd`. Isi api_id, api_hash, nomor, kode OTP, dan password 2FA kalau ada. Skrip mencetak satu baris session string.
 
 4. Di repo GitHub, set:
 
