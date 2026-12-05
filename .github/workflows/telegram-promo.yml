@@ -2,7 +2,8 @@ name: Telegram promo sender
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    # 01:00, 05:00, 09:00, 13:00 UTC = 08:00, 12:00, 16:00, 20:00 WIB
+    - cron: '0 1,5,9,13 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -55,8 +56,8 @@ jobs:
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
           TG_DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
-          TG_MAX_PER_RUN: '3'
-          TG_DAILY_CAP: '25'
+          TG_MAX_PER_RUN: '2'
+          TG_DAILY_CAP: '8'
           TG_MIN_GAP_DAYS: '2'
         run: python tools/telegram/send.py
 

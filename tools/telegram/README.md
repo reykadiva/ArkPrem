@@ -45,12 +45,24 @@ Target juga bisa ditambah manual di `targets.json`. `enabled: false` bikin satu 
 
 ## cara kerja pengirimnya
 
-- satu target minimal 2 hari sekali, maksimal 3 pesan per run, 25 pesan per hari
+- satu target minimal 2 hari sekali, maksimal 2 pesan per run, 8 pesan per hari
 - template dipilih acak dan tidak diulang sebelum 5 pesan terakhir lewat
 - link otomatis jadi `https://arkprem.web.id/?ref=tg_<username>`, jadi tiap grup punya jejak klik sendiri
 - jeda antar pesan 45 sampai 180 detik, bukan burst
 - `FloodWait` dituruti: tidur sesuai permintaan Telegram, run berhenti, state disimpan
 - grup yang menolak pesan (`ChatWriteForbidden`) ditandai di state, bukan dicoba terus
+
+## kapan jalan
+
+Empat kali sehari, jam 08:00, 12:00, 16:00, dan 20:00 WIB, sama seperti slot scheduler arkprem. Cron di workflow pakai UTC, jadi tertulis `0 1,5,9,13 * * *`.
+
+Tiap run ngirim maksimal 2 pesan, satu target minimal 2 hari sekali. Hitungannya: 4 run x 2 pesan = 8 pesan per hari, dan 16 target butuh 8 pesan per hari supaya semua kebagian sekali tiap 2 hari. Pas.
+
+Kalau target lo nambah jadi 40, siklusnya otomatis melar jadi sekitar sekali per 5 hari per grup, tanpa lo ubah apa pun. Kalau mau lebih cepat, naikkan `TG_MAX_PER_RUN` di workflow, tapi itu juga yang bikin akun lebih cepat kelihatan spam.
+
+GitHub sering telat beberapa menit dari jam yang tertulis. Wajar, jangan dianggap gagal.
+
+Satu hal yang perlu diingat: workflow terjadwal dimatikan GitHub sendiri kalau repo ga ada aktivitas 60 hari. Commit state tiap run sebenarnya bikin repo tetap aktif, jadi ini jarang kejadian. Kalau suatu saat berhenti, buka tab Actions dan aktifkan ulang.
 
 ## tes dulu sebelum nyala
 
