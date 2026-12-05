@@ -25,7 +25,7 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          cat > deploy.lftp <<EOF
+          cat > "$RUNNER_TEMP/deploy.lftp" <<EOF
           set ftp:ssl-allow no
           set ftp:prefer-epsv false
           set ftp:passive-mode true
@@ -66,7 +66,7 @@ jobs:
 
           ok=0
           for attempt in 1 2 3; do
-            if lftp -f deploy.lftp; then ok=1; break; fi
+            if lftp -f "$RUNNER_TEMP/deploy.lftp"; then ok=1; break; fi
             echo "upload percobaan $attempt gagal, ulang 15 detik lagi"
             sleep 15
           done
