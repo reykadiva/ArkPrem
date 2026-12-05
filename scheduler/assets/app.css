@@ -731,3 +731,7 @@ fieldset.field {
 .logbox span.line-err {
     color: #f0a49a;
 }
+
+.logbox span.line-ok {
+    color: #8fd6a8;
+}
