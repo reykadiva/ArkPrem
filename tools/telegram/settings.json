@@ -6,7 +6,7 @@
  "step_per_run": 8,
  "ramp_days": 1,
  "autojoin": true,
- "max_join": 10,
+ "max_join": 20,
  "gap_seconds": [
   40,
   150
