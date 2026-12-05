@@ -555,6 +555,55 @@ function renderHistory(Store $store): void
     render('Riwayat', 'history', (string) ob_get_clean());
 }
 
+function renderXAuth(Store $store, string $clientId, string $redirect, bool $hasPkce): void
+{
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1>Otorisasi X</h1>
+            <p class="muted">Bikin token X baru dari panel. hasilnya langsung kesimpen, ga perlu tempel manual.</p>
+        </div>
+        <a class="btn btn-ghost" href="?r=settings">Balik ke Pengaturan</a>
+    </div>
+
+    <?php if ($clientId === ''): ?>
+        <p class="alert alert-bad" role="alert">Client ID X belum keisi. isi dulu di Pengaturan bagian X, minimal client id dan client secret.</p>
+    <?php else: ?>
+        <section class="card">
+            <h2>1. alamat balik</h2>
+            <p class="muted">harus sama persis dengan Callback URI yang lo daftarin di app X. kalau beda, X bakal nolak di langkah 3.</p>
+            <form method="post">
+                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                <input type="hidden" name="do" value="x-auth-start">
+                <label class="field">
+                    <span class="label">Redirect URI</span>
+                    <input class="input tab" type="url" name="redirect_uri" value="<?= e($redirect) ?>" required>
+                    <span class="hint">kalau app X lo cuma naruh alamat lain, ganti kolom ini biar sama.</span>
+                </label>
+                <button class="btn btn-primary" type="submit">Buka halaman izin X</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>2. balik ke sini</h2>
+            <p class="muted">habis lo klik Setujui di X, browser balik ke alamat di atas. kalau halamannya ga kebuka atau alamatnya beda, salin URL lengkap dari address bar ke kolom ini.</p>
+            <form method="post">
+                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                <input type="hidden" name="do" value="x-auth-finish">
+                <label class="field">
+                    <span class="label">URL balik atau kode otorisasi</span>
+                    <textarea class="input" name="callback" rows="3" placeholder="https://arkprem.web.id/scheduler.php?r=xauth&amp;state=...&amp;code=..."></textarea>
+                </label>
+                <button class="btn" type="submit" <?= $hasPkce ? '' : 'disabled' ?>>Tukar jadi token</button>
+                <span class="hint"><?= $hasPkce ? 'sesi PKCE siap, tinggal tukar.' : 'klik langkah 1 dulu, sesi PKCE belum ada.' ?></span>
+            </form>
+        </section>
+    <?php endif; ?>
+    <?php
+    render('Otorisasi X', 'settings', (string) ob_get_clean());
+}
+
 function renderSettings(Store $store): void
 {
     $threads = $store->channel('threads');
@@ -661,6 +710,7 @@ function renderSettings(Store $store): void
 
             <h2 style="margin-top:18px">OAuth 2.0</h2>
             <p class="muted">Kalau app lo ngasih access token yang panjang plus refresh token, isi di sini. token ini cuma hidup sekitar 2 jam, scheduler memperbaruinya sendiri tiap mau kirim.</p>
+            <p class="muted">refresh token ditolak atau udah mati? bikin yang baru lewat <a href="?r=xauth">halaman otorisasi X</a>, ga perlu terminal.</p>
             <label class="field">
                 <span class="label">OAuth 2.0 access token</span>
                 <textarea class="input" name="x_oauth2_access_token" rows="2"><?= e($x['oauth2_access_token'] ?? '') ?></textarea>

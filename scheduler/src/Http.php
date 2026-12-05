@@ -29,14 +29,24 @@ final class Http
         }
 
         $handle = curl_init($url);
+        $responseHeaders = [];
         curl_setopt_array($handle, [
             CURLOPT_CUSTOMREQUEST => strtoupper($method),
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_TIMEOUT => $this->timeout,
             CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_FOLLOWLOCATION => true,
+            // body POST ga boleh diikutin redirect, curl bakal ngubahnya jadi GET dan body-nya ilang
+            CURLOPT_FOLLOWLOCATION => $body === null,
             CURLOPT_MAXREDIRS => 3,
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$responseHeaders): int {
+                $colon = strpos($line, ':');
+                if ($colon !== false) {
+                    $responseHeaders[strtolower(trim(substr($line, 0, $colon)))] = trim(substr($line, $colon + 1));
+                }
+
+                return strlen($line);
+            },
         ]);
         if ($body !== null) {
             curl_setopt($handle, CURLOPT_POSTFIELDS, $body);
@@ -57,6 +67,7 @@ final class Http
             'status' => $status,
             'body' => (string) $raw,
             'json' => is_array($decoded) ? $decoded : null,
+            'headers' => $responseHeaders,
         ];
     }
 

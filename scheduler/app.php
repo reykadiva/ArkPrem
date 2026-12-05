@@ -140,6 +140,94 @@ if (!$authed && $gate->blocked()) {
     $gate->requireAdmin();
 }
 
+if ($route === 'xauth') {
+    $channelX = $store->channel('x');
+    $clientId = trim((string) ($channelX['oauth2_client_id'] ?? '')) ?: trim((string) ($channelX['consumer_key'] ?? ''));
+    $clientSecret = trim((string) ($channelX['oauth2_client_secret'] ?? ''));
+    $redirect = trim((string) $store->setting('x_redirect_uri', ''))
+        ?: 'https://arkprem.web.id/scheduler.php?r=xauth';
+    $pkce = is_array($_SESSION['x_pkce'] ?? null) ? $_SESSION['x_pkce'] : null;
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!csrf_ok()) {
+            flash('bad', 'form kedaluwarsa, coba lagi');
+            go('xauth');
+        }
+
+        $action = (string) ($_POST['do'] ?? '');
+
+        if ($action === 'x-auth-start') {
+            $redirect = trim((string) ($_POST['redirect_uri'] ?? '')) ?: $redirect;
+            $store->applySettings(['x_redirect_uri' => $redirect]);
+            $store->save();
+            $verifier = X::newVerifier();
+            $_SESSION['x_pkce'] = ['verifier' => $verifier, 'state' => bin2hex(random_bytes(16)), 'at' => time()];
+            header('Location: ' . (new X(new Http()))->authorizeUrl(
+                $clientId,
+                $redirect,
+                (string) $_SESSION['x_pkce']['state'],
+                X::challenge($verifier)
+            ));
+            exit;
+        }
+
+        if ($action === 'x-auth-finish') {
+            $pasted = trim((string) ($_POST['callback'] ?? ''));
+            $query = (string) parse_url($pasted, PHP_URL_QUERY);
+            parse_str($query !== '' ? $query : $pasted, $params);
+            $_GET['code'] = (string) ($params['code'] ?? '');
+            $_GET['state'] = (string) ($params['state'] ?? '');
+            $_GET['error'] = (string) ($params['error'] ?? '');
+        }
+    }
+
+    $code = (string) ($_GET['code'] ?? '');
+    $state = (string) ($_GET['state'] ?? '');
+    $denied = (string) ($_GET['error'] ?? '');
+
+    if ($denied !== '') {
+        flash('bad', 'x nolak otorisasi: ' . $denied);
+        go('xauth');
+    }
+
+    if ($code !== '') {
+        if ($pkce === null) {
+            flash('bad', 'sesi otorisasi ilang, mulai dari langkah 1 lagi');
+            go('xauth');
+        }
+        if ($state !== '' && !hash_equals((string) $pkce['state'], $state)) {
+            flash('bad', 'state ga cocok, mulai dari langkah 1 lagi');
+            go('xauth');
+        }
+
+        try {
+            $token = (new X(new Http(60)))->exchangeCode(
+                $code,
+                (string) $pkce['verifier'],
+                $clientId,
+                $clientSecret,
+                $redirect
+            );
+            $store->applySettings(['channels' => ['x' => [
+                'oauth2_access_token' => $token['access_token'],
+                'oauth2_refresh_token' => $token['refresh_token'],
+                'oauth2_issued_at' => date('c'),
+            ]]]);
+            $store->unblockChannel('x');
+            $store->save();
+            unset($_SESSION['x_pkce']);
+            flash('ok', 'token x baru kesimpen, klik Tes X buat mastiin');
+        } catch (PublishException $e) {
+            $detail = $e->detail === '' ? '' : ': ' . Str::cut($e->detail, 220);
+            flash('bad', $e->getMessage() . $detail);
+        }
+        go('xauth');
+    }
+
+    renderXAuth($store, $clientId, $redirect, $pkce !== null);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['do'] ?? '');
 

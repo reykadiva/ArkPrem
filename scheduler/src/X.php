@@ -5,6 +5,69 @@ final class X
 {
     private const UPLOAD = 'https://upload.twitter.com/1.1/media/upload.json';
     private const TOKEN = 'https://api.x.com/2/oauth2/token';
+    private const AUTHORIZE = 'https://x.com/i/oauth2/authorize';
+
+    public const SCOPES = ['tweet.read', 'tweet.write', 'users.read', 'offline.access'];
+
+    public static function challenge(string $verifier): string
+    {
+        return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    }
+
+    public static function newVerifier(): string
+    {
+        return bin2hex(random_bytes(48));
+    }
+
+    public function authorizeUrl(string $clientId, string $redirectUri, string $state, string $challenge): string
+    {
+        return self::AUTHORIZE . '?' . http_build_query([
+            'response_type' => 'code',
+            'client_id' => $clientId,
+            'redirect_uri' => $redirectUri,
+            'scope' => implode(' ', self::SCOPES),
+            'state' => $state,
+            'code_challenge' => $challenge,
+            'code_challenge_method' => 'S256',
+        ], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /** @return array{access_token:string,refresh_token:string,expires_in:int} */
+    public function exchangeCode(string $code, string $verifier, string $clientId, string $clientSecret, string $redirectUri): array
+    {
+        $headers = ['Content-Type: application/x-www-form-urlencoded'];
+        if ($clientSecret !== '') {
+            $headers[] = 'Authorization: Basic ' . base64_encode(rawurlencode($clientId) . ':' . rawurlencode($clientSecret));
+        }
+
+        $options = [
+            'headers' => $headers,
+            'form' => [
+                'grant_type' => 'authorization_code',
+                'code' => $code,
+                'client_id' => $clientId,
+                'redirect_uri' => $redirectUri,
+                'code_verifier' => $verifier,
+            ],
+        ];
+
+        $response = $this->http->request('POST', self::TOKEN, $options);
+        $location = $response['headers']['location'] ?? '';
+        if ($response['status'] >= 300 && $response['status'] < 400 && $location !== '') {
+            $response = $this->http->request('POST', $location, $options);
+        }
+
+        if ($response['status'] < 200 || $response['status'] >= 300) {
+            $detail = (string) ($response['json']['error_description'] ?? $response['json']['error'] ?? $response['body']);
+            throw new PublishException(PublishException::CREDENTIALS, 'tukar kode otorisasi x ditolak', $detail, $response['status']);
+        }
+
+        return [
+            'access_token' => (string) ($response['json']['access_token'] ?? ''),
+            'refresh_token' => (string) ($response['json']['refresh_token'] ?? ''),
+            'expires_in' => (int) ($response['json']['expires_in'] ?? 0),
+        ];
+    }
 
     public function __construct(
         private Http $http,
@@ -84,14 +147,22 @@ final class X
             $headers[] = 'Authorization: Basic ' . base64_encode(rawurlencode($clientId) . ':' . rawurlencode($clientSecret));
         }
 
-        $response = $this->http->request('POST', self::TOKEN, [
+        $options = [
             'headers' => $headers,
             'form' => [
                 'grant_type' => 'refresh_token',
                 'refresh_token' => $refreshToken,
                 'client_id' => $clientId,
             ],
-        ]);
+        ];
+
+        $response = $this->http->request('POST', self::TOKEN, $options);
+
+        // endpoint token kadang balikin redirect, body form ga ikut kalau dibiarin ngikutin sendiri
+        $location = $response['headers']['location'] ?? '';
+        if ($response['status'] >= 300 && $response['status'] < 400 && $location !== '') {
+            $response = $this->http->request('POST', $location, $options);
+        }
 
         if ($response['status'] < 200 || $response['status'] >= 300) {
             $detail = (string) ($response['json']['error_description'] ?? $response['json']['error'] ?? $response['body']);
