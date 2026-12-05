@@ -1,0 +1,62 @@
+name: Telegram promo sender
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: telegram-promo
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r tools/telegram/requirements.txt
+
+      - name: Cek kill switch
+        id: gate
+        env:
+          TG_ENABLED: ${{ vars.TG_ENABLED }}
+        run: |
+          if [ "$TG_ENABLED" != "1" ]; then
+            echo "run=0" >> "$GITHUB_OUTPUT"
+            echo "TG_ENABLED bukan 1, sender dilewati"
+          else
+            echo "run=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Kirim promo
+        if: steps.gate.outputs.run == '1'
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+          TG_MAX_PER_RUN: '3'
+          TG_DAILY_CAP: '25'
+          TG_MIN_GAP_DAYS: '2'
+        run: python tools/telegram/send.py
+
+      - name: Simpan state
+        if: steps.gate.outputs.run == '1'
+        run: |
+          if git diff --quiet -- tools/telegram/state.json; then
+            echo "state tidak berubah"
+            exit 0
+          fi
+          git config user.name "arkprem-bot"
+          git config user.email "bot@arkprem.web.id"
+          git add tools/telegram/state.json
+          git commit -m "chore(telegram): update state pengiriman promo"
+          git push

@@ -43,6 +43,8 @@ jobs:
             --exclude-glob .github/** \
             --exclude-glob .agents/ \
             --exclude-glob .agents/** \
+            --exclude-glob tools/ \
+            --exclude-glob tools/** \
             --exclude-glob AGENTS.md \
             --exclude-glob skills-lock.json \
             --exclude-glob config.php \

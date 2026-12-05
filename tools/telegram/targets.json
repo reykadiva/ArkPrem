@@ -1,0 +1,21 @@
+{
+  "note": "Username target. Channel akan dikirim ke grup diskusinya kalau ada. enabled=false artinya dilewati. Tambah sendiri lewat discover.py atau edit manual.",
+  "targets": [
+    { "username": "Drakordramakoreasubindo", "enabled": true, "note": "379k subs, film/drakor" },
+    { "username": "dracinsui", "enabled": true, "note": "51k subs, film/drakor" },
+    { "username": "listmoviebyory", "enabled": true, "note": "8k, movie sub indo" },
+    { "username": "westfilmsubindo", "enabled": true, "note": "film barat sub indo" },
+    { "username": "promosigrup", "enabled": true, "note": "8.5k, promosi grup" },
+    { "username": "iklan24jams", "enabled": true, "note": "19k, iklan" },
+    { "username": "lpmroleplay_anime", "enabled": true, "note": "24k, anime" },
+    { "username": "kiwpromotegan", "enabled": true, "note": "12k, promote" },
+    { "username": "iklansukahati", "enabled": true, "note": "721, iklan" },
+    { "username": "promosiceritawattpadindonesia", "enabled": true, "note": "528, wattpad" },
+    { "username": "gmaiklan", "enabled": true, "note": "418, iklan" },
+    { "username": "jualbeliakuninstagram", "enabled": true, "note": "2.4k, fjb akun" },
+    { "username": "secretypedia", "enabled": true, "note": "2.7k, fjb akun" },
+    { "username": "alightmotionpremium", "enabled": true, "note": "335, jual alight motion" },
+    { "username": "infozonakuota", "enabled": true, "note": "462, reseller kuota" },
+    { "username": "tempatpencariakunterhapus", "enabled": true, "note": "1.3k, cari akun" }
+  ]
+}
