@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Kirim satu template promo acak ke sebagian target Telegram.
 
-Dijalankan dari GitHub Actions tiap 30 menit. Setiap run cuma ngirim beberapa
-pesan lalu keluar, jadi tidak butuh proses yang hidup terus.
+Dijalankan dari GitHub Actions empat kali sehari. Setiap run cuma ngirim
+beberapa pesan lalu keluar, jadi tidak butuh proses yang hidup terus.
 
-Aturan yang dipaksa di sini:
+Jumlah pesan per run naik pelan-pelan lewat tangga di state.json: mulai 2,
+naik satu setiap 3 hari tanpa FloodWait, turun satu kalau kena FloodWait.
+
+Aturan lain yang dipaksa di sini:
   - satu target minimal MIN_GAP_DAYS hari sekali
-  - maksimal MAX_PER_RUN pesan per run, DAILY_CAP per hari
   - template tidak diulang sebelum RECENT_WINDOW pesan terakhir
   - jeda acak antar pesan, FloodWait dituruti bukan dilawan
   - kalau kill switch mati, keluar tanpa ngirim apa pun
@@ -25,12 +27,16 @@ from telethon.sessions import StringSession
 from telethon.tl.types import Channel
 
 BASE = Path(__file__).resolve().parent
+IMAGES = BASE / "images"
 SITE = "https://arkprem.web.id"
 
 DRY_RUN = os.getenv("TG_DRY_RUN") == "1"
-MAX_PER_RUN = int(os.getenv("TG_MAX_PER_RUN", "3"))
-DAILY_CAP = int(os.getenv("TG_DAILY_CAP", "25"))
+PER_RUN_CEILING = int(os.getenv("TG_MAX_PER_RUN", "10"))
+DAILY_CEILING = int(os.getenv("TG_DAILY_CAP", "40"))
 MIN_GAP_DAYS = float(os.getenv("TG_MIN_GAP_DAYS", "2"))
+BASE_PER_RUN = 2
+LEVEL_CEILING = 8
+RAMP_DAYS = 3
 RECENT_WINDOW = 5
 GAP_MIN, GAP_MAX = 45, 180
 MAX_WAIT = 300
@@ -56,13 +62,46 @@ def parse_ts(value):
         return None
     try:
         return datetime.fromisoformat(value)
-    except ValueError:
+    except (TypeError, ValueError):
         return None
+
+
+def plan_ramp(state):
+    """Hitung jatah pesan run ini, lalu simpan perubahan tangga ke state."""
+    ramp = state.setdefault("ramp", {"level": 0, "last_bump": utcnow().isoformat(), "floods": 0})
+    ramp.setdefault("level", 0)
+    ramp.setdefault("floods", 0)
+    last_bump = parse_ts(ramp.get("last_bump")) or utcnow()
+
+    if ramp["level"] < LEVEL_CEILING and (utcnow() - last_bump) >= timedelta(days=RAMP_DAYS):
+        if ramp.get("floods", 0) == 0:
+            ramp["level"] += 1
+        ramp["last_bump"] = utcnow().isoformat()
+        ramp["floods"] = 0
+
+    per_run = min(PER_RUN_CEILING, BASE_PER_RUN + int(ramp["level"]))
+    return per_run
+
+
+def note_flood(state):
+    ramp = state.setdefault("ramp", {"level": 0, "last_bump": utcnow().isoformat(), "floods": 0})
+    ramp["level"] = max(0, int(ramp.get("level", 0)) - 1)
+    ramp["floods"] = int(ramp.get("floods", 0)) + 1
+    ramp["last_bump"] = utcnow().isoformat()
 
 
 def pick_template(templates, recent):
     fresh = [t for t in templates if t not in recent] or templates
     return random.choice(fresh)
+
+
+def pick_image():
+    if not IMAGES.is_dir():
+        return None
+    files = sorted(p for p in IMAGES.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"})
+    if not files:
+        return None
+    return random.choice(files)
 
 
 async def resolve_target(client, username):
@@ -77,6 +116,15 @@ async def resolve_target(client, username):
     if isinstance(entity, Channel) and not entity.megagroup:
         return None, "bukan grup"
     return entity, "ok"
+
+
+async def deliver(client, entity, text, image):
+    async with client.action(entity, "typing"):
+        await asyncio.sleep(random.uniform(4, 12))
+    if image is not None:
+        await client.send_file(entity, str(image), caption=text, link_preview=False)
+    else:
+        await client.send_message(entity, text, link_preview=False)
 
 
 async def main():
@@ -94,16 +142,22 @@ async def main():
     if not state.get("enabled", True):
         print("kill switch mati (state.enabled=false), tidak ngirim apa pun")
         return 0
+    if not templates:
+        print("templates.json kosong")
+        return 1
 
     today = utcnow().strftime("%Y-%m-%d")
-    sent_today = state.get("daily", {}).get(today, 0)
-    if sent_today >= DAILY_CAP:
-        print(f"batas harian {DAILY_CAP} sudah kepakai ({sent_today}), berhenti")
+    sent_today = int(state.get("daily", {}).get(today, 0))
+    per_run = plan_ramp(state)
+    daily_ceiling = min(DAILY_CEILING, per_run * 4)
+
+    if sent_today >= daily_ceiling:
+        save("state.json", state)
+        print(f"batas harian {daily_ceiling} sudah kepakai, berhenti")
         return 0
 
-    budget = min(MAX_PER_RUN, DAILY_CAP - sent_today)
+    budget = min(per_run, daily_ceiling - sent_today)
     cutoff = utcnow() - timedelta(days=MIN_GAP_DAYS)
-
     queue = []
     for t in targets:
         if not t.get("enabled", True):
@@ -115,6 +169,7 @@ async def main():
         queue.append(t)
 
     if not queue:
+        save("state.json", state)
         print("tidak ada target yang cooldown-nya lewat")
         return 0
 
@@ -135,8 +190,9 @@ async def main():
         try:
             entity, reason = await resolve_target(client, username)
         except errors.FloodWaitError as e:
-            print(f"floodwait {e.seconds}s saat resolve {username}, berhenti run ini")
+            note_flood(state)
             save("state.json", state)
+            print(f"floodwait {e.seconds}s saat resolve {username}, run berhenti")
             await client.disconnect()
             return 0
         except Exception as e:
@@ -152,20 +208,20 @@ async def main():
 
         text = pick_template(templates, state.get("recent_templates", []))
         text = text.replace("{link}", f"{SITE}/?ref=tg_{username.lower()}")
+        image = pick_image()
 
         if DRY_RUN:
-            print(f"[dry] @{username} -> {text[:70]}...")
+            print(f"[dry] @{username} gambar={image.name if image else 'tidak ada'} teks={text[:60]}...")
             sent += 1
             continue
 
         try:
-            async with client.action(entity, "typing"):
-                await asyncio.sleep(random.uniform(4, 12))
-            await client.send_message(entity, text, link_preview=False)
+            await deliver(client, entity, text, image)
         except errors.FloodWaitError as e:
+            note_flood(state)
+            save("state.json", state)
             wait = min(e.seconds, MAX_WAIT)
             print(f"floodwait {e.seconds}s di @{username}, tidur {wait}s lalu berhenti")
-            save("state.json", state)
             await asyncio.sleep(wait)
             await client.disconnect()
             return 0
@@ -198,7 +254,7 @@ async def main():
     state.setdefault("daily", {})[today] = sent_today + sent
     save("state.json", state)
     await client.disconnect()
-    print(f"selesai, {sent} pesan terkirim")
+    print(f"selesai, {sent} pesan terkirim, jatah run berikutnya {min(PER_RUN_CEILING, BASE_PER_RUN + int(state['ramp']['level']))}")
     return 0
 
 

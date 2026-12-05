@@ -1,5 +1,10 @@
 {
   "enabled": true,
+  "ramp": {
+    "level": 0,
+    "last_bump": "",
+    "floods": 0
+  },
   "recent_templates": [],
   "daily": {},
   "targets": {}

@@ -367,8 +367,156 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash($result['ok'] ? 'ok' : 'bad', $result['info']);
                 go('settings');
 
-            case 'settings-save':
-                $patch = [
+            case 'tg-settings-save':
+                $store->applySettings([
+                    'tg_repo' => trim((string) ($_POST['tg_repo'] ?? '')) ?: 'reykadiva/ArkPrem',
+                    'tg_branch' => trim((string) ($_POST['tg_branch'] ?? '')) ?: 'main',
+                ]);
+                $token = trim((string) ($_POST['tg_gh_token'] ?? ''));
+                if ($token !== '') {
+                    $store->applySettings(['tg_gh_token' => $token]);
+                }
+                $store->save();
+                $cloud = TgCloud::fromStore($store);
+                $probe = $cloud->configured() ? $cloud->get('tools/telegram/targets.json') : null;
+                flash(
+                    $probe !== null ? 'ok' : 'bad',
+                    $probe !== null ? 'koneksi github jalan, targets.json kebaca' : 'belum bisa baca repo, cek token dan nama repo'
+                );
+                go('telegram');
+
+            case 'tg-templates-save':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $texts = [];
+                foreach ((array) ($_POST['tpl'] ?? []) as $row) {
+                    $text = trim(str_replace("\r", '', (string) $row));
+                    if ($text !== '') {
+                        $texts[] = $text;
+                    }
+                }
+                if (count($texts) === 0) {
+                    flash('bad', 'semua template kosong, ga ada yang disimpan');
+                    go('telegram');
+                }
+                $payload = json_encode([
+                    'version' => 2,
+                    'note' => 'Template promo arkprem. {link} diganti otomatis jadi https://arkprem.web.id/?ref=tg_<username>.',
+                    'templates' => $texts,
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $ok = $cloud->put('tools/telegram/templates.json', $payload . "\n", 'chore(telegram): update template dari panel admin');
+                flash($ok ? 'ok' : 'bad', $ok ? count($texts) . ' template disimpan, run berikutnya langsung pakai' : 'gagal commit ke github, cek token');
+                go('telegram');
+
+            case 'tg-targets-save':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $current = $cloud->get('tools/telegram/targets.json');
+                if ($current === null) {
+                    flash('bad', 'targets.json ga kebaca dari repo');
+                    go('telegram');
+                }
+                $data = json_decode($current['content'], true);
+                $rows = is_array($data['targets'] ?? null) ? $data['targets'] : [];
+                $keepOn = (array) ($_POST['on'] ?? []);
+                $drop = (array) ($_POST['del'] ?? []);
+                $out = [];
+                $deleted = 0;
+                foreach ($rows as $row) {
+                    $name = (string) ($row['username'] ?? '');
+                    if ($name === '' || isset($drop[$name])) {
+                        if ($name !== '') {
+                            $deleted++;
+                        }
+                        continue;
+                    }
+                    $row['enabled'] = isset($keepOn[$name]);
+                    $out[] = $row;
+                }
+                $known = [];
+                foreach ($out as $row) {
+                    $known[strtolower((string) $row['username'])] = true;
+                }
+                $added = 0;
+                foreach (preg_split('/[\s,]+/', (string) ($_POST['new_targets'] ?? '')) ?: [] as $name) {
+                    $name = ltrim(trim($name), '@');
+                    if ($name === '' || !preg_match('/^[A-Za-z0-9_]{4,32}$/', $name)) {
+                        continue;
+                    }
+                    if (isset($known[strtolower($name)])) {
+                        continue;
+                    }
+                    $known[strtolower($name)] = true;
+                    $out[] = ['username' => $name, 'enabled' => true, 'note' => 'tambah manual dari panel'];
+                    $added++;
+                }
+                $payload = json_encode([
+                    'note' => 'Username target. Channel dikirim ke grup diskusinya kalau ada. enabled=false artinya dilewati.',
+                    'targets' => $out,
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $ok = $cloud->put('tools/telegram/targets.json', $payload . "\n", 'chore(telegram): update daftar target dari panel admin');
+                $msg = $ok
+                    ? count($out) . ' target tersimpan (' . $added . ' baru, ' . $deleted . ' dihapus)'
+                    : 'gagal commit ke github';
+                flash($ok ? 'ok' : 'bad', $msg);
+                go('telegram');
+
+            case 'tg-image-upload':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $file = $_FILES['tg_image'] ?? null;
+                if (!is_array($file) || ($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
+                    flash('bad', 'ga ada file yang kekirim');
+                    go('telegram');
+                }
+                if ((int) ($file['size'] ?? 0) > 4 * 1024 * 1024) {
+                    flash('bad', 'gambar lebih dari 4MB, perkecil dulu');
+                    go('telegram');
+                }
+                $info = @getimagesize((string) $file['tmp_name']);
+                $ext = match (is_array($info) ? (int) $info[2] : 0) {
+                    IMAGETYPE_PNG => 'png',
+                    IMAGETYPE_JPEG => 'jpg',
+                    IMAGETYPE_WEBP => 'webp',
+                    default => '',
+                };
+                if ($ext === '') {
+                    flash('bad', 'format gambar harus png, jpg, atau webp');
+                    go('telegram');
+                }
+                $name = 'promo-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
+                $binary = (string) @file_get_contents((string) $file['tmp_name']);
+                $ok = $cloud->put('tools/telegram/images/' . $name, $binary, 'chore(telegram): tambah gambar promo dari panel');
+                flash($ok ? 'ok' : 'bad', $ok ? 'gambar masuk repo: ' . $name : 'gagal upload gambar ke github');
+                go('telegram');
+
+            case 'tg-state-toggle':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $current = $cloud->get('tools/telegram/state.json');
+                $state = $current !== null ? json_decode($current['content'], true) : null;
+                if (!is_array($state)) {
+                    $state = ['enabled' => true, 'recent_templates' => [], 'daily' => [], 'targets' => []];
+                }
+                $state['enabled'] = !($state['enabled'] ?? true);
+                $payload = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $ok = $cloud->put('tools/telegram/state.json', $payload . "\n", 'chore(telegram): ' . ((bool) $state['enabled'] ? 'nyalakan' : 'matikan') . ' pengirim dari panel');
+                flash($ok ? 'ok' : 'bad', $ok ? ((bool) $state['enabled'] ? 'pengirim dinyalakan' : 'pengirim dimatikan') : 'gagal commit ke github');
+                go('telegram');
+
+            case 'settings-save':                $patch = [
                     'timezone' => (string) ($_POST['timezone'] ?? 'Asia/Jakarta'),
                     'grace_minutes' => max(5, min(720, (int) ($_POST['grace_minutes'] ?? 90))),
                     'base_url' => rtrim(trim((string) ($_POST['base_url'] ?? '')), '/'),
@@ -547,6 +695,9 @@ if (!$authed) {
 switch ($route) {
     case 'templates':
         renderTemplates($store);
+        break;
+    case 'telegram':
+        renderTelegram($store);
         break;
     case 'editor':
         $id = (string) ($_GET['id'] ?? '');

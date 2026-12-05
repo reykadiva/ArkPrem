@@ -8,6 +8,7 @@ final class Store
     /** nilai yang disimpan terenkripsi di store.json */
     private const SECRETS = [
         'telegram_bot_token',
+        'tg_gh_token',
         'channels.threads.access_token',
         'channels.x.consumer_key',
         'channels.x.consumer_secret',

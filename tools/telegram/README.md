@@ -32,6 +32,20 @@ Bot token Telegram **tidak** dipakai di sini. Bot tidak bisa join grup orang dan
 
 Session string dan OTP **jangan pernah** masuk repo atau chat. `tools/` sudah dikecualikan dari deploy FTP, jadi isinya tidak pernah nyampe ke public_html.
 
+## atur dari panel admin
+
+Login ke admin, buka Scheduler, tab **Telegram**. Semua yang lo atur di situ di-commit ke repo lewat GitHub API, jadi run berikutnya langsung pakai isi baru tanpa deploy.
+
+Yang bisa diatur:
+
+- koneksi: nama repo, branch, dan token GitHub. Token butuh fine-grained, scope Contents read and write, cuma untuk repo ini. Disimpan terenkripsi di store.json dan tidak pernah ditampilkan lagi.
+- status dan tombol nyala atau mati pengirim
+- 15 kotak template, plus kotak tambahan kalau isinya lebih dari 15
+- upload gambar promo, tiap grup dapat gambar acak
+- daftar grup: centang aktif, centang hapus, dan tambah username baru
+
+Panel butuh token karena server ini tidak menyimpan salinan file userbot. `tools/` sengaja dikecualikan dari deploy FTP, jadi satu-satunya sumber kebenaran tetap repo.
+
 ## nambah target
 
 ```
@@ -45,20 +59,32 @@ Target juga bisa ditambah manual di `targets.json`. `enabled: false` bikin satu 
 
 ## cara kerja pengirimnya
 
-- satu target minimal 2 hari sekali, maksimal 2 pesan per run, 8 pesan per hari
+- satu target minimal 2 hari sekali, jumlah per run ikut tangga di bawah
 - template dipilih acak dan tidak diulang sebelum 5 pesan terakhir lewat
+- kalau ada gambar di `images/`, tiap grup dapat gambar acak. kalau kosong, jalan pakai teks
 - link otomatis jadi `https://arkprem.web.id/?ref=tg_<username>`, jadi tiap grup punya jejak klik sendiri
 - jeda antar pesan 45 sampai 180 detik, bukan burst
 - `FloodWait` dituruti: tidur sesuai permintaan Telegram, run berhenti, state disimpan
 - grup yang menolak pesan (`ChatWriteForbidden`) ditandai di state, bukan dicoba terus
 
+## tangga pengiriman
+
+Jumlah pesan per run tidak tetap. Mulai dari 2, naik satu setiap 3 hari tanpa FloodWait, turun satu setiap kena FloodWait. Plafonnya 10 per run, artinya maksimal 40 pesan sehari.
+
+| level | per run | per hari | 82 target selesai dalam |
+|---|---|---|---|
+| 0 | 2 | 8 | sekitar 20 hari |
+| 2 | 4 | 16 | sekitar 10 hari |
+| 4 | 6 | 24 | sekitar 7 hari |
+| 8 | 10 | 40 | sekitar 4 hari |
+
+Tangga ini sengaja pelan. Akun baru yang nembak 40 grup dalam semenit hampir pasti kena batasi, dan begitu kena, semua target hilang sekaligus. Plafon bisa diubah lewat `TG_MAX_PER_RUN` dan `TG_DAILY_CAP` di workflow.
+
 ## kapan jalan
 
 Empat kali sehari, jam 08:00, 12:00, 16:00, dan 20:00 WIB, sama seperti slot scheduler arkprem. Cron di workflow pakai UTC, jadi tertulis `0 1,5,9,13 * * *`.
 
-Tiap run ngirim maksimal 2 pesan, satu target minimal 2 hari sekali. Hitungannya: 4 run x 2 pesan = 8 pesan per hari, dan 16 target butuh 8 pesan per hari supaya semua kebagian sekali tiap 2 hari. Pas.
-
-Kalau target lo nambah jadi 40, siklusnya otomatis melar jadi sekitar sekali per 5 hari per grup, tanpa lo ubah apa pun. Kalau mau lebih cepat, naikkan `TG_MAX_PER_RUN` di workflow, tapi itu juga yang bikin akun lebih cepat kelihatan spam.
+Jatah per run diatur tangga di atas. Dengan 82 target, level 0 butuh sekitar 20 hari buat nyentuh semua grup sekali, dan makin cepat seiring level naik. Kalau lo mau lebih cepat sekarang juga, naikkan `TG_MAX_PER_RUN`, tapi risikonya ikut naik.
 
 GitHub sering telat beberapa menit dari jam yang tertulis. Wajar, jangan dianggap gagal.
 
@@ -88,6 +114,7 @@ Pengaman yang sudah dipasang: 15 template berbeda, cooldown per grup, batas hari
 
 | file | isi |
 |---|---|
+| `images/` | gambar promo, dipakai acak per grup. upload lewat panel |
 | `templates.json` | 15 teks promo, token `{link}` diganti otomatis |
 | `targets.json` | daftar username target dan status enabled |
 | `state.json` | cooldown per target, hitungan harian, riwayat template. Di-commit balik oleh workflow |

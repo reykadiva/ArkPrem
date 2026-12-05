@@ -23,6 +23,7 @@ function render(string $title, string $active, string $content, bool $bare = fal
     $nav = [
         'dashboard' => 'Dasbor',
         'templates' => 'Template',
+        'telegram' => 'Telegram',
         'history' => 'Riwayat',
         'logs' => 'Log',
         'settings' => 'Pengaturan',
@@ -932,4 +933,222 @@ function renderLogs(): void
     <?php endif; ?>
     <?php
     render('Log', 'logs', (string) ob_get_clean());
+}
+
+function renderTelegram(Store $store): void
+{
+    $cloud = TgCloud::fromStore($store);
+    $repo = (string) $store->setting('tg_repo', 'reykadiva/ArkPrem');
+    $branch = (string) $store->setting('tg_branch', 'main');
+    $hasToken = (string) $store->setting('tg_gh_token', '') !== '';
+
+    $templates = [];
+    $targets = [];
+    $state = [];
+    $images = [];
+    $error = '';
+    $loaded = false;
+
+    if (!$cloud->configured()) {
+        $error = 'token github belum diisi, jadi panel ini belum bisa baca atau nulis apa pun.';
+    } else {
+        $tplFile = $cloud->get('tools/telegram/templates.json');
+        $tgtFile = $cloud->get('tools/telegram/targets.json');
+        if ($tplFile === null || $tgtFile === null) {
+            $error = 'repo kebaca tapi file userbot ga ketemu. cek nama repo dan branch di bawah.';
+        } else {
+            $loaded = true;
+            $tplJson = json_decode($tplFile['content'], true);
+            $tgtJson = json_decode($tgtFile['content'], true);
+            $templates = is_array($tplJson['templates'] ?? null) ? $tplJson['templates'] : [];
+            $targets = is_array($tgtJson['targets'] ?? null) ? $tgtJson['targets'] : [];
+            $stFile = $cloud->get('tools/telegram/state.json');
+            if ($stFile !== null) {
+                $state = json_decode($stFile['content'], true) ?: [];
+            }
+            $images = $cloud->listDir('tools/telegram/images');
+        }
+    }
+
+    $enabled = (bool) ($state['enabled'] ?? true);
+    $today = gmdate('Y-m-d');
+    $sentToday = (int) ($state['daily'][$today] ?? 0);
+    $ramp = is_array($state['ramp'] ?? null) ? $state['ramp'] : [];
+    $perRun = (int) ($ramp['per_run'] ?? 2);
+    $rampLevel = (int) ($ramp['level'] ?? 0);
+    $activeTargets = 0;
+    foreach ($targets as $row) {
+        if (!empty($row['enabled'])) {
+            $activeTargets++;
+        }
+    }
+    $cycle = $activeTargets > 0 ? (int) ceil($activeTargets / max(1, $perRun * 4)) : 0;
+
+    ob_start();
+    ?>
+    <div class="page-head">
+        <div>
+            <h1>Telegram</h1>
+            <p class="muted">Pengirim promo jalan di GitHub Actions, bukan di server ini. Panel ini cuma ngedit file dan nge-commit-nya ke repo.</p>
+        </div>
+        <a class="btn btn-ghost" href="?r=telegram">Muat ulang</a>
+    </div>
+
+    <?php if ($error !== ''): ?>
+        <p class="alert alert-bad" role="alert"><?= e($error) ?></p>
+    <?php endif; ?>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Status pengirim</h2>
+            <span class="muted tab"><?= $enabled ? 'nyala' : 'mati' ?></span>
+        </div>
+        <?php if ($loaded): ?>
+            <div class="field-row">
+                <div class="field">
+                    <span class="label">Target aktif</span>
+                    <p><?= $activeTargets ?> dari <?= count($targets) ?> grup</p>
+                    <span class="hint">yang enabled dan cooldown-nya lewat aja yang dikirimi.</span>
+                </div>
+                <div class="field">
+                    <span class="label">Per run sekarang</span>
+                    <p><?= $perRun ?> pesan, tangga level <?= $rampLevel ?></p>
+                    <span class="hint">4 run sehari: 08:00, 12:00, 16:00, 20:00 WIB.</span>
+                </div>
+                <div class="field">
+                    <span class="label">Siklus penuh</span>
+                    <p><?= $cycle === 0 ? 'belum ada target aktif' : 'sekitar ' . $cycle . ' hari' ?></p>
+                    <span class="hint">perkiraan waktu sampai semua grup kebagian sekali.</span>
+                </div>
+                <div class="field">
+                    <span class="label">Terkirim hari ini</span>
+                    <p><?= $sentToday ?> pesan</p>
+                </div>
+            </div>
+            <form method="post">
+                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                <input type="hidden" name="do" value="tg-state-toggle">
+                <button type="submit" class="btn <?= $enabled ? 'btn-ghost' : '' ?>"><?= $enabled ? 'Matikan pengirim' : 'Nyalakan pengirim' ?></button>
+            </form>
+        <?php else: ?>
+            <p class="empty">Belum bisa baca status. Simpan koneksi GitHub dulu di bawah.</p>
+        <?php endif; ?>
+    </section>
+
+    <section class="card">
+        <h2>Koneksi GitHub</h2>
+        <form method="post">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="tg-settings-save">
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Repo</span>
+                    <input class="input" name="tg_repo" value="<?= e($repo) ?>" placeholder="reykadiva/ArkPrem">
+                </label>
+                <label class="field">
+                    <span class="label">Branch</span>
+                    <input class="input tab" name="tg_branch" value="<?= e($branch) ?>" placeholder="main">
+                </label>
+            </div>
+            <label class="field">
+                <span class="label">Token GitHub</span>
+                <input class="input" type="password" name="tg_gh_token" value="" placeholder="<?= $hasToken ? 'sudah tersimpan, isi kalau mau ganti' : 'ghp_...' ?>">
+                <span class="hint">fine-grained token, scope Contents read and write, cuma buat repo ini. disimpan terenkripsi, ga pernah ditampilin lagi.</span>
+            </label>
+            <button type="submit" class="btn">Simpan koneksi</button>
+        </form>
+    </section>
+
+    <?php if ($loaded): ?>
+    <section class="card">
+        <div class="card-head">
+            <h2>Template promo</h2>
+            <span class="muted tab"><?= count($templates) ?> teks</span>
+        </div>
+        <p class="muted">Token <code>{link}</code> diganti otomatis jadi link dengan ref per grup. Satu teks per kotak, baris kosong diabaikan.</p>
+        <form method="post">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="tg-templates-save">
+            <?php for ($i = 0; $i < 15; $i++): ?>
+                <label class="field">
+                    <span class="label">Teks <?= $i + 1 ?></span>
+                    <textarea class="input" name="tpl[]" rows="3"><?= e((string) ($templates[$i] ?? '')) ?></textarea>
+                </label>
+            <?php endfor; ?>
+            <?php foreach (array_slice($templates, 15) as $extra): ?>
+                <label class="field">
+                    <span class="label">Teks tambahan</span>
+                    <textarea class="input" name="tpl[]" rows="3"><?= e((string) $extra) ?></textarea>
+                </label>
+            <?php endforeach; ?>
+            <button type="submit" class="btn">Simpan template</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Gambar</h2>
+            <span class="muted tab"><?= count($images) ?> file</span>
+        </div>
+        <?php if ($images === []): ?>
+            <p class="empty">Belum ada gambar. Pengirim jalan pakai teks doang sampai lo upload satu.</p>
+        <?php else: ?>
+            <p class="muted"><?= e(implode(', ', array_slice($images, 0, 8))) ?><?= count($images) > 8 ? ', dan ' . (count($images) - 8) . ' lainnya' : '' ?></p>
+        <?php endif; ?>
+        <form method="post" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="tg-image-upload">
+            <label class="field">
+                <span class="label">Tambah gambar</span>
+                <input class="input" type="file" name="tg_image" accept="image/png,image/jpeg,image/webp">
+                <span class="hint">png, jpg, atau webp, maksimal 4MB. tiap grup dapat gambar acak dari daftar ini.</span>
+            </label>
+            <button type="submit" class="btn">Upload</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Daftar grup</h2>
+            <span class="muted tab"><?= count($targets) ?> tersimpan</span>
+        </div>
+        <p class="muted">Centang aktif buat ikut dikirimi. Centang hapus buat buang grup yang mati atau nolak promo. Dua-duanya baru berlaku setelah disimpan.</p>
+        <form method="post">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="tg-targets-save">
+            <div class="scroll-x">
+                <table class="table">
+                    <thead>
+                        <tr><th>aktif</th><th>hapus</th><th>username</th><th>catatan</th><th>terakhir kirim</th></tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($targets as $row):
+                        $name = (string) ($row['username'] ?? '');
+                        if ($name === '') {
+                            continue;
+                        }
+                        $meta = is_array($state['targets'][$name] ?? null) ? $state['targets'][$name] : [];
+                        ?>
+                        <tr>
+                            <td><input type="checkbox" name="on[<?= e($name) ?>]" value="1" <?= !empty($row['enabled']) ? 'checked' : '' ?>></td>
+                            <td><input type="checkbox" name="del[<?= e($name) ?>]" value="1"></td>
+                            <td><code><?= e($name) ?></code></td>
+                            <td class="muted"><?= e((string) ($row['note'] ?? '')) ?><?= !empty($meta['skip_reason']) ? ' / ' . e((string) $meta['skip_reason']) : '' ?></td>
+                            <td class="muted"><?= e((string) ($meta['last_sent'] ?? '-')) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <label class="field">
+                <span class="label">Tambah grup baru</span>
+                <textarea class="input" name="new_targets" rows="3" placeholder="@namagrup atau namagrup, satu per baris atau pisah koma"></textarea>
+                <span class="hint">username doang, tanpa https://t.me/. yang baru masuk langsung aktif.</span>
+            </label>
+            <button type="submit" class="btn">Simpan daftar grup</button>
+        </form>
+    </section>
+    <?php endif; ?>
+    <?php
+    render('Telegram', 'telegram', (string) ob_get_clean());
 }
