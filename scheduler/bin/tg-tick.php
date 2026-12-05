@@ -21,6 +21,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 $store = new Store();
+date_default_timezone_set((string) $store->setting('timezone', 'Asia/Jakarta'));
 $token = trim((string) $store->setting('tg_gh_token', ''));
 $repo = trim((string) $store->setting('tg_repo', 'reykadiva/ArkPrem'));
 $branch = trim((string) $store->setting('tg_branch', 'main')) ?: 'main';
