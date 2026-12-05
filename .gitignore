@@ -21,3 +21,6 @@ skills-lock.json
 
 # root .htaccess dikelola cPanel dan cuma ada di server
 /\.htaccess
+
+__pycache__/
+*.pyc
