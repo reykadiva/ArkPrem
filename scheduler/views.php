@@ -701,6 +701,27 @@ function logTail(string $path, int $max): array
     return array_slice($lines, -$max);
 }
 
+function logInfo(string $name): array
+{
+    $map = [
+        'tg-tick.log' => ['pemicu cron', 'Panggilan dari cron cPanel ke GitHub. Baris "dipicu 204" artinya workflow mulai jalan.'],
+        'cron-calls.log' => ['panggilan cron', 'Bukti cron server memanggil cron_depo tiap menit, termasuk jenis SAPI-nya (cli atau web).'],
+        'fatal.log' => ['error fatal', 'PHP berhenti mendadak. Kosong berarti tidak ada yang rusak.'],
+        'cron.log' => ['output cron', 'Keluaran skrip cron lama: kirim promo, backup, dan refresh token.'],
+    ];
+    if (isset($map[$name])) {
+        return $map[$name];
+    }
+    if (str_starts_with($name, 'post-')) {
+        return ['kiriman promo', 'Hasil tiap percobaan kirim ke Threads. Satu baris per kejadian, urut per bulan.'];
+    }
+    if (str_starts_with($name, 'panel-')) {
+        return ['panel admin', 'Aksi dari halaman panel: simpan setelan, tes koneksi, sinkron katalog.'];
+    }
+
+    return [preg_replace('/\.log$/', '', $name), 'Log lain di folder storage/logs.'];
+}
+
 function renderLogs(): void
 {
     $dir = APP_ROOT . '/storage/logs';
@@ -714,18 +735,19 @@ function renderLogs(): void
     }
     $errorsOnly = (string) ($_GET['err'] ?? '') === '1';
 
-    $lines = $selected === '' ? [] : logTail($dir . '/' . $selected, 400);
+    $lines = $selected === '' ? [] : array_reverse(logTail($dir . '/' . $selected, 400));
     if ($errorsOnly) {
         $lines = array_values(array_filter($lines, static fn (string $line): bool =>
             stripos($line, 'ERROR') !== false || stripos($line, 'gagal') !== false || stripos($line, 'WARN') !== false));
     }
+    [$label, $desc] = logInfo($selected);
 
     ob_start();
     ?>
     <div class="page-head">
         <div>
             <h1>Log</h1>
-            <p class="muted">log ditulis cuma kalau ada yang dikirim, gagal, atau error. kosong berarti sepi.</p>
+            <p class="muted">Tiap file di bawah ini punya tugas sendiri. Baris terbaru selalu di paling atas.</p>
         </div>
         <a class="btn btn-ghost" href="?r=logs&amp;f=<?= e($selected) ?><?= $errorsOnly ? '&amp;err=1' : '' ?>">Muat ulang</a>
     </div>
@@ -735,32 +757,59 @@ function renderLogs(): void
             <p class="empty">Belum ada file log. cron belum pernah nulis apa pun, atau belum pernah ada kejadian.</p>
         </section>
     <?php else: ?>
-        <div class="tabbar">
-            <?php foreach ($names as $name): ?>
-                <a class="tab" href="?r=logs&amp;f=<?= e($name) ?><?= $errorsOnly ? '&amp;err=1' : '' ?>" <?= $name === $selected ? 'aria-current="page"' : '' ?>><?= e($name) ?></a>
-            <?php endforeach; ?>
-            <a class="tab <?= $errorsOnly ? 'on' : '' ?>" href="?r=logs&amp;f=<?= e($selected) ?><?= $errorsOnly ? '' : '&amp;err=1' ?>">
-                <?= $errorsOnly ? 'semua baris' : 'hanya masalah' ?>
-            </a>
-        </div>
+        <section class="card">
+            <div class="card-head">
+                <h2>Isi folder log</h2>
+                <span class="muted tab"><?= count($names) ?> file</span>
+            </div>
+            <div class="scroll-x">
+                <table class="table">
+                    <thead><tr><th>nama</th><th>isinya apa</th><th>terakhir ditulis</th><th>ukuran</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($files as $file):
+                        $name = basename($file);
+                        [$rowLabel, $rowDesc] = logInfo($name);
+                        $size = (int) filesize($file);
+                        ?>
+                        <tr>
+                            <td>
+                                <a href="?r=logs&amp;f=<?= e($name) ?>"><?= e($rowLabel) ?></a>
+                                <span class="muted tab"><?= e($name) ?></span>
+                            </td>
+                            <td class="muted"><?= e($rowDesc) ?></td>
+                            <td class="muted"><?= e(ago(date('c', (int) filemtime($file)))) ?></td>
+                            <td class="muted tab"><?= $size >= 1024 ? round($size / 1024, 1) . ' KB' : $size . ' B' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
         <section class="card">
             <div class="card-head">
-                <h2><?= e($selected) ?></h2>
-                <span class="muted tab"><?= count($lines) ?> baris terakhir, <?= e(ago(date('c', (int) filemtime($dir . '/' . $selected)))) ?></span>
+                <h2><?= e($label) ?></h2>
+                <span class="muted tab"><?= e($selected) ?>, <?= count($lines) ?> baris, terbaru di atas</span>
+            </div>
+            <p class="muted"><?= e($desc) ?></p>
+            <div class="tabbar">
+                <a class="tab <?= $errorsOnly ? '' : 'on' ?>" href="?r=logs&amp;f=<?= e($selected) ?>">semua baris</a>
+                <a class="tab <?= $errorsOnly ? 'on' : '' ?>" href="?r=logs&amp;f=<?= e($selected) ?>&amp;err=1">hanya masalah</a>
             </div>
             <?php if ($lines === []): ?>
-                <p class="empty">File ini kosong. normal, artinya ga ada kejadian yang perlu dicatat.</p>
+                <p class="empty">Kosong. Kalau file ini memang mencatat masalah, kosong berarti aman.</p>
             <?php else: ?>
                 <pre class="logbox"><?php foreach ($lines as $line):
                     $bad = stripos($line, 'ERROR') !== false || stripos($line, 'gagal') !== false;
-                    ?><span class="<?= $bad ? 'line-err' : '' ?>"><?= e($line) ?></span><?php echo "\n"; endforeach; ?></pre>
+                    $ok = str_contains($line, 'dipicu 204') || stripos($line, 'sukses') !== false || str_contains($line, 'terkirim');
+                    ?><span class="<?= $bad ? 'line-err' : ($ok ? 'line-ok' : '') ?>"><?= e($line) ?></span><?php echo "\n"; endforeach; ?></pre>
             <?php endif; ?>
         </section>
     <?php endif; ?>
     <?php
     render('Log', 'logs', (string) ob_get_clean());
 }
+
 
 function renderTelegram(Store $store): void
 {
