@@ -997,7 +997,7 @@ function renderTelegram(Store $store): void
                         <tr><th>aktif</th><th>hapus</th><th>username</th><th>catatan</th><th>terakhir kirim</th></tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($targets as $row):
+                    <?php foreach ($targets as $index => $row):
                         $name = (string) ($row['username'] ?? '');
                         if ($name === '') {
                             continue;
@@ -1005,8 +1005,8 @@ function renderTelegram(Store $store): void
                         $meta = is_array($state['targets'][$name] ?? null) ? $state['targets'][$name] : [];
                         ?>
                         <tr>
-                            <td><input type="checkbox" name="on[<?= e($name) ?>]" value="1" <?= !empty($row['enabled']) ? 'checked' : '' ?>></td>
-                            <td><input type="checkbox" name="del[<?= e($name) ?>]" value="1"></td>
+                            <td><input type="checkbox" name="on[<?= (int) $index ?>]" value="1" <?= !empty($row['enabled']) ? 'checked' : '' ?>></td>
+                            <td><input type="checkbox" name="del[<?= (int) $index ?>]" value="1"></td>
                             <td><code><?= e($name) ?></code></td>
                             <td class="muted"><?= e((string) ($row['note'] ?? '')) ?><?= !empty($meta['skip_reason']) ? ' / ' . e((string) $meta['skip_reason']) : '' ?></td>
                             <td class="muted"><?= e((string) ($meta['last_sent'] ?? '-')) ?></td>

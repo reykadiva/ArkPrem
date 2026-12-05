@@ -339,15 +339,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $drop = (array) ($_POST['del'] ?? []);
                 $out = [];
                 $deleted = 0;
-                foreach ($rows as $row) {
+                foreach ($rows as $index => $row) {
                     $name = (string) ($row['username'] ?? '');
-                    if ($name === '' || isset($drop[$name])) {
-                        if ($name !== '') {
-                            $deleted++;
-                        }
+                    if ($name === '') {
                         continue;
                     }
-                    $row['enabled'] = isset($keepOn[$name]);
+                    if (isset($drop[$index])) {
+                        $deleted++;
+                        continue;
+                    }
+                    $row['enabled'] = isset($keepOn[$index]);
                     $out[] = $row;
                 }
                 $known = [];
