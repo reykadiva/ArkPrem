@@ -7,7 +7,128 @@
  },
  "recent_templates": [],
  "daily": {},
- "targets": {},
+ "targets": {
+  "Drakordramakoreasubindo": {
+   "checked_at": "2026-12-06T04:24:42.788634+07:00"
+  },
+  "moolight02": {
+   "checked_at": "2026-12-06T04:24:43.970051+07:00"
+  },
+  "promosigrup": {
+   "checked_at": "2026-12-06T04:24:45.150911+07:00"
+  },
+  "nongkipromote": {
+   "checked_at": "2026-12-06T04:24:45.874411+07:00"
+  },
+  "lpmroleplay_anime": {
+   "checked_at": "2026-12-06T04:24:47.061984+07:00"
+  },
+  "dracinsui": {
+   "checked_at": "2026-12-06T04:24:48.250656+07:00"
+  },
+  "iklan24jams": {
+   "checked_at": "2026-12-06T04:24:49.432022+07:00"
+  },
+  "resellerhijabbyaida": {
+   "checked_at": "2026-12-06T04:24:50.155275+07:00"
+  },
+  "rumahsewakuantan": {
+   "checked_at": "2026-12-06T04:24:50.879100+07:00"
+  },
+  "jualbeliakunpubgm": {
+   "checked_at": "2026-12-06T04:24:51.602707+07:00"
+  },
+  "jualbeliakuninstagram": {
+   "checked_at": "2026-12-06T04:24:52.325998+07:00"
+  },
+  "iklanshopee": {
+   "checked_at": "2026-12-06T04:24:53.050469+07:00"
+  },
+  "iklanusahaanda": {
+   "checked_at": "2026-12-06T04:24:53.780796+07:00"
+  },
+  "iklan_aje": {
+   "checked_at": "2026-12-06T04:24:54.505094+07:00"
+  },
+  "jualbeliakunfreefire": {
+   "checked_at": "2026-12-06T04:24:55.227592+07:00"
+  },
+  "kiwpromotegan": {
+   "checked_at": "2026-12-06T04:24:55.951768+07:00"
+  },
+  "qe_promotelink": {
+   "checked_at": "2026-12-06T04:24:57.136694+07:00"
+  },
+  "grosirhijabflow": {
+   "checked_at": "2026-12-06T04:24:57.859699+07:00"
+  },
+  "iklansukahati": {
+   "checked_at": "2026-12-06T04:24:58.582942+07:00"
+  },
+  "promosiceritawattpadindonesia": {
+   "checked_at": "2026-12-06T04:24:59.310039+07:00"
+  },
+  "wowshopjbakun": {
+   "checked_at": "2026-12-06T04:25:00.491512+07:00"
+  },
+  "gmaiklan": {
+   "checked_at": "2026-12-06T04:25:01.216611+07:00"
+  },
+  "grouppulsa": {
+   "checked_at": "2026-12-06T04:25:01.942793+07:00"
+  },
+  "santaiiklan1": {
+   "checked_at": "2026-12-06T04:25:02.666962+07:00"
+  },
+  "gabenstorepubg": {
+   "checked_at": "2026-12-06T04:25:03.391325+07:00"
+  },
+  "iklanrumahsewamelaka": {
+   "checked_at": "2026-12-06T04:25:04.115237+07:00"
+  },
+  "resellersgroup1": {
+   "checked_at": "2026-12-06T04:25:04.840391+07:00"
+  },
+  "jualbeliakunmlmurah": {
+   "checked_at": "2026-12-06T04:25:05.566049+07:00"
+  },
+  "heavenmonster": {
+   "checked_at": "2026-12-06T04:25:06.767833+07:00"
+  },
+  "bio_promot": {
+   "checked_at": "2026-12-06T04:25:07.945473+07:00"
+  },
+  "buxxcommunity": {
+   "checked_at": "2026-12-06T04:25:08.670017+07:00"
+  },
+  "tempatpencariakunterhapus": {
+   "checked_at": "2026-12-06T04:25:09.394420+07:00"
+  },
+  "ydpromote": {
+   "checked_at": "2026-12-06T04:25:10.585653+07:00"
+  },
+  "wrjinganpromotebebas": {
+   "checked_at": "2026-12-06T04:25:11.825949+07:00"
+  },
+  "sellerbuyershopee": {
+   "checked_at": "2026-12-06T04:25:12.549567+07:00"
+  },
+  "kanerental": {
+   "checked_at": "2026-12-06T04:25:13.273831+07:00"
+  },
+  "rpipromote3": {
+   "checked_at": "2026-12-06T04:25:14.518250+07:00"
+  },
+  "promote_dex": {
+   "checked_at": "2026-12-06T04:25:15.243664+07:00"
+  },
+  "jametpromote": {
+   "checked_at": "2026-12-06T04:25:15.977315+07:00"
+  },
+  "lpmpromote": {
+   "checked_at": "2026-12-06T04:25:17.178304+07:00"
+  }
+ },
  "replies": {
   "_last_run": "2026-12-05T20:46:17.257475+00:00",
   "_started_at": "2026-12-05T13:50:34.258248+00:00",
@@ -25,5 +146,9 @@
    "username": "dzaharaputri",
    "count": 1
   }
+ },
+ "removed": {},
+ "discover": {
+  "2026-12-06": 5
  }
 }
