@@ -3,7 +3,7 @@
     "per_run_max": 48,
     "daily_cap": 192,
     "base_per_run": 8,
-    "step_per_run": 8,
+    "step_per_run": 16,
     "ramp_days": 1,
     "autojoin": true,
     "join_first": true,
@@ -40,6 +40,6 @@
         "cooldown_hours": 12,
         "max_per_run": 20,
         "dialogs_limit": 150,
-        "text": "Untuk info pendaftaran reseller atau pertanyaan terkait arkprem.web.id bisa langsung menghubungi admin di\n\nWA 085267900655 (fast respon)\nTelegram @reykadiva"
+        "text": "Halo!! terimakasih sudah menghubungi\nUntuk info pendaftaran reseller atau pertanyaan terkait arkprem.web.id bisa langsung menghubungi admin di\n\nWA 085267900655 (fast respon)\nTelegram @reykadiva\n\nTerimakasih dan sehat selalu"
     }
 }
