@@ -3,7 +3,8 @@ config.php
 php.ini
 
 # Uploaded manual product images
-assets/manual/
+assets/manual/*
+!assets/manual/.htaccess
 
 # Server logs and runtime locks
 _cron_orders.lock

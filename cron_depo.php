@@ -5,6 +5,15 @@
 
 require 'config.php';
 
+// penanda siapa yang manggil script ini, buat mastiin cron lo jalan lewat CLI atau lewat URL
+@file_put_contents(__DIR__ . '/scheduler/storage/logs/cron-calls.log', sprintf(
+    "[%s] script=depo sapi=%s ip=%s ua=%s\n",
+    date('c'),
+    PHP_SAPI,
+    $_SERVER['REMOTE_ADDR'] ?? '-',
+    $_SERVER['HTTP_USER_AGENT'] ?? '-'
+), FILE_APPEND);
+
 // Atur timeout biar script gak mati di tengah jalan kalau data banyak
 set_time_limit(120); 
 

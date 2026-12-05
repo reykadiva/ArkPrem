@@ -22,6 +22,41 @@ function admin_throttle_write($handle, array $book): void
     fflush($handle);
 }
 
+function ark_admin_pass_is_hash(string $value): bool
+{
+    return $value !== '' && password_get_info($value)['algo'] !== null;
+}
+
+function ark_admin_pass_store(string $hash): void
+{
+    global $conn;
+    $stmt = mysqli_prepare($conn, "UPDATE settings SET setting_value=? WHERE setting_key='admin_password'");
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, 's', $hash);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+    }
+}
+
+/** cocokin password admin, sekalian migrasi ke bcrypt kalau yang tersimpan masih plaintext */
+function ark_admin_pass_ok(string $input): bool
+{
+    $stored = (string) ADMIN_PASSWORD;
+    if ($stored === '') {
+        return false;
+    }
+    if (ark_admin_pass_is_hash($stored)) {
+        return password_verify($input, $stored);
+    }
+    if (!hash_equals($stored, $input)) {
+        return false;
+    }
+
+    ark_admin_pass_store(password_hash($input, PASSWORD_DEFAULT));
+
+    return true;
+}
+
 $alert = null;
 
 // ============================================================
@@ -110,7 +145,7 @@ if (!isset($_SESSION['admin_logged'])) {
             $error_login = "Form kedaluwarsa. Muat ulang halaman lalu masuk lagi.";
         } elseif ($attempts >= 8) {
             $error_login = "Kebanyakan percobaan dari jaringan ini. Coba lagi 15 menit lagi.";
-        } elseif (ADMIN_PASSWORD !== '' && hash_equals((string)ADMIN_PASSWORD, (string)$_POST['pass'])) {
+        } elseif (ark_admin_pass_ok((string)$_POST['pass'])) {
             session_regenerate_id(true);
             $_SESSION['admin_logged'] = true;
             // dipakai panel scheduler buat mastiin sesi ini asli dari login admin, bukan flag yang ditempel script lain
@@ -541,10 +576,10 @@ if(isset($_POST['reset_reseller_password'])) {
 // 3. SETTINGS, MARKUP GANDA, KETENTUAN RESELLER
 // ============================================================
 if(isset($_POST['save_settings'])) {
+    $openPass = trim((string)($_POST['pass'] ?? ''));
     $texts = [
         'nomor_admin'         => $_POST['wa'] ?? '',
         'api_key'             => $_POST['api'] ?? '',
-        'admin_password'      => $_POST['pass'] ?? '',
         'web_name'            => $_POST['web_name'] ?? '',
         'markup_reseller'     => $_POST['markup_reseller'] ?? '0',
         'markup_type_reseller'=> $_POST['markup_type_reseller'] ?? 'percent',
@@ -560,6 +595,11 @@ if(isset($_POST['save_settings'])) {
 
     foreach ($texts as $key => $val) {
         ark_save_setting($key, trim((string)$val));
+    }
+
+    // password admin disimpan sebagai hash, bukan teks biasa
+    if ($openPass !== '') {
+        ark_admin_pass_store(password_hash($openPass, PASSWORD_DEFAULT));
     }
 
     // Jaga kompatibilitas setting lama (dipakai file cron yang tidak ikut deploy)
@@ -1298,7 +1338,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     </div>
                     <div>
                         <label for="adminPass" class="text-[10px] font-bold tracking-wide block mb-1">Password Admin</label>
-                        <input id="adminPass" type="text" name="pass" value="<?= htmlspecialchars(ark_setting('admin_password', '')) ?>" class="w-full border border-[#323236] py-3 px-4 font-bold text-sm">
+                        <input id="adminPass" type="password" name="pass" value="" autocomplete="new-password" placeholder="kosongin kalau ga mau ganti" class="w-full border border-[#323236] py-3 px-4 font-bold text-sm">
                     </div>
                     <div>
                         <label for="apiKey" class="text-[10px] font-bold tracking-wide block mb-1">API Key Premku</label>
