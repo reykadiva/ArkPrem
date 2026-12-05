@@ -69,7 +69,8 @@ async def bouta(client, username):
 async def maintain(client, targets, state, limit):
     """Cek ulang sebagian target, matikan yang sudah tidak bisa dipakai."""
     kandidat = [t for t in targets if t.get("enabled", True)]
-    kandidat.sort(key=lambda t: str(state.get("targets", {}).get(t["username"], {}).get("checked_at", "")))
+    catatan = state["targets"]
+    kandidat.sort(key=lambda t: str(catatan.get(t["username"], {}).get("checked_at", "")))
     kandidat = kandidat[:limit]
     mati = 0
     for target in kandidat:
@@ -166,7 +167,10 @@ async def main():
 
     targets_file = load("targets.json", {"targets": []})
     targets = targets_file.get("targets", [])
-    state = load("state.json", {"targets": {}})
+    state = load("state.json", {})
+    for key in ("targets", "removed", "discover"):
+        if not isinstance(state.get(key), dict):
+            state[key] = {}
 
     client = TelegramClient(StringSession(session), int(api_id), api_hash)
     await client.connect()

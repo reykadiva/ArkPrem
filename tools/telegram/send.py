@@ -203,7 +203,10 @@ async def main():
         print("kredensial TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
         return 1
 
-    state = load("state.json", {"enabled": True, "daily": {}, "targets": {}})
+    state = load("state.json", {"enabled": True})
+    for key in ("targets", "removed", "slots", "cursors", "daily"):
+        if not isinstance(state.get(key), dict):
+            state[key] = {}
     targets = load("targets.json", {"targets": []})["targets"]
     campaign = load("campaign.json", {})
     settings = load("settings.json", {})
@@ -241,8 +244,8 @@ async def main():
     cursors = state.setdefault("cursors", {}).setdefault(kind, {})
 
     aktif = [t for t in targets if t.get("enabled", True) and t.get("username")]
-    belum_join = [t for t in aktif if not state.get("targets", {}).get(t["username"], {}).get("joined")]
-    anggota = [t for t in aktif if state.get("targets", {}).get(t["username"], {}).get("joined")]
+    belum_join = [t for t in aktif if not state["targets"].get(t["username"], {}).get("joined")]
+    anggota = [t for t in aktif if state["targets"].get(t["username"], {}).get("joined")]
     antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
 
     print(f"slot {slot} ({kind}), {len(texts)} teks {len(images)} gambar")
@@ -274,7 +277,7 @@ async def main():
             await client.disconnect()
             return 0
         # hitung ulang siapa yang masih belum diikuti setelah fase join ini
-        sisa_join = [t for t in aktif if not state.get("targets", {}).get(t["username"], {}).get("joined")]
+        sisa_join = [t for t in aktif if not state["targets"].get(t["username"], {}).get("joined")]
         if join_first and sisa_join:
             save("state.json", state)
             print(f"masih ada {len(sisa_join)} grup belum diikuti, kirim ditunda ke run berikutnya")
@@ -282,7 +285,7 @@ async def main():
             return 0
         if join_first and not sisa_join:
             print("semua grup sudah diikuti, lanjut kirim di run ini")
-            anggota = [t for t in aktif if state.get("targets", {}).get(t["username"], {}).get("joined")]
+            anggota = [t for t in aktif if state["targets"].get(t["username"], {}).get("joined")]
             antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
 
     if not antre_kirim:

@@ -68,7 +68,9 @@ async def main():
     dialogs_limit = max(20, int(config.get("dialogs_limit", 150)))
 
     state = load("state.json", {})
-    replies = state.setdefault("replies", {})
+    if not isinstance(state.get("replies"), dict):
+        state["replies"] = {}
+    replies = state["replies"]
     jejak = parse_ts(replies.get("_last_run"))
     if jejak is None or (datetime.now(timezone.utc) - jejak) > timedelta(minutes=55):
         replies["_last_run"] = datetime.now(timezone.utc).isoformat()

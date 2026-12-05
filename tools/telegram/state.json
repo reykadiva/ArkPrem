@@ -6,8 +6,8 @@
   "floods": 0
  },
  "recent_templates": [],
- "daily": [],
- "targets": [],
+ "daily": {},
+ "targets": {},
  "replies": {
   "_last_run": "2026-12-05T20:46:17.257475+00:00",
   "_started_at": "2026-12-05T13:50:34.258248+00:00",
