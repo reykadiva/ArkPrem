@@ -216,7 +216,8 @@ final class Publisher
 
             return $fresh['access_token'];
         } catch (Throwable $e) {
-            $this->logger->warn('x: refresh token gagal, pakai yang lama, ' . $e->getMessage());
+            $why = $e instanceof PublishException && $e->detail !== '' ? ' | ' . $e->detail : '';
+            $this->logger->warn('x: refresh token gagal, pakai yang lama, ' . $e->getMessage() . $why);
 
             return $access;
         }
