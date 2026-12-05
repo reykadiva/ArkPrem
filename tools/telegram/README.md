@@ -52,6 +52,12 @@ Target juga bisa ditambah manual di `targets.json`. `enabled: false` bikin satu 
 - `FloodWait` dituruti: tidur sesuai permintaan Telegram, run berhenti, state disimpan
 - grup yang menolak pesan (`ChatWriteForbidden`) ditandai di state, bukan dicoba terus
 
+## tes dulu sebelum nyala
+
+Di tab Actions, pilih `Telegram promo sender`, klik `Run workflow`, biarkan `dry_run` tercentang. Run itu cuma mencetak target dan teks yang bakal dikirim, tanpa ngirim apa pun, dan tetap jalan walaupun `TG_ENABLED` belum diset.
+
+Kalau daftar target dan teksnya sudah masuk akal, baru isi `TG_ENABLED` dengan `1`.
+
 ## matiin
 
 Tiga cara, dari paling cepat:

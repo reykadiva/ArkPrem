@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: tampilkan target dan teks, tidak mengirim'
+        type: boolean
+        default: true
 
 concurrency:
   group: telegram-promo
@@ -29,7 +34,13 @@ jobs:
         id: gate
         env:
           TG_ENABLED: ${{ vars.TG_ENABLED }}
+          TG_DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          if [ "$TG_DRY_RUN" = "true" ]; then
+            echo "run=1" >> "$GITHUB_OUTPUT"
+            echo "dry run manual, kill switch dilewati"
+            exit 0
+          fi
           if [ "$TG_ENABLED" != "1" ]; then
             echo "run=0" >> "$GITHUB_OUTPUT"
             echo "TG_ENABLED bukan 1, sender dilewati"
@@ -43,13 +54,14 @@ jobs:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
+          TG_DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
           TG_MAX_PER_RUN: '3'
           TG_DAILY_CAP: '25'
           TG_MIN_GAP_DAYS: '2'
         run: python tools/telegram/send.py
 
       - name: Simpan state
-        if: steps.gate.outputs.run == '1'
+        if: steps.gate.outputs.run == '1' && inputs.dry_run != true
         run: |
           if git diff --quiet -- tools/telegram/state.json; then
             echo "state tidak berubah"
