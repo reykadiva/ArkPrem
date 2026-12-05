@@ -151,6 +151,9 @@ async def main():
     api_id = os.getenv("TG_API_ID")
     api_hash = os.getenv("TG_API_HASH")
     session = os.getenv("TG_SESSION")
+    print(f"python {sys.version.split()[0]}, folder {BASE.name}")
+    print(f"kredensial: api_id={bool(api_id)} api_hash={bool(api_hash)} session={bool(session)}")
+    print(f"file: settings={ (BASE / 'settings.json').exists() } targets={ (BASE / 'targets.json').exists() } state={ (BASE / 'state.json').exists() }")
     if not (api_id and api_hash and session):
         print("kredensial TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
         return 1
@@ -194,4 +197,12 @@ async def main():
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    try:
+        sys.exit(asyncio.run(main()))
+    except SystemExit:
+        raise
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        print(f"GAGAL: {type(exc).__name__}: {exc}")
+        sys.exit(1)
