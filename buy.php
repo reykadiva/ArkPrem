@@ -465,7 +465,8 @@ if (!isset($res_pay['success']) || $res_pay['success'] != true) {
 $inv_depo = $res_pay['data']['invoice'] ?? '';
 $total_final = (int)($res_pay['data']['total_bayar'] ?? $total_pay);
 
-$trx_local = "TRX-" . time() . rand(100,999);
+$trx_local = 'TRX-' . strtoupper(base_convert((string) time(), 10, 36))
+    . strtoupper(str_pad(base_convert((string) random_int(0, 2176782335), 10, 36), 6, '0', STR_PAD_LEFT));
 $wa_esc = mysqli_real_escape_string($conn, $wa);
 $coupon_esc = $final_coupon ? "'$final_coupon'" : "NULL";
 $reseller_sql = $reseller_id > 0 ? (string)$reseller_id : "NULL";

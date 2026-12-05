@@ -10,6 +10,7 @@
  */
 require 'config.php';
 require 'core.php';
+require 'ratelimit.php';
 
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login)
@@ -24,6 +25,18 @@ $is_ajax = isset($_POST['action']);
 $scope_sql = $current_reseller
     ? "reseller_id='$reseller_id'"
     : "(reseller_id IS NULL OR role_type='buyer')";
+
+// endpoint ini nyari transaksi dari ID yang bisa ditebak, jadi dibatasi per IP
+$rl_budget = isset($_POST['action']) ? ['pay-ajax', 60] : ['pay-page', 120];
+if (!ark_rl_hit($rl_budget[0], $rl_budget[1], 60)) {
+    http_response_code(429);
+    if ($is_ajax) {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'status' => 'ERROR', 'msg' => 'Terlalu banyak permintaan. Coba lagi sebentar lagi.']);
+        exit;
+    }
+    exit('Terlalu banyak permintaan. Coba lagi sebentar lagi.');
+}
 
 if (!function_exists('ark_find_trx')) {
     function ark_find_trx($trx) {
