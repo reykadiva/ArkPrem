@@ -14,6 +14,19 @@ require 'config.php';
     $_SERVER['HTTP_USER_AGENT'] ?? '-'
 ), FILE_APPEND);
 
+// cron lo manggil ini lewat CLI. dari browser cuma boleh kalau bawa kunci dari storage/cron.key
+$cronKeyFile = __DIR__ . '/scheduler/storage/cron.key';
+if (!is_file($cronKeyFile)) {
+    @mkdir(dirname($cronKeyFile), 0775, true);
+    @file_put_contents($cronKeyFile, bin2hex(random_bytes(16)));
+    @chmod($cronKeyFile, 0600);
+}
+$cronKey = is_file($cronKeyFile) ? trim((string) @file_get_contents($cronKeyFile)) : '';
+if (PHP_SAPI !== 'cli' && ($cronKey === '' || !hash_equals($cronKey, (string) ($_GET['k'] ?? '')))) {
+    http_response_code(403);
+    exit('forbidden');
+}
+
 // Atur timeout biar script gak mati di tengah jalan kalau data banyak
 set_time_limit(120); 
 
