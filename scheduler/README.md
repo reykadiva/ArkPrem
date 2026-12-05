@@ -158,6 +158,12 @@ Isi backup ikut terenkripsi, jadi simpan file kunci terpisah (tombol **Unduh kun
 
 **log ga numpuk.** File log lebih tua dari N hari (default 180) dihapus otomatis sekali sehari oleh cron.
 
+## deploy
+
+Push ke `main` langsung nyalain `.github/workflows/deploy.yml`, yang nyalin repo ke hosting lewat `lftp mirror`. yang sengaja ga ikut naik: `config.php`, `worker.php`, `cron_ord.php`, `cron_depo.php`, `php.ini`, `scheduler/data/`, dan `scheduler/storage/`. jadi state di server (store.json, log, kunci enkripsi, gambar upload) ga pernah ketimpa deploy.
+
+kalau upload gagal, workflow ulang tiga kali sebelum nyerah, dan habis upload dia nembak beranda buat mastiin situs masih 200. kalau dua-duanya gagal, run-nya merah dan itu tanda harus cek manual.
+
 ## keamanan
 
 - **akses panel** lewat sesi admin (lihat bagian akses panel). ga ada password kedua, ga ada login terpisah, dan halaman panel ga bisa dibuka tanpa lewat `admin.php`.
