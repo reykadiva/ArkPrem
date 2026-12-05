@@ -161,6 +161,10 @@ final class Notify
             $lines[] = 'http ' . $e->status;
         }
 
+        if ($e->status === 402) {
+            $lines[] = 'saldo kredit API X kosong, isi credit di console.x.com bagian Billing';
+        }
+
         if ($e->detail !== '') {
             $lines[] = '<code>' . self::h(self::cut($e->detail, 300)) . '</code>';
         }
@@ -247,15 +251,19 @@ final class Notify
     }
 
     /** kanal dimatikan sementara karena kredensialnya ditolak, biar ga ada 18 pesan gagal per slot */
-    public function channelBlocked(string $channel, string $reason): void
+    public function channelBlocked(string $channel, string $reason, int $status = 0): void
     {
         if (!$this->configured()) {
             return;
         }
 
-        $hint = $channel === 'x'
-            ? 'bikin access token baru di developers.x.com, tempel di Pengaturan, lalu klik Tes X.'
-            : 'bikin long lived token baru di developers.facebook.com, tempel di Pengaturan, lalu klik Tes Threads.';
+        if ($status === 402) {
+            $hint = 'saldo kredit API X lo kosong. isi credit di console.x.com bagian Billing, lalu klik Tes X.';
+        } elseif ($channel === 'x') {
+            $hint = 'bikin access token baru di developers.x.com, tempel di Pengaturan, lalu klik Tes X.';
+        } else {
+            $hint = 'bikin long lived token baru di developers.facebook.com, tempel di Pengaturan, lalu klik Tes Threads.';
+        }
 
         $this->send(implode("\n", [
             '<b>kanal ' . self::channelLabel($channel) . ' dimatikan sementara</b>',

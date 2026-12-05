@@ -92,6 +92,11 @@ try {
         if (!$force && $store->posted($key, $channel)) {
             continue;
         }
+        // satu slot maksimal dicoba tiga kali, biar masalah yang ga selesai ga nyembur tiap 5 menit
+        if (!$force && $store->failuresFor($key, $channel) >= 3) {
+            $logger->warn(sprintf('%s: slot %s udah gagal 3 kali, dilewati', $group['name'], $at->format('H:i')));
+            continue;
+        }
 
         $texts = $group['texts'];
         if ($texts === []) {
@@ -182,14 +187,14 @@ try {
                     $notify->failed($context, $error);
                 }
 
-                // kredensial ditolak: tahan kanalnya biar ga nembak tiap 5 menit sampai jadwal habis
+                // kredensial ditolak atau saldo habis: tahan kanalnya biar ga nembak tiap 5 menit sampai jadwal habis
                 $authProblem = $error->stage === PublishException::CREDENTIALS
-                    || in_array($error->status, [401, 403], true);
+                    || in_array($error->status, [401, 402, 403], true);
                 if ($authProblem && $store->channelBlock($channel) === null) {
                     $store->blockChannel($channel, $error->short());
                     $logger->error('channel ' . $channel . ' ditahan sementara: ' . $error->short());
                     if (!$noNotify && $mode === 'detail') {
-                        $notify->channelBlocked($channel, $error->short());
+                        $notify->channelBlocked($channel, $error->short(), $error->status);
                     }
                 }
             }

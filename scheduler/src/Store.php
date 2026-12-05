@@ -302,6 +302,19 @@ final class Store
         return false;
     }
 
+    /** berapa kali slot yang sama udah dicoba dan gagal, buat mbatesin percobaan ulang */
+    public function failuresFor(string $occurrence, string $channel): int
+    {
+        $count = 0;
+        foreach ($this->data['history'] as $row) {
+            if ($row['occurrence'] === $occurrence && $row['channel'] === $channel && $row['ok'] !== true) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
     public function history(int $limit = 100, ?bool $onlyFailed = null): array
     {
         $rows = $this->data['history'];
