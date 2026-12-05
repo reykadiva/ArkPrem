@@ -764,8 +764,11 @@ function renderSettings(Store $store): void
             <input type="hidden" name="x_access_token" value="<?= e($x['access_token'] ?? '') ?>" data-mirror="x_access_token">
             <input type="hidden" name="x_access_secret" value="<?= e($x['access_token_secret'] ?? '') ?>" data-mirror="x_access_secret">
             <input type="hidden" name="x_oauth2_access_token" value="<?= e($x['oauth2_access_token'] ?? '') ?>" data-mirror="x_oauth2_access_token">
+            <input type="hidden" name="x_oauth2_refresh_token" value="<?= e($x['oauth2_refresh_token'] ?? '') ?>" data-mirror="x_oauth2_refresh_token">
+            <input type="hidden" name="x_oauth2_client_id" value="<?= e($x['oauth2_client_id'] ?? '') ?>" data-mirror="x_oauth2_client_id">
+            <input type="hidden" name="x_oauth2_client_secret" value="<?= e($x['oauth2_client_secret'] ?? '') ?>" data-mirror="x_oauth2_client_secret">
             <h2>Tes koneksi X</h2>
-            <p class="muted">Simpan dulu kredensialnya, lalu tes. hasilnya nama akun yang kebaca API.</p>
+            <p class="muted">Simpan dulu kredensialnya, lalu tes. tes ini nyoba refresh token dulu, jadi keliatan kalau token-nya yang mati, bukan cuma aksesnya.</p>
             <button class="btn" type="submit" <?= (string) ($x['consumer_key'] ?? '') === '' ? 'disabled' : '' ?>>Tes X</button>
         </form>
 
