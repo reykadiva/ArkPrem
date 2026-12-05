@@ -61,7 +61,9 @@ function render(string $title, string $active, string $content, bool $bare = fal
         <button type="submit" class="btn btn-ghost">Keluar</button>
     </form>
     <?php else: ?>
-    <a class="btn btn-ghost" href="admin.php">&larr; Panel admin</a>
+    <div class="logout">
+        <a class="btn btn-ghost" href="admin.php">&larr; Panel admin</a>
+    </div>
     <?php endif; ?>
     <?php endif; ?>
 </header>
