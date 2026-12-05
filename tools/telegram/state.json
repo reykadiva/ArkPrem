@@ -1,11 +1,11 @@
 {
-  "enabled": true,
-  "ramp": {
-    "level": 0,
-    "last_bump": "",
-    "floods": 0
-  },
-  "recent_templates": [],
-  "daily": {},
-  "targets": {}
+    "enabled": true,
+    "ramp": {
+        "level": 1,
+        "last_bump": "2026-12-06T01:10:41+07:00",
+        "floods": 0
+    },
+    "recent_templates": [],
+    "daily": [],
+    "targets": []
 }
