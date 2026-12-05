@@ -1,8 +1,8 @@
 {
     "enabled": true,
     "ramp": {
-        "level": 4,
-        "last_bump": "2026-12-06T01:38:10+07:00",
+        "level": 5,
+        "last_bump": "2026-12-06T01:38:18+07:00",
         "floods": 0
     },
     "recent_templates": [],
