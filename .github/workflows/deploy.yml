@@ -33,6 +33,8 @@ jobs:
           set net:timeout 30
           set net:reconnect-interval-base 5
           set net:reconnect-interval-multiplier 2
+          set xfer:use-temp-file true
+          set xfer:temp-file-name *.arkpremtmp
           set mirror:parallel-transfer-count 3
           open "$FTP_SERVER"
           user "$FTP_USERNAME" "$FTP_PASSWORD"
