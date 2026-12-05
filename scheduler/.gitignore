@@ -5,3 +5,4 @@ storage/logs/*.log
 storage/run.lock
 storage/*.key
 storage/breakglass.enabled
+storage/login-attempts.json

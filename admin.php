@@ -6,6 +6,22 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (empty($_SESSION['admin_csrf'])) {
+    $_SESSION['admin_csrf'] = bin2hex(random_bytes(16));
+}
+
+/** simpan catatan percobaan login, dibatasi 400 entri terakhir biar file ga membengkak */
+function admin_throttle_write($handle, array $book): void
+{
+    if (count($book) > 400) {
+        $book = array_slice($book, -400, null, true);
+    }
+    ftruncate($handle, 0);
+    rewind($handle);
+    fwrite($handle, (string)json_encode($book, JSON_UNESCAPED_SLASHES));
+    fflush($handle);
+}
+
 $alert = null;
 
 // ============================================================
@@ -64,16 +80,60 @@ if (isset($_SESSION['admin_logged']) && ($_GET['go'] ?? '') === 'scheduler'
 
 if (!isset($_SESSION['admin_logged'])) {
     if (isset($_POST['pass'])) {
-        if (ADMIN_PASSWORD !== '' && hash_equals((string)ADMIN_PASSWORD, (string)$_POST['pass'])) {
+        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        $csrfOk = isset($_POST['csrf']) && hash_equals((string)$_SESSION['admin_csrf'], (string)$_POST['csrf']);
+        $throttleFile = __DIR__ . '/scheduler/storage/login-attempts.json';
+        $attempts = 0;
+        $throttle = null;
+
+        if ($csrfOk && is_dir(dirname($throttleFile))) {
+            $throttle = @fopen($throttleFile, 'c+');
+        }
+        $book = [];
+        if ($throttle) {
+            flock($throttle, LOCK_EX);
+            $raw = (string)stream_get_contents($throttle);
+            $book = is_array(json_decode($raw, true)) ? json_decode($raw, true) : [];
+            $cut = time() - 900;
+            foreach ($book as $key => $times) {
+                $kept = array_values(array_filter((array)$times, static fn ($t): bool => (int)$t > $cut));
+                if ($kept === []) {
+                    unset($book[$key]);
+                } else {
+                    $book[$key] = $kept;
+                }
+            }
+            $attempts = count($book[$ip] ?? []);
+        }
+
+        if (!$csrfOk) {
+            $error_login = "Form kedaluwarsa. Muat ulang halaman lalu masuk lagi.";
+        } elseif ($attempts >= 8) {
+            $error_login = "Kebanyakan percobaan dari jaringan ini. Coba lagi 15 menit lagi.";
+        } elseif (ADMIN_PASSWORD !== '' && hash_equals((string)ADMIN_PASSWORD, (string)$_POST['pass'])) {
+            session_regenerate_id(true);
             $_SESSION['admin_logged'] = true;
             // dipakai panel scheduler buat mastiin sesi ini asli dari login admin, bukan flag yang ditempel script lain
             $_SESSION['ark_admin_at'] = time();
+            if ($throttle && isset($book[$ip])) {
+                unset($book[$ip]);
+                admin_throttle_write($throttle, $book);
+            }
             if (($_GET['go'] ?? '') === 'scheduler') {
                 header('Location: scheduler.php');
                 exit;
             }
         } else {
             $error_login = "Password salah.";
+            if ($throttle) {
+                $book[$ip][] = time();
+                admin_throttle_write($throttle, $book);
+            }
+        }
+
+        if ($throttle) {
+            flock($throttle, LOCK_UN);
+            fclose($throttle);
         }
     }
 
@@ -110,6 +170,7 @@ if (!isset($_SESSION['admin_logged'])) {
 
     <main class="w-full max-w-md mx-auto px-4 my-8">
         <form method="post" class="bg-[#1E1E20] border border-[#323236] rounded-2xl p-6 sm:p-8 shadow-2xl">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
             <div class="flex items-start gap-3 mb-6">
                 <div class="w-10 h-10 rounded-xl bg-[#0E9594]/15 text-[#0E9594] flex items-center justify-center shrink-0">
                     <i class="fa-solid fa-shield-halved"></i>

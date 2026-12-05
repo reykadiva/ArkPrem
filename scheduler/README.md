@@ -159,6 +159,8 @@ Isi backup ikut terenkripsi, jadi simpan file kunci terpisah (tombol **Unduh kun
 ## keamanan
 
 - **akses panel** lewat sesi admin (lihat bagian akses panel). ga ada password kedua, ga ada login terpisah, dan halaman panel ga bisa dibuka tanpa lewat `admin.php`.
+- **login admin dikunci rapat**: form-nya pakai token CSRF, 8 percobaan salah per IP dalam 15 menit langsung ditolak, catatannya di `scheduler/storage/login-attempts.json`, dan session id diganti begitu login berhasil biar ga bisa dibajak sesi lama. gagal login dikunci per IP, bukan per cookie, jadi hapus cookie ga ngebuang hitungannya.
+- **cookie sesi ketat**: `HttpOnly`, `SameSite=Lax`, `Secure` kalau lewat https, plus `session.use_strict_mode`. dipasang di `config.php` karena `php.ini` di cPanel dikelola otomatis.
 - token disimpan terenkripsi AES-256-GCM di `store.json`. kuncinya file terpisah di luar `public_html`, permission 0600. kalau ekstensi `openssl` ga ada, nilainya disimpan apa adanya dan `/health` bakal bilang `secrets: plain`.
 - `?diag=1` sekarang butuh kunci acak yang ada di `scheduler/storage/diag.key`, jadi path server ga kebuka buat umum.
 - `data/`, `storage/`, dan folder app ditutup `.htaccess`. upload gambar cuma bisa diakses lewat URL bertoken acak.
