@@ -428,6 +428,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash($ok ? 'ok' : 'bad', $ok ? ((bool) $state['enabled'] ? 'pengirim dinyalakan' : 'pengirim dimatikan') : 'gagal commit ke github');
                 go('telegram');
 
+            case 'tg-campaign-sync':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $base = rtrim((string) $store->setting('base_url', ''), '/');
+                if ($base === '') {
+                    $base = 'https://arkprem.web.id';
+                }
+                $pools = [
+                    'buyer' => ['texts' => [], 'images' => []],
+                    'reseller' => ['texts' => [], 'images' => []],
+                ];
+                $mapped = 0;
+                foreach ($store->groups() as $group) {
+                    if ((string) ($group['channel'] ?? 'threads') !== 'threads') {
+                        continue;
+                    }
+                    $name = strtolower((string) ($group['name'] ?? ''));
+                    $kind = str_contains($name, 'reseller') ? 'reseller' : (str_contains($name, 'buyer') ? 'buyer' : '');
+                    if ($kind === '') {
+                        continue;
+                    }
+                    $mapped++;
+                    foreach ((array) ($group['texts'] ?? []) as $text) {
+                        $text = trim((string) $text);
+                        if ($text !== '') {
+                            $pools[$kind]['texts'][] = $text;
+                        }
+                    }
+                    foreach ((array) ($group['images'] ?? []) as $image) {
+                        $image = (string) $image;
+                        if ($image === '') {
+                            continue;
+                        }
+                        $pools[$kind]['images'][] = str_starts_with($image, 'upload:')
+                            ? $base . '/scheduler.php?r=pimg&k=' . rawurlencode(substr($image, 7))
+                            : $image;
+                    }
+                }
+                if ($mapped === 0) {
+                    flash('bad', 'ga ada grup Threads yang namanya mengandung buyer atau reseller, jadi katalognya ga bisa ditentukan');
+                    go('telegram');
+                }
+                foreach (['buyer', 'reseller'] as $kind) {
+                    if ($pools[$kind]['texts'] === []) {
+                        $other = $kind === 'buyer' ? 'reseller' : 'buyer';
+                        $pools[$kind] = $pools[$other];
+                    }
+                    $pools[$kind]['texts'] = array_values(array_unique($pools[$kind]['texts']));
+                    $pools[$kind]['images'] = array_values(array_unique($pools[$kind]['images']));
+                }
+                $campaign = [
+                    'generatedAt' => date('c'),
+                    'source' => 'scheduler threads',
+                    'slots' => [],
+                ];
+                foreach (['08:00' => 'reseller', '12:00' => 'buyer', '16:00' => 'reseller', '20:00' => 'buyer'] as $slot => $kind) {
+                    $campaign['slots'][$slot] = [
+                        'kind' => $kind,
+                        'texts' => $pools[$kind]['texts'],
+                        'images' => $pools[$kind]['images'],
+                    ];
+                }
+                $payload = json_encode($campaign, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $ok = $cloud->put('tools/telegram/campaign.json', $payload . "\n", 'chore(telegram): sinkron katalog dari threads');
+                flash(
+                    $ok ? 'ok' : 'bad',
+                    $ok
+                        ? sprintf(
+                            'katalog tersinkron: %d teks reseller, %d teks buyer, %d gambar',
+                            count($pools['reseller']['texts']),
+                            count($pools['buyer']['texts']),
+                            count(array_unique(array_merge($pools['buyer']['images'], $pools['reseller']['images'])))
+                        )
+                        : 'gagal commit katalog ke github'
+                );
+                go('telegram');
+
             case 'settings-save':                $patch = [
                     'timezone' => (string) ($_POST['timezone'] ?? 'Asia/Jakarta'),
                     'grace_minutes' => max(5, min(720, (int) ($_POST['grace_minutes'] ?? 90))),

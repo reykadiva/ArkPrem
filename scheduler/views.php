@@ -821,6 +821,7 @@ function renderTelegram(Store $store): void
     $targets = [];
     $state = [];
     $images = [];
+    $campaign = [];
     $error = '';
     $loaded = false;
 
@@ -840,6 +841,10 @@ function renderTelegram(Store $store): void
             $stFile = $cloud->get('tools/telegram/state.json');
             if ($stFile !== null) {
                 $state = json_decode($stFile['content'], true) ?: [];
+            }
+            $campaignFile = $cloud->get('tools/telegram/campaign.json');
+            if ($campaignFile !== null) {
+                $campaign = json_decode($campaignFile['content'], true) ?: [];
             }
             $images = $cloud->listDir('tools/telegram/images');
         }
@@ -935,6 +940,40 @@ function renderTelegram(Store $store): void
     </section>
 
     <?php if ($loaded): ?>
+    <section class="card">
+        <div class="card-head">
+            <h2>Katalog dari Threads</h2>
+            <span class="muted tab"><?= $campaign === [] ? 'belum sinkron' : 'tersinkron' ?></span>
+        </div>
+        <p class="muted">Pengirim Telegram pakai teks dan gambar yang sama dengan Threads. Sinkron sekali di sini setiap habis ngedit template Threads.</p>
+        <?php
+        $slotKinds = ['08:00' => 'reseller', '12:00' => 'buyer', '16:00' => 'reseller', '20:00' => 'buyer'];
+        $slotData = is_array($campaign['slots'] ?? null) ? $campaign['slots'] : [];
+        ?>
+        <table class="table">
+            <thead><tr><th>slot</th><th>jenis</th><th>teks</th><th>gambar</th></tr></thead>
+            <tbody>
+            <?php foreach ($slotKinds as $slot => $kind):
+                $block = is_array($slotData[$slot] ?? null) ? $slotData[$slot] : [];
+                $textCount = count(is_array($block['texts'] ?? null) ? $block['texts'] : []);
+                $imgCount = count(is_array($block['images'] ?? null) ? $block['images'] : []);
+                ?>
+                <tr>
+                    <td><?= e($slot) ?> WIB</td>
+                    <td><?= e($kind) ?></td>
+                    <td><?= $textCount === 0 ? 'kosong' : $textCount . ' teks' ?></td>
+                    <td><?= $imgCount === 0 ? 'tanpa gambar' : $imgCount . ' gambar' ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        <form method="post">
+            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+            <input type="hidden" name="do" value="tg-campaign-sync">
+            <button type="submit" class="btn">Sinkron katalog dari Threads</button>
+        </form>
+    </section>
+
     <section class="card">
         <div class="card-head">
             <h2>Template promo</h2>

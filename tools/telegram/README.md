@@ -66,18 +66,35 @@ Target juga bisa ditambah manual di `targets.json`. `enabled: false` bikin satu 
 - `FloodWait` dituruti: tidur sesuai permintaan Telegram, run berhenti, state disimpan
 - grup yang menolak pesan (`ChatWriteForbidden`) ditandai di state, bukan dicoba terus
 
-## tangga pengiriman
+## katalog sama dengan Threads
 
-Jumlah pesan per run tidak tetap. Mulai dari 2, naik satu setiap 3 hari tanpa FloodWait, turun satu setiap kena FloodWait. Plafonnya 10 per run, artinya maksimal 40 pesan sehari.
+Pengirim tidak punya teks sendiri lagi. Sumbernya `campaign.json` yang dibuat dari grup Threads lewat tombol **Sinkron katalog dari Threads** di panel.
 
-| level | per run | per hari | 82 target selesai dalam |
+| slot | jenis teks | ambil dari grup Threads |
+|---|---|---|
+| 08:00 WIB | reseller | grup yang namanya mengandung "reseller" |
+| 12:00 WIB | buyer | grup yang namanya mengandung "buyer" |
+| 16:00 WIB | reseller | sama |
+| 20:00 WIB | buyer | sama |
+
+Tiap grup punya kursor sendiri per slot, jadi teks dan gambar bergiliran urut, bukan acak. Satu grup maksimal sekali per slot per hari. Gambar ikut dari Threads, diunduh sekali lalu di-cache.
+
+Kalau `campaign.json` belum ada, pengirim jatuh ke `templates.json` lama, dan itu cuma 15 teks untuk semua slot.
+
+## jatah pesan dan tangga
+
+Jumlah pesan per slot naik bertahap. Mulai 8 per slot, naik 8 setiap 3 hari tanpa FloodWait, turun 8 setiap kena FloodWait. Plafon 82 per slot, artinya 328 pesan sehari, dan itu artinya tiap grup kena 4 kali sehari seperti di Threads.
+
+| level | per slot | per hari | grup yang disentuh per slot |
 |---|---|---|---|
-| 0 | 2 | 8 | sekitar 20 hari |
-| 2 | 4 | 16 | sekitar 10 hari |
-| 4 | 6 | 24 | sekitar 7 hari |
-| 8 | 10 | 40 | sekitar 4 hari |
+| 0 | 8 | 32 | 8 dari 82 |
+| 3 | 32 | 128 | 32 dari 82 |
+| 6 | 56 | 224 | 56 dari 82 |
+| 9 | 80 | 320 | hampir semua |
 
-Tangga ini sengaja pelan. Akun baru yang nembak 40 grup dalam semenit hampir pasti kena batasi, dan begitu kena, semua target hilang sekaligus. Plafon bisa diubah lewat `TG_MAX_PER_RUN` dan `TG_DAILY_CAP` di workflow.
+Kalau lo mau penuh sekarang juga tanpa nunggu tangga naik, set `TG_MAX_PER_RUN` tetap 82 dan naikkan `level` di `state.json` jadi `9`. Tapi baca bagian risiko di bawah dulu: 328 pesan sehari dari akun baru hampir pasti kena batasi, dan kalau kena, semua grup hilang sekaligus.
+
+Urutan antrian tiap slot diacak dari target yang belum kebagian hari itu, jadi ga selalu grup yang sama yang kena di awal.
 
 ## kapan jalan
 
@@ -125,7 +142,8 @@ Pengaman yang sudah dipasang: 15 template berbeda, cooldown per grup, batas hari
 | `images/` | gambar promo, dipakai acak per grup. upload lewat panel |
 | `templates.json` | 15 teks promo, token `{link}` diganti otomatis |
 | `targets.json` | daftar username target dan status enabled |
-| `state.json` | cooldown per target, hitungan harian, riwayat template. Di-commit balik oleh workflow |
+| `state.json` | cooldown per target per slot, kursor teks, hitungan harian. Di-commit balik oleh workflow |
+| `campaign.json` | 30 teks dan daftar gambar hasil sinkron dari Threads |
 | `send.py` | pengirim, dipanggil workflow |
 | `discover.py` | pencari target dan resolver grup diskusi |
 | `login.py` | sekali jalan di komputer sendiri, keluar session string |

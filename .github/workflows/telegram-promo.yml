@@ -74,11 +74,11 @@ jobs:
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
           TG_DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
-          TG_MAX_PER_RUN: '10'
-          TG_DAILY_CAP: '40'
+          TG_MAX_PER_RUN: '82'
+          TG_DAILY_CAP: '328'
           TG_MIN_GAP_DAYS: '2'
-          TG_AUTOJOIN: '0'
-          TG_MAX_JOIN: '3'
+          TG_AUTOJOIN: '1'
+          TG_MAX_JOIN: '10'
         run: python tools/telegram/send.py
 
       - name: Simpan hasil audit
