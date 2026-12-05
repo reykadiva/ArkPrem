@@ -10,6 +10,10 @@ on:
         description: 'Dry run: tampilkan target dan teks, tidak mengirim'
         type: boolean
         default: true
+      audit:
+        description: 'Audit: cek semua target tanpa mengirim apa pun'
+        type: boolean
+        default: false
 
 concurrency:
   group: telegram-promo
@@ -36,7 +40,13 @@ jobs:
         env:
           TG_ENABLED: ${{ vars.TG_ENABLED }}
           TG_DRY_RUN: ${{ inputs.dry_run }}
+          TG_AUDIT: ${{ inputs.audit }}
         run: |
+          if [ "$TG_AUDIT" = "true" ]; then
+            echo "run=1" >> "$GITHUB_OUTPUT"
+            echo "mode audit, kill switch dilewati"
+            exit 0
+          fi
           if [ "$TG_DRY_RUN" = "true" ]; then
             echo "run=1" >> "$GITHUB_OUTPUT"
             echo "dry run manual, kill switch dilewati"
@@ -49,8 +59,16 @@ jobs:
             echo "run=1" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Audit target
+        if: steps.gate.outputs.run == '1' && inputs.audit == true
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+        run: python tools/telegram/audit.py
+
       - name: Kirim promo
-        if: steps.gate.outputs.run == '1'
+        if: steps.gate.outputs.run == '1' && inputs.audit != true
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
@@ -63,8 +81,21 @@ jobs:
           TG_MAX_JOIN: '3'
         run: python tools/telegram/send.py
 
+      - name: Simpan hasil audit
+        if: steps.gate.outputs.run == '1' && inputs.audit == true
+        run: |
+          if [ ! -f tools/telegram/audit.json ]; then
+            echo "audit.json tidak kebentuk"
+            exit 0
+          fi
+          git config user.name "arkprem-bot"
+          git config user.email "bot@arkprem.web.id"
+          git add tools/telegram/audit.json
+          git commit -m "chore(telegram): hasil audit target" || exit 0
+          git push
+
       - name: Simpan state
-        if: steps.gate.outputs.run == '1' && inputs.dry_run != true
+        if: steps.gate.outputs.run == '1' && inputs.audit != true && inputs.dry_run != true
         run: |
           if git diff --quiet -- tools/telegram/state.json; then
             echo "state tidak berubah"
