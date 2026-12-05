@@ -99,6 +99,20 @@ Nilai tersimpan di `settings.json` dan dibaca ulang setiap run. Dengan setelan a
 
 Tombol **Naikkan level sekarang** menaikkan tangga satu langkah tanpa nunggu besok.
 
+## pemicu dari cron cPanel
+
+Penjadwal GitHub kadang tidak menyala untuk workflow baru, jadi pemicunya dipegang cron cPanel.
+
+| tugas | minute | hour | command |
+|---|---|---|---|
+| balas DM | `*/2` | `*` | `tg-tick.php` |
+| kirim promo | `0` | `*` | `tg-tick.php promo` |
+| scan grup | `5` | `*/2` | `tg-tick.php scan` |
+
+kolom hour sengaja `*` untuk promo. send.py sendiri yang cek jam WIB, jadi jam server cPanel tidak perlu dicocokkan. kalau sekarang bukan jam slot, dia keluar tanpa mengirim.
+
+cek `storage/logs/tg-tick.log` di tab Log. baris `dipicu 204` artinya GitHub menerima.
+
 ## kapan jalan
 
 Empat kali sehari, jam 08:00, 12:00, 16:00, dan 20:00 WIB, sama seperti slot scheduler arkprem. Cron di workflow pakai UTC, jadi tertulis `0 1,5,9,13 * * *`.
