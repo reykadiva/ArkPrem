@@ -210,7 +210,17 @@ async def main():
         print(f"slot {slot} ({kind}) sudah selesai untuk semua target hari ini")
         return 0
 
-    random.shuffle(queue)
+    # yang paling lama tidak dapat giliran dikirim duluan, biar tidak ada grup
+    # yang kena empat kali sementara grup lain nol
+    def urutan(target):
+        meta = state.get("targets", {}).get(target["username"], {})
+        terakhir = parse_ts(meta.get("last_sent"))
+        return (
+            terakhir.timestamp() if terakhir else 0,
+            int(meta.get("sends", 0)),
+        )
+
+    queue.sort(key=urutan)
     queue = queue[: min(per_run, daily_ceiling - sent_today)]
     print(f"slot {slot} ({kind}): {len(texts)} teks, {len(images)} gambar, kirim ke {len(queue)} dari {len(targets)} target")
 
