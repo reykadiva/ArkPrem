@@ -1,31 +1,37 @@
 #!/usr/bin/env python3
-"""Cari target baru dan resolve grup diskusi, lalu simpan ke targets.json.
+"""Cari grup baru dan bersihkan grup mati. Jalan tiap 2 jam dari GitHub Actions.
 
-Dua mode:
-  python discover.py search "akun premium" "netflix murah"
-      pakai pencarian global Telegram (MTProto), bukan UI, jadi hasilnya stabil.
-  python discover.py resolve
-      untuk tiap target di targets.json, cek apakah channel punya grup diskusi
-      dan simpan hasilnya ke state.json.
+Dua pekerjaan dalam satu run:
+
+1. maintain: cek ulang sebagian target (rotasi), matikan yang tidak bisa
+   dikirimi lagi. Ini yang bikin akun yang di-kick atau channel yang tutup
+   komentar hilang sendiri dari daftar.
+2. discover: pakai pencarian global Telegram untuk cari grup baru, saring
+   yang benar-benar bisa dikirimi, tambah maksimal daily_new per hari.
+
+Semua hasil ditulis ke targets.json supaya workflow bisa commit balik.
 """
 
 import asyncio
 import json
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from telethon import TelegramClient, functions
+from telethon import TelegramClient, errors, functions
 from telethon.sessions import StringSession
 from telethon.tl.types import Channel
 
 BASE = Path(__file__).resolve().parent
+WIB = timezone(timedelta(hours=7))
+USERNAME_OK = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
 
 
-def load(name):
+def load(name, default):
     path = BASE / name
     if not path.exists():
-        return {}
+        return default
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -33,103 +39,153 @@ def save(name, data):
     (BASE / name).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def connect():
+async def bouta(client, username):
+    """Balikin (entity, kind, catatan). kind: group, discussion, mati."""
+    try:
+        entity = await client.get_entity(username)
+    except errors.FloodWaitError:
+        raise
+    except Exception as e:
+        return None, "mati", type(e).__name__
+
+    if isinstance(entity, Channel) and entity.megagroup:
+        return entity, "group", ""
+    if isinstance(entity, Channel) and entity.broadcast:
+        try:
+            full = await client(functions.channels.GetFullChannelRequest(entity))
+        except Exception as e:
+            return None, "mati", type(e).__name__
+        linked = full.full_chat.linked_chat_id
+        if not linked:
+            return None, "mati", "tanpa grup diskusi"
+        try:
+            chat = await client.get_entity(linked)
+        except Exception as e:
+            return None, "mati", type(e).__name__
+        return chat, "discussion", ""
+    return None, "mati", "bukan grup"
+
+
+async def maintain(client, targets, state, limit):
+    """Cek ulang sebagian target, matikan yang sudah tidak bisa dipakai."""
+    kandidat = [t for t in targets if t.get("enabled", True)]
+    kandidat.sort(key=lambda t: str(state.get("targets", {}).get(t["username"], {}).get("checked_at", "")))
+    kandidat = kandidat[:limit]
+    mati = 0
+    for target in kandidat:
+        username = target["username"]
+        meta = state.setdefault("targets", {}).setdefault(username, {})
+        meta["checked_at"] = datetime.now(WIB).isoformat()
+        try:
+            entity, kind, note = await bouta(client, username)
+        except errors.FloodWaitError:
+            raise
+        if entity is None:
+            target["enabled"] = False
+            meta["dead"] = True
+            meta["skip_reason"] = note or "tidak bisa dipakai"
+            mati += 1
+            print(f"maintain: @{username} dimatikan ({note})")
+        await asyncio.sleep(0.5)
+    print(f"maintain: {len(kandidat)} dicek, {mati} dimatikan")
+    return mati > 0
+
+
+async def discover(client, targets, state, queries, daily_new):
+    hari = datetime.now(WIB).strftime("%Y-%m-%d")
+    counter = state.setdefault("discover", {})
+    dipakai = int(counter.get(hari, 0))
+    sisa = daily_new - dipakai
+    if sisa <= 0:
+        print(f"discover: kuota {daily_new} grup hari ini sudah kepakai")
+        return False
+
+    dikenal = {str(t["username"]).lower() for t in targets}
+    ditambah = 0
+    for query in queries:
+        if ditambah >= sisa:
+            break
+        try:
+            found = await client(functions.contacts.SearchRequest(q=query, limit=30))
+        except errors.FloodWaitError:
+            raise
+        except Exception as e:
+            print(f"discover: query '{query}' gagal {type(e).__name__}")
+            continue
+        print(f"discover: '{query}' balikin {len(found.chats)} chat")
+        for chat in found.chats:
+            if ditambah >= sisa:
+                break
+            username = getattr(chat, "username", None) or ""
+            if not username or not set(username) <= USERNAME_OK:
+                continue
+            if username.lower() in dikenal:
+                continue
+            entity, kind, note = await bouta(client, username)
+            if entity is None:
+                continue
+            dikenal.add(username.lower())
+            targets.append(
+                {
+                    "username": username,
+                    "enabled": True,
+                    "note": f"auto {hari} via {query}, {kind}",
+                }
+            )
+            ditambah += 1
+            print(f"discover: + @{username} ({kind})")
+            await asyncio.sleep(1)
+        await asyncio.sleep(2)
+
+    counter[hari] = dipakai + ditambah
+    print(f"discover: {ditambah} grup baru, total hari ini {counter[hari]}/{daily_new}")
+    return ditambah > 0
+
+
+async def main():
     api_id = os.getenv("TG_API_ID")
     api_hash = os.getenv("TG_API_HASH")
     session = os.getenv("TG_SESSION")
     if not (api_id and api_hash and session):
-        raise SystemExit("TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
-    return TelegramClient(StringSession(session), int(api_id), api_hash)
+        print("kredensial TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
+        return 1
 
+    settings = load("settings.json", {})
+    config = settings.get("discover") or {}
+    if not bool(config.get("enabled", True)):
+        print("discover dimatikan di panel")
+        return 0
 
-async def do_search(client, queries):
-    data = load("targets.json")
-    known = {t["username"].lower() for t in data.get("targets", [])}
-    added = 0
+    targets_file = load("targets.json", {"targets": []})
+    targets = targets_file.get("targets", [])
+    state = load("state.json", {"targets": {}})
 
-    for q in queries:
-        result = await client(functions.contacts.SearchRequest(q=q, limit=50))
-        for chat in result.chats:
-            username = getattr(chat, "username", None)
-            if not username or username.lower() in known:
-                continue
-            deactivated = getattr(chat, "deactivated", False)
-            if deactivated:
-                continue
-            known.add(username.lower())
-            data.setdefault("targets", []).append(
-                {
-                    "username": username,
-                    "enabled": True,
-                    "note": f"search: {q}",
-                }
-            )
-            added += 1
-        print(f"[search] {q}: total target jadi {len(data['targets'])}")
-        await asyncio.sleep(2)
-
-    data["note"] = data.get(
-        "note",
-        "Username target. Channel akan dikirim ke grup diskusinya kalau ada.",
-    )
-    save("targets.json", data)
-    print(f"selesai, {added} target baru")
-
-
-async def do_resolve(client):
-    data = load("targets.json")
-    state = load("state.json") or {"enabled": True, "recent_templates": [], "daily": {}, "targets": {}}
-    resolved = state.setdefault("targets", {})
-
-    for target in data.get("targets", []):
-        username = target["username"]
-        meta = resolved.setdefault(username, {})
-        try:
-            entity = await client.get_entity(username)
-        except Exception as e:
-            meta["last_error"] = f"{type(e).__name__}: {e}"[:180]
-            print(f"@{username}: tidak bisa dibuka")
-            continue
-
-        if isinstance(entity, Channel) and entity.broadcast and not entity.megagroup:
-            try:
-                full = await client(functions.channels.GetFullChannelRequest(entity))
-            except Exception as e:
-                meta["last_error"] = f"{type(e).__name__}: {e}"[:180]
-                print(f"@{username}: gagal ambil info channel")
-                continue
-            linked = full.full_chat.linked_chat_id
-            if not linked:
-                meta["skip_reason"] = "channel tanpa grup diskusi"
-                print(f"@{username}: channel, tidak ada grup diskusi")
-                continue
-            meta["discussion_id"] = linked
-            meta["skip_reason"] = ""
-            print(f"@{username}: grup diskusi ketemu ({linked})")
-        else:
-            meta["discussion_id"] = None
-            meta["skip_reason"] = "" if getattr(entity, "megagroup", False) else "bukan grup"
-            print(f"@{username}: grup langsung")
-        await asyncio.sleep(1.5)
-
-    save("state.json", state)
-    print("state.json diperbarui")
-
-
-async def main():
-    mode = sys.argv[1] if len(sys.argv) > 1 else "resolve"
-    client = connect()
+    client = TelegramClient(StringSession(session), int(api_id), api_hash)
     await client.connect()
     if not await client.is_user_authorized():
-        raise SystemExit("session tidak valid, login ulang pakai login.py")
+        print("session tidak valid, login ulang pakai login.py")
+        await client.disconnect()
+        return 1
+
+    berubah = False
     try:
-        if mode == "search":
-            await do_search(client, sys.argv[2:] or ["akun premium"])
-        else:
-            await do_resolve(client)
+        berubah = await maintain(client, targets, state, int(config.get("maintain_per_run", 15))) or berubah
+        queries = [q for q in (config.get("queries") or []) if isinstance(q, str) and q.strip()]
+        berubah = await discover(client, targets, state, queries, int(config.get("daily_new", 5))) or berubah
+    except errors.FloodWaitError as e:
+        print(f"floodwait {e.seconds}s, berhenti rapi")
     finally:
         await client.disconnect()
 
+    aktif = sum(1 for t in targets if t.get("enabled", True))
+    print(f"total target {len(targets)}, aktif {aktif}")
+    if berubah:
+        targets_file["targets"] = targets
+        save("targets.json", targets_file)
+        save("state.json", state)
+        print("targets.json dan state.json diperbarui")
+    return 0
+
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    sys.exit(asyncio.run(main()))

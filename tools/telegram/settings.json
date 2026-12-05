@@ -6,6 +6,7 @@
  "step_per_run": 8,
  "ramp_days": 1,
  "autojoin": true,
+ "join_first": true,
  "max_join": 20,
  "gap_seconds": [
   40,
@@ -16,5 +17,22 @@
   "12:00": "buyer",
   "16:00": "reseller",
   "20:00": "buyer"
+ },
+ "discover": {
+  "enabled": true,
+  "daily_new": 5,
+  "maintain_per_run": 15,
+  "queries": [
+   "akun premium",
+   "netflix murah",
+   "spotify premium",
+   "canva pro",
+   "open reseller",
+   "jual beli online",
+   "grup jual beli",
+   "promosi grup",
+   "iklan baris",
+   "aplikasi premium murah"
+  ]
  }
 }

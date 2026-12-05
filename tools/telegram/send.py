@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Kirim promo Telegram mengikuti jadwal yang sama dengan Threads.
 
-Katalog diambil dari campaign.json yang dibuat panel admin: 30 teks, 15 buyer
-dan 15 reseller, plus daftar gambar dari Threads. Kalau campaign.json belum ada,
-script berhenti dan nyuruh sinkron dari panel.
+Katalog dari campaign.json: 15 teks reseller dan 15 teks buyer plus gambar.
+Slot 08 dan 16 pakai pool reseller, 12 dan 20 pakai pool buyer.
 
-Slot dan jenis teks:
-  08:00 reseller   12:00 buyer   16:00 reseller   20:00 buyer
+Rotasi variasi dihitung per jenis, bukan per slot. Jadi hari pertama:
+08:00 variasi reseller ke-1, 12:00 variasi buyer ke-1, 16:00 variasi reseller
+ke-2, 20:00 variasi buyer ke-2. Besok lanjut ke-3 dan ke-4, dan seterusnya
+muter 15.
 
-Tiap grup punya kursor sendiri per slot, jadi teks dan gambar bergiliran rapi,
-bukan acak dan bukan dobel. Satu grup maksimal sekali per slot per hari.
+Urutan kerja tiap run: kalau masih ada grup yang belum diikuti dan join_first
+nyala, run ini hanya join. Setelah semua grup diikuti, baru kuotanya dipakai
+untuk kirim. Grup yang menolak atau mengeluarkan akun otomatis dimatikan.
 """
 
 import asyncio
@@ -34,9 +36,15 @@ WIB = timezone(timedelta(hours=7))
 DRY_RUN = os.getenv("TG_DRY_RUN") == "1"
 MAX_WAIT = 300
 USER_AGENT = "Mozilla/5.0 (compatible; arkprem-scheduler/1.0)"
-
 DEFAULT_SLOTS = {"08:00": "reseller", "12:00": "buyer", "16:00": "reseller", "20:00": "buyer"}
 DEFAULT_GAP = [40, 150]
+
+DEAD_ERRORS = (
+    errors.ChatWriteForbiddenError,
+    errors.ChannelPrivateError,
+    errors.UserNotParticipantError,
+    errors.UserKickedError,
+)
 
 
 def load(name, default):
@@ -64,7 +72,6 @@ def parse_ts(value):
 
 
 def pick_slot(slots):
-    """Slot jadwal yang sedang berlaku, atau slot berikutnya kalau di luar jam."""
     now = datetime.now(WIB)
     current = now.strftime("%H:00")
     if current in slots:
@@ -80,9 +87,9 @@ def plan_ramp(state, base, step, ceiling, ramp_days):
     ramp.setdefault("level", 0)
     ramp.setdefault("floods", 0)
     last_bump = parse_ts(ramp.get("last_bump")) or utcnow()
-    if ramp["level"] < 30 and (utcnow() - last_bump) >= timedelta(days=ramp_days):
+    if int(ramp["level"]) < 30 and (utcnow() - last_bump) >= timedelta(days=ramp_days):
         if int(ramp.get("floods", 0)) == 0:
-            ramp["level"] += 1
+            ramp["level"] = int(ramp["level"]) + 1
         ramp["last_bump"] = utcnow().isoformat()
         ramp["floods"] = 0
     return min(ceiling, base + step * int(ramp["level"]))
@@ -96,7 +103,6 @@ def note_flood(state):
 
 
 def slot_pool(campaign, slot, slots):
-    """Teks dan gambar untuk satu slot, wajib dari campaign.json."""
     kind = slots.get(slot, "buyer")
     block = (campaign.get("slots") or {}).get(slot) or {}
     texts = [t for t in (block.get("texts") or []) if isinstance(t, str) and t.strip()]
@@ -107,10 +113,7 @@ def slot_pool(campaign, slot, slots):
 
 
 def image_path(url):
-    """Unduh gambar sekali ke cache lokal, balikin path-nya."""
-    if not url:
-        return None
-    if not url.lower().startswith(("http://", "https://")):
+    if not url or not url.lower().startswith(("http://", "https://")):
         return None
     IMAGE_CACHE.mkdir(exist_ok=True)
     name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".img"
@@ -152,6 +155,44 @@ async def deliver(client, entity, text, image):
         await client.send_message(entity, text, link_preview=False)
 
 
+async def join_phase(client, queue, state, max_join):
+    """Join grup yang belum diikuti. Balikin jumlah yang berhasil."""
+    joined = 0
+    for target in queue:
+        if joined >= max_join:
+            break
+        username = target["username"]
+        meta = state["targets"].setdefault(username, {})
+        try:
+            entity, reason = await resolve_target(client, username)
+        except errors.FloodWaitError:
+            raise
+        except Exception as e:
+            meta["last_error"] = f"{type(e).__name__}: {e}"[:180]
+            continue
+        if entity is None:
+            meta["skip_reason"] = reason
+            continue
+        if not isinstance(entity, Channel):
+            meta["joined"] = True
+            continue
+        try:
+            await client(functions.channels.JoinChannelRequest(entity))
+        except errors.UserAlreadyParticipantError:
+            pass
+        except errors.FloodWaitError:
+            raise
+        except Exception as e:
+            meta["last_error"] = f"join gagal: {type(e).__name__}"[:180]
+            continue
+        meta["joined"] = True
+        meta["joined_at"] = utcnow().isoformat()
+        joined += 1
+        print(f"join @{username}")
+        await asyncio.sleep(random.uniform(5, 12))
+    return joined
+
+
 async def main():
     api_id = os.getenv("TG_API_ID")
     api_hash = os.getenv("TG_API_HASH")
@@ -166,7 +207,8 @@ async def main():
     settings = load("settings.json", {})
     slots = settings.get("slots") or DEFAULT_SLOTS
     autojoin = bool(settings.get("autojoin", True))
-    max_join = int(settings.get("max_join", 10))
+    join_first = bool(settings.get("join_first", True))
+    max_join = int(settings.get("max_join", 20))
     per_run_max = int(settings.get("per_run_max", 48))
     daily_cap = int(settings.get("daily_cap", 192))
     base = int(settings.get("base_per_run", 8))
@@ -181,10 +223,6 @@ async def main():
 
     slot, day = pick_slot(slots)
     kind, texts, images = slot_pool(campaign, slot, slots)
-    if not texts:
-        print("katalog kosong, klik Sinkron katalog dari Threads di panel")
-        return 1
-
     per_run = plan_ramp(state, base, step, per_run_max, ramp_days)
     sent_today = int(state.get("daily", {}).get(day, 0))
     daily_ceiling = min(daily_cap, per_run * len(slots))
@@ -194,35 +232,15 @@ async def main():
         return 0
 
     done = state.setdefault("slots", {}).setdefault(slot, {})
-    cursors = state.setdefault("cursors", {}).setdefault(slot, {})
+    cursors = state.setdefault("cursors", {}).setdefault(kind, {})
 
-    queue = []
-    for target in targets:
-        username = target["username"]
-        if not target.get("enabled", True):
-            continue
-        if (done.get(username) or {}).get("date") == day:
-            continue
-        queue.append(target)
+    aktif = [t for t in targets if t.get("enabled", True) and t.get("username")]
+    belum_join = [t for t in aktif if not state.get("targets", {}).get(t["username"], {}).get("joined")]
+    anggota = [t for t in aktif if state.get("targets", {}).get(t["username"], {}).get("joined")]
+    antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
 
-    if not queue:
-        save("state.json", state)
-        print(f"slot {slot} ({kind}) sudah selesai untuk semua target hari ini")
-        return 0
-
-    # yang paling lama tidak dapat giliran dikirim duluan, biar tidak ada grup
-    # yang kena empat kali sementara grup lain nol
-    def urutan(target):
-        meta = state.get("targets", {}).get(target["username"], {})
-        terakhir = parse_ts(meta.get("last_sent"))
-        return (
-            terakhir.timestamp() if terakhir else 0,
-            int(meta.get("sends", 0)),
-        )
-
-    queue.sort(key=urutan)
-    queue = queue[: min(per_run, daily_ceiling - sent_today)]
-    print(f"slot {slot} ({kind}): {len(texts)} teks, {len(images)} gambar, kirim ke {len(queue)} dari {len(targets)} target")
+    print(f"slot {slot} ({kind}), {len(texts)} teks {len(images)} gambar")
+    print(f"target aktif {len(aktif)}, sudah anggota {len(anggota)}, belum join {len(belum_join)}")
 
     client = TelegramClient(StringSession(session), int(api_id), api_hash)
     await client.connect()
@@ -231,11 +249,46 @@ async def main():
         await client.disconnect()
         return 1
 
+    changed_targets = False
+
+    if autojoin and belum_join and (join_first or not anggota):
+        print(f"fase join: {min(len(belum_join), max_join)} dari {len(belum_join)} grup")
+        try:
+            if not DRY_RUN:
+                joined = await join_phase(client, belum_join, state, max_join)
+                save("state.json", state)
+                print(f"selesai join {joined} grup, kirim pesan ditunda sampai semua grup diikuti")
+            else:
+                for target in belum_join[:max_join]:
+                    print(f"[dry] join @{target['username']}")
+        except errors.FloodWaitError as e:
+            note_flood(state)
+            save("state.json", state)
+            print(f"floodwait {e.seconds}s saat join, berhenti")
+            await client.disconnect()
+            return 0
+        if join_first and belum_join[min(len(belum_join), max_join):] and not anggota:
+            await client.disconnect()
+            return 0
+
+    if not antre_kirim:
+        save("state.json", state)
+        print("tidak ada grup yang siap dikirimi di slot ini")
+        await client.disconnect()
+        return 0
+
+    def urutan(target):
+        meta = state.get("targets", {}).get(target["username"], {})
+        terakhir = parse_ts(meta.get("last_sent"))
+        return (terakhir.timestamp() if terakhir else 0, int(meta.get("sends", 0)))
+
+    antre_kirim.sort(key=urutan)
+    antre_kirim = antre_kirim[: min(per_run, daily_ceiling - sent_today)]
+
     sent = 0
-    joins = 0
-    for target in queue:
+    for target in antre_kirim:
         username = target["username"]
-        meta = state.setdefault("targets", {}).setdefault(username, {})
+        meta = state["targets"].setdefault(username, {})
         try:
             entity, reason = await resolve_target(client, username)
         except errors.FloodWaitError as e:
@@ -249,33 +302,15 @@ async def main():
             continue
 
         if entity is None:
-            meta["last_error"] = reason
             meta["skip_reason"] = reason
             continue
 
-        if autojoin and joins < max_join and isinstance(entity, Channel):
-            try:
-                await client(functions.channels.JoinChannelRequest(entity))
-                joins += 1
-                await asyncio.sleep(random.uniform(5, 12))
-            except errors.UserAlreadyParticipantError:
-                pass
-            except errors.FloodWaitError as e:
-                note_flood(state)
-                save("state.json", state)
-                print(f"floodwait {e.seconds}s saat join {username}, berhenti")
-                await client.disconnect()
-                return 0
-            except Exception as e:
-                meta["last_error"] = f"join gagal: {type(e).__name__}"[:180]
-
         index = int(cursors.get(username, 0))
-        text = texts[index % len(texts)]
-        text = text.replace("{link}", f"{SITE}/?ref=tg_{username.lower()}")
+        text = texts[index % len(texts)].replace("{link}", f"{SITE}/?ref=tg_{username.lower()}")
         image = image_path(images[index % len(images)]) if images else None
 
         if DRY_RUN:
-            print(f"[dry] {slot} {kind} @{username} teks#{index % len(texts) + 1} gambar={'ada' if image else 'tidak ada'}")
+            print(f"[dry] {slot} {kind} @{username} variasi ke-{index % len(texts) + 1}/{len(texts)}")
             sent += 1
             continue
 
@@ -289,9 +324,12 @@ async def main():
             await asyncio.sleep(wait)
             await client.disconnect()
             return 0
-        except (errors.ChatWriteForbiddenError, errors.ChannelPrivateError):
-            meta["last_error"] = "tidak boleh kirim di grup ini"
-            meta["skip_reason"] = "write_forbidden"
+        except DEAD_ERRORS:
+            meta["dead"] = True
+            meta["skip_reason"] = "tidak bisa kirim, target dimatikan otomatis"
+            target["enabled"] = False
+            changed_targets = True
+            print(f"@{username} menolak atau mengeluarkan akun, dikeluarkan dari daftar")
             continue
         except errors.SlowModeWaitError as e:
             meta["last_error"] = f"slow mode {e.seconds}s"
@@ -307,15 +345,17 @@ async def main():
         cursors[username] = index + 1
         done[username] = {"date": day, "at": utcnow().isoformat()}
         state.setdefault("daily", {})[day] = sent_today + sent
-        print(f"terkirim {slot} {kind} -> @{username} (teks {index % len(texts) + 1})")
+        print(f"terkirim {slot} {kind} -> @{username} variasi ke-{index % len(texts) + 1}")
 
-        if sent < len(queue):
+        if sent < len(antre_kirim):
             await asyncio.sleep(random.uniform(gap_min, gap_max))
 
     state.setdefault("daily", {})[day] = sent_today + sent
     save("state.json", state)
+    if changed_targets:
+        save("targets.json", {"note": "Username target. Channel dikirim ke grup diskusinya kalau ada.", "targets": targets})
     await client.disconnect()
-    print(f"selesai: {sent} pesan, {joins} join, jatah slot berikutnya {per_run}")
+    print(f"selesai: {sent} pesan terkirim di slot {slot}")
     return 0
 
 

@@ -425,6 +425,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     max(5, min(3600, (int) ($_POST['gap_min'] ?? 40))),
                     max(10, min(7200, (int) ($_POST['gap_max'] ?? 150))),
                 ];
+                $config['join_first'] = !empty($_POST['join_first']);
+                $discover = is_array($config['discover'] ?? null) ? $config['discover'] : [];
+                $discover['enabled'] = !empty($_POST['discover_enabled']);
+                $discover['daily_new'] = max(0, min(50, (int) ($_POST['discover_daily'] ?? 5)));
+                $discover['maintain_per_run'] = max(0, min(100, (int) ($_POST['discover_maintain'] ?? 15)));
+                $queries = [];
+                foreach (preg_split('/\r?\n/', (string) ($_POST['discover_queries'] ?? '')) ?: [] as $line) {
+                    $line = trim($line);
+                    if ($line !== '') {
+                        $queries[] = $line;
+                    }
+                }
+                if ($queries !== []) {
+                    $discover['queries'] = array_values(array_unique($queries));
+                }
+                $config['discover'] = $discover;
                 $slots = [];
                 foreach (['08:00', '12:00', '16:00', '20:00'] as $slot) {
                     $kind = (string) ($_POST['slot_' . str_replace(':', '', $slot)] ?? 'buyer');

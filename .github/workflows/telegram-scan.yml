@@ -1,0 +1,46 @@
+name: Telegram group scanner
+
+on:
+  schedule:
+    # tiap 2 jam, sepanjang hari
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: telegram-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r tools/telegram/requirements.txt
+
+      - name: Scan dan bersihkan grup
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+        run: python tools/telegram/discover.py
+
+      - name: Simpan hasil
+        run: |
+          if git diff --quiet -- tools/telegram/targets.json tools/telegram/state.json; then
+            echo "tidak ada perubahan"
+            exit 0
+          fi
+          git config user.name "arkprem-bot"
+          git config user.email "bot@arkprem.web.id"
+          git add tools/telegram/targets.json tools/telegram/state.json
+          git commit -m "chore(telegram): hasil scan grup"
+          git push

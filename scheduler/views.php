@@ -960,6 +960,10 @@ function renderTelegram(Store $store): void
                 <input type="checkbox" name="autojoin" value="1" <?= !empty($config['autojoin']) ? 'checked' : '' ?>>
                 <span>Join grup otomatis sebelum kirim</span>
             </label>
+            <label class="check">
+                <input type="checkbox" name="join_first" value="1" <?= !empty($config['join_first']) ? 'checked' : '' ?>>
+                <span>Kalau masih ada grup yang belum diikuti, run ini hanya join dulu</span>
+            </label>
             <div class="field-row">
                 <label class="field">
                     <span class="label">Maks pesan per slot</span>
@@ -1016,6 +1020,30 @@ function renderTelegram(Store $store): void
                         </label>
                     <?php endforeach; ?>
                 </div>
+            </fieldset>
+            <fieldset class="field">
+                <legend class="label">Pemindai grup</legend>
+                <label class="check">
+                    <input type="checkbox" name="discover_enabled" value="1" <?= !empty($config['discover']['enabled']) ? 'checked' : '' ?>>
+                    <span>Cari grup baru dan bersihkan grup mati otomatis, tiap 2 jam</span>
+                </label>
+                <div class="field-row">
+                    <label class="field">
+                        <span class="label">Grup baru per hari</span>
+                        <input class="input tab" type="number" name="discover_daily" min="0" max="50" value="<?= e((string) (($config['discover']['daily_new'] ?? 5))) ?>">
+                        <span class="hint">maksimal grup baru yang ditambahkan tiap hari.</span>
+                    </label>
+                    <label class="field">
+                        <span class="label">Grup dicek per putaran</span>
+                        <input class="input tab" type="number" name="discover_maintain" min="0" max="100" value="<?= e((string) (($config['discover']['maintain_per_run'] ?? 15))) ?>">
+                        <span class="hint">berapa target lama diperiksa ulang tiap 2 jam, buat buang yang mati.</span>
+                    </label>
+                </div>
+                <label class="field">
+                    <span class="label">Kata kunci pencarian</span>
+                    <textarea class="input" name="discover_queries" rows="5"><?= e(implode("\n", (array) ($config['discover']['queries'] ?? []))) ?></textarea>
+                    <span class="hint">satu per baris. dipakai pencarian global Telegram buat cari grup baru.</span>
+                </label>
             </fieldset>
             <button type="submit" class="btn">Simpan pengaturan</button>
         </form>
