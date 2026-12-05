@@ -79,6 +79,7 @@ jobs:
           TG_MIN_GAP_DAYS: '2'
           TG_AUTOJOIN: '1'
           TG_MAX_JOIN: '10'
+          TG_RAMP_DAYS: '1'
         run: python tools/telegram/send.py
 
       - name: Simpan hasil audit

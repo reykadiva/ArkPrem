@@ -83,16 +83,20 @@ Kalau `campaign.json` belum ada, pengirim jatuh ke `templates.json` lama, dan it
 
 ## jatah pesan dan tangga
 
-Jumlah pesan per slot naik bertahap. Mulai 8 per slot, naik 8 setiap 3 hari tanpa FloodWait, turun 8 setiap kena FloodWait. Plafon 82 per slot, artinya 328 pesan sehari, dan itu artinya tiap grup kena 4 kali sehari seperti di Threads.
+Jumlah pesan per slot naik bertahap. Mulai 8 per slot, naik 8 **setiap hari** tanpa FloodWait, turun 8 setiap kena FloodWait. Plafonnya jumlah target yang aktif, sekarang 48.
 
-| level | per slot | per hari | grup yang disentuh per slot |
+| hari | level | per slot | per hari |
 |---|---|---|---|
-| 0 | 8 | 32 | 8 dari 82 |
-| 3 | 32 | 128 | 32 dari 82 |
-| 6 | 56 | 224 | 56 dari 82 |
-| 9 | 80 | 320 | hampir semua |
+| 1 | 0 | 8 | 32 |
+| 2 | 1 | 16 | 64 |
+| 3 | 2 | 24 | 96 |
+| 4 | 3 | 32 | 128 |
+| 5 | 4 | 40 | 160 |
+| 6 | 5 | 48 | 192 |
 
-Kalau lo mau penuh sekarang juga tanpa nunggu tangga naik, set `TG_MAX_PER_RUN` tetap 82 dan naikkan `level` di `state.json` jadi `9`. Tapi baca bagian risiko di bawah dulu: 328 pesan sehari dari akun baru hampir pasti kena batasi, dan kalau kena, semua grup hilang sekaligus.
+jadi penuh dalam sekitar 6 hari, bukan 2 minggu. kalau kena FloodWait, level turun satu dan hitungannya mundur sehari.
+
+kalau mau lebih cepat atau lebih lambat, ubah `TG_RAMP_DAYS` di workflow: `1` berarti naik tiap hari, `3` berarti naik tiap tiga hari.
 
 Urutan antrian tiap slot diacak dari target yang belum kebagian hari itu, jadi ga selalu grup yang sama yang kena di awal.
 
