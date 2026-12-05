@@ -251,13 +251,13 @@ async def main():
 
     changed_targets = False
 
-    if autojoin and belum_join and (join_first or not anggota):
+    if autojoin and belum_join:
         print(f"fase join: {min(len(belum_join), max_join)} dari {len(belum_join)} grup")
         try:
             if not DRY_RUN:
                 joined = await join_phase(client, belum_join, state, max_join)
                 save("state.json", state)
-                print(f"selesai join {joined} grup, kirim pesan ditunda sampai semua grup diikuti")
+                print(f"selesai join {joined} grup")
             else:
                 for target in belum_join[:max_join]:
                     print(f"[dry] join @{target['username']}")
@@ -267,9 +267,17 @@ async def main():
             print(f"floodwait {e.seconds}s saat join, berhenti")
             await client.disconnect()
             return 0
-        if join_first and belum_join[min(len(belum_join), max_join):] and not anggota:
+        # hitung ulang siapa yang masih belum diikuti setelah fase join ini
+        sisa_join = [t for t in aktif if not state.get("targets", {}).get(t["username"], {}).get("joined")]
+        if join_first and sisa_join:
+            save("state.json", state)
+            print(f"masih ada {len(sisa_join)} grup belum diikuti, kirim ditunda ke run berikutnya")
             await client.disconnect()
             return 0
+        if join_first and not sisa_join:
+            print("semua grup sudah diikuti, lanjut kirim di run ini")
+            anggota = [t for t in aktif if state.get("targets", {}).get(t["username"], {}).get("joined")]
+            antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
 
     if not antre_kirim:
         save("state.json", state)

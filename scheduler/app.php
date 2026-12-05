@@ -409,7 +409,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     go('telegram');
                 }
                 $file = $cloud->get('tools/telegram/settings.json');
-                $config = $file !== null ? json_decode($file['content'], true) : null;
+                if ($file === null) {
+                    flash('bad', 'settings.json ga kebaca dari repo, simpan koneksi github dulu');
+                    go('telegram');
+                }
+                $config = json_decode($file['content'], true);
                 if (!is_array($config)) {
                     $config = [];
                 }

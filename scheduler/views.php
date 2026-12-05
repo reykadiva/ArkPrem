@@ -829,7 +829,7 @@ function renderTelegram(Store $store): void
         $error = 'token github belum diisi, jadi panel ini belum bisa baca atau nulis apa pun.';
     } else {
         $tgtFile = $cloud->get('tools/telegram/targets.json');
-        if ($tplFile === null || $tgtFile === null) {
+        if ($tgtFile === null) {
             $error = 'repo kebaca tapi file userbot ga ketemu. cek nama repo dan branch di bawah.';
         } else {
             $loaded = true;
