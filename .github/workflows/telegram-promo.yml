@@ -59,6 +59,8 @@ jobs:
           TG_MAX_PER_RUN: '10'
           TG_DAILY_CAP: '40'
           TG_MIN_GAP_DAYS: '2'
+          TG_AUTOJOIN: '0'
+          TG_MAX_JOIN: '3'
         run: python tools/telegram/send.py
 
       - name: Simpan state

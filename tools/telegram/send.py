@@ -31,6 +31,8 @@ IMAGES = BASE / "images"
 SITE = "https://arkprem.web.id"
 
 DRY_RUN = os.getenv("TG_DRY_RUN") == "1"
+AUTOJOIN = os.getenv("TG_AUTOJOIN") == "1"
+MAX_JOIN = int(os.getenv("TG_MAX_JOIN", "3"))
 PER_RUN_CEILING = int(os.getenv("TG_MAX_PER_RUN", "10"))
 DAILY_CEILING = int(os.getenv("TG_DAILY_CAP", "40"))
 MIN_GAP_DAYS = float(os.getenv("TG_MIN_GAP_DAYS", "2"))
@@ -184,6 +186,7 @@ async def main():
         return 1
 
     sent = 0
+    joins_used = 0
     for target in queue:
         username = target["username"]
         meta = state["targets"].setdefault(username, {})
@@ -209,6 +212,24 @@ async def main():
         text = pick_template(templates, state.get("recent_templates", []))
         text = text.replace("{link}", f"{SITE}/?ref=tg_{username.lower()}")
         image = pick_image()
+
+        if AUTOJOIN and joins_used < MAX_JOIN and isinstance(entity, Channel):
+            try:
+                await client(functions.channels.JoinChannelRequest(entity))
+                joins_used += 1
+                meta["joined_at"] = utcnow().isoformat()
+                await asyncio.sleep(random.uniform(6, 15))
+            except errors.UserAlreadyParticipantError:
+                pass
+            except errors.FloodWaitError as e:
+                note_flood(state)
+                save("state.json", state)
+                print(f"floodwait {e.seconds}s saat join @{username}, run berhenti")
+                await client.disconnect()
+                return 0
+            except Exception as e:
+                meta["last_error"] = f"join gagal: {type(e).__name__}"[:180]
+                print(f"join @{username} gagal: {meta['last_error']}, tetap coba kirim")
 
         if DRY_RUN:
             print(f"[dry] @{username} gambar={image.name if image else 'tidak ada'} teks={text[:60]}...")

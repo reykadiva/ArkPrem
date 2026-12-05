@@ -95,6 +95,15 @@ Di tab Actions, pilih `Telegram promo sender`, klik `Run workflow`, biarkan `dry
 
 Kalau daftar target dan teksnya sudah masuk akal, baru isi `TG_ENABLED` dengan `1`.
 
+## soal join grup
+
+Grup diskusi publik hampir selalu menuntut lo jadi anggota dulu sebelum bisa kirim. Karena itu ada dua pilihan:
+
+- **manual** (default): lo join sendiri grup yang mau dipakai. pengirim langsung kirim ke yang sudah lo ikuti, dan target lain gagal dengan tanda `write_forbidden`.
+- **otomatis**: set `TG_AUTOJOIN` jadi `1` di workflow. pengirim akan join sendiri ke grup sebelum kirim, maksimal `TG_MAX_JOIN` grup per run, dengan jeda 6 sampai 15 detik setelah join.
+
+Join otomatis itu sinyal yang lebih keras ke Telegram daripada cuma kirim. Nyalakan setelah akun lo kelihatan sehat beberapa hari, dan jangan naikkan `TG_MAX_JOIN` lebih dari 5.
+
 ## matiin
 
 Tiga cara, dari paling cepat:
