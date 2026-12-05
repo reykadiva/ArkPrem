@@ -344,6 +344,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             case 'test-x':
                 $bearer = trim((string) ($_POST['x_oauth2_access_token'] ?? ''));
+                $refresh = trim((string) ($_POST['x_oauth2_refresh_token'] ?? ''));
+                $clientId = trim((string) ($_POST['x_oauth2_client_id'] ?? ''));
+                $clientSecret = trim((string) ($_POST['x_oauth2_client_secret'] ?? ''));
+
+                // tes = sekalian buktiin refresh token masih idup, karena access token cuma 2 jam
+                if ($bearer !== '' && $refresh !== '' && $clientId !== '') {
+                    try {
+                        $fresh = (new X(new Http()))->refreshOauth2($refresh, $clientId, $clientSecret);
+                        if ($fresh['access_token'] !== '') {
+                            $bearer = $fresh['access_token'];
+                            $store->applySettings(['channels' => ['x' => [
+                                'oauth2_access_token' => $fresh['access_token'],
+                                'oauth2_refresh_token' => $fresh['refresh_token'],
+                                'oauth2_issued_at' => date('c'),
+                            ]]]);
+                            $store->save();
+                        }
+                    } catch (PublishException $e) {
+                        $detail = $e->detail === '' ? '' : ' | ' . Str::cut($e->detail, 200);
+                        flash('bad', 'refresh token ditolak: ' . $e->getMessage() . $detail);
+                        go('settings');
+                    }
+                }
+
                 $client = new X(
                     new Http(),
                     trim((string) ($_POST['x_consumer_key'] ?? '')),
