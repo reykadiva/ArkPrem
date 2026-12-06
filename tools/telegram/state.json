@@ -7,7 +7,7 @@
  },
  "recent_templates": [],
  "daily": {
-  "2026-12-06": 20
+  "2026-12-06": 18
  },
  "targets": {
   "Drakordramakoreasubindo": {
@@ -474,9 +474,9 @@
   }
  },
  "promo": {
-  "at": "2026-12-06T06:21:02.073011+00:00",
-  "stage": "selesai",
-  "detail": "terkirim=2 slot=08:00"
+  "at": "2026-12-06T06:21:19.131758+00:00",
+  "stage": "bukan-jam-slot",
+  "detail": "13:21"
  },
  "verify": {
   "Drakordramakoreasubindo": {
@@ -496,7 +496,7 @@
    "reason": "captcha atau verifikasi bot"
   },
   "grosirhijabflow": {
-   "at": "2026-12-06T06:18:36.482874+00:00",
+   "at": "2026-12-06T05:25:15.047204+00:00",
    "reason": "ChatWriteForbiddenError"
   },
   "promosiceritawattpadindonesia": {
