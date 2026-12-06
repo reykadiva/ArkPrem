@@ -275,14 +275,32 @@ async def kirim(client, entity, text, image):
     raise galat
 
 
-async def join_phase(client, queue, state, max_join):
+async def join_phase(client, queue, state, max_join, wait_max=600, wait_budget=1800):
     """Join grup yang belum diikuti. Balikin (berhasil, gagal, dilewati).
 
     Tiap kegagalan dicetak apa adanya. Kalau diam saja, run yang berhenti
     kelihatan seperti tidak mengerjakan apa pun padahal sedang gagal semua.
+
+    Rem join Telegram jarang lebih dari 5 menit. Kalau tunggunya masih pendek,
+    ditunggu saja lalu lanjut, karena kalau langsung berhenti sisa kuota run ini
+    hangus. Batas total tunggu dijaga supaya run tidak menggantung.
     """
     joined = failed = skipped = 0
     total = len(queue)
+    tunggu_total = 0
+
+    async def tunggu_rem(galat):
+        nonlocal tunggu_total
+        sisa = galat.seconds
+        if sisa > wait_max or tunggu_total + sisa > wait_budget:
+            raise galat
+        jeda = sisa + random.uniform(5, 15)
+        print(f"  rem join {sisa}s, ditunggu dulu lalu lanjut")
+        note_flood(state)
+        save("state.json", state)
+        await asyncio.sleep(jeda)
+        tunggu_total += int(sisa)
+
     for nomor, target in enumerate(queue, start=1):
         if joined >= max_join:
             print(f"batas join per run {max_join} tercapai, sisa grup menyusul di run berikutnya")
@@ -292,8 +310,10 @@ async def join_phase(client, queue, state, max_join):
         print(f"[join {nomor}/{total}] @{username}")
         try:
             entity, reason = await resolve_target(client, username)
-        except errors.FloodWaitError:
-            raise
+        except errors.FloodWaitError as e:
+            await tunggu_rem(e)
+            failed += 1
+            continue
         except Exception as e:
             meta["last_error"] = f"{type(e).__name__}: {e}"[:180]
             print(f"  gagal kenali: {type(e).__name__}")
@@ -312,8 +332,16 @@ async def join_phase(client, queue, state, max_join):
             await client(functions.channels.JoinChannelRequest(entity))
         except errors.UserAlreadyParticipantError:
             pass
-        except errors.FloodWaitError:
-            raise
+        except errors.InviteRequestSentError:
+            meta["join_requested_at"] = utcnow().isoformat()
+            meta["skip_reason"] = "menunggu persetujuan admin grup"
+            print("  grup pakai persetujuan, permintaan sudah dikirim. dicoba lagi besok")
+            skipped += 1
+            continue
+        except errors.FloodWaitError as e:
+            await tunggu_rem(e)
+            failed += 1
+            continue
         except Exception as e:
             meta["last_error"] = f"join gagal: {type(e).__name__}"[:180]
             print(f"  join ditolak: {type(e).__name__}")
@@ -321,9 +349,12 @@ async def join_phase(client, queue, state, max_join):
             continue
         meta["joined"] = True
         meta["joined_at"] = utcnow().isoformat()
+        meta.pop("join_requested_at", None)
         joined += 1
         print("  masuk")
         await asyncio.sleep(random.uniform(5, 12))
+    if tunggu_total:
+        print(f"total menunggu rem join di run ini: {tunggu_total} detik")
     return joined, failed, skipped
 
 
@@ -347,6 +378,10 @@ async def main():
     gap_pair = settings.get("gap_seconds") or DEFAULT_GAP
     gap_min, gap_max = int(gap_pair[0]), int(gap_pair[1])
     min_join_age = int(settings.get("min_join_age_min", 30))
+    join_wait_max = int(settings.get("join_wait_max_s", 600))
+    join_wait_budget = int(settings.get("join_wait_budget_s", 1800))
+    verify_retry_hours = int(settings.get("verify_retry_hours", 6))
+    join_retry_hours = int(settings.get("join_request_retry_hours", 24))
 
     api_id = os.getenv("TG_API_ID")
     api_hash = os.getenv("TG_API_HASH")
@@ -389,11 +424,33 @@ async def main():
     cursors = state.setdefault("cursors", {}).setdefault(kind, {})
 
     mati = {str(k).lower() for k in (state.get("removed") or {})}
+
+    # Grup yang dimatikan karena verifikasi dicoba lagi berkala, karena captcha
+    # bot kadang bisa dilewati sekarang walau tadi tidak bisa.
+    tandai_verifikasi = state.get("verify") or {}
+    coba_lagi = set()
+    for nama, info in tandai_verifikasi.items():
+        waktu = parse_ts(info.get("at")) if isinstance(info, dict) else None
+        if waktu is None or (utcnow() - waktu) >= timedelta(hours=verify_retry_hours):
+            coba_lagi.add(str(nama).lower())
+    if coba_lagi:
+        print(f"{len(coba_lagi)} grup yang dimatikan karena verifikasi dicoba lagi")
+
     aktif = [
         t for t in targets
-        if t.get("enabled", True) and t.get("username") and str(t["username"]).lower() not in mati
+        if (t.get("enabled", True) or str(t.get("username", "")).lower() in coba_lagi)
+        and t.get("username") and str(t["username"]).lower() not in mati
     ]
-    belum_join = [t for t in aktif if not state["targets"].get(t["username"], {}).get("joined")]
+
+    def masih_ditunggu(target):
+        """Grup yang pakai persetujuan admin tidak dicoba ulang tiap run."""
+        diminta = parse_ts(state["targets"].get(target["username"], {}).get("join_requested_at"))
+        return diminta is not None and (utcnow() - diminta) < timedelta(hours=join_retry_hours)
+
+    belum_join = [
+        t for t in aktif
+        if not state["targets"].get(t["username"], {}).get("joined") and not masih_ditunggu(t)
+    ]
     anggota = [t for t in aktif if state["targets"].get(t["username"], {}).get("joined")]
     antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
 
@@ -415,7 +472,9 @@ async def main():
         print(f"fase join: {min(len(belum_join), max_join)} dari {len(belum_join)} grup")
         try:
             if not DRY_RUN:
-                joined, failed, skipped = await join_phase(client, belum_join, state, max_join)
+                joined, failed, skipped = await join_phase(
+                    client, belum_join, state, max_join, join_wait_max, join_wait_budget
+                )
                 save("state.json", state)
                 mark(state, "join-selesai", f"masuk={joined} gagal={failed} dilewati={skipped}")
                 print(f"selesai join: {joined} masuk, {failed} gagal, {skipped} dilewati")
