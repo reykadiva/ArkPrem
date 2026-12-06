@@ -1,6 +1,6 @@
-python 3.12.16, folder telegram, commit 685f67f
+python 3.12.16, folder telegram, commit 828eb87
 kredensial: api_id=True api_hash=True session=True
 file: settings=True targets=True state=True
-maintain: 37 dicek, 0 dimatikan
+maintain: 39 dicek, 0 dimatikan
 discover: kuota 5 grup hari ini sudah kepakai
-total target 48, aktif 37
+total target 41, aktif 39
