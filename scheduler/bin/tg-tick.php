@@ -52,6 +52,19 @@ if ($token === '') {
     exit(1);
 }
 
+/**
+ * Pengirim promo hanya berguna di jam slot. Memicunya tiap jam cuma bikin run
+ * kosong yang menghabiskan menit Actions dan menimpa laporan run sebelumnya.
+ * Jam di sini cermin dari tools/telegram/settings.json.
+ */
+if ($which === 'promo' && ($argv[2] ?? '') !== 'paksa') {
+    $jam = (int) date('G');
+    if (!in_array($jam, [8, 12, 16, 20], true)) {
+        $note("promo: lewat, jam {$jam} bukan jam slot");
+        exit(0);
+    }
+}
+
 $url = 'https://api.github.com/repos/' . $repo . '/actions/workflows/' . $workflows[$which] . '/dispatches';
 $handle = curl_init($url);
 curl_setopt_array($handle, [

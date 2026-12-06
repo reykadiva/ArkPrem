@@ -15,9 +15,7 @@
    "joined": true,
    "joined_at": "2026-12-06T03:31:08.776095+00:00",
    "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)",
-   "skip_reason": "belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi slot berikutnya",
-   "verify": true,
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi slot berikutnya"
   },
   "moolight02": {
    "checked_at": "2026-12-06T04:24:43.970051+07:00",
@@ -32,9 +30,7 @@
    "joined": true,
    "joined_at": "2026-12-06T03:31:29.226482+00:00",
    "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)",
-   "skip_reason": "belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi slot berikutnya",
-   "verify": true,
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi slot berikutnya"
   },
   "nongkipromote": {
    "checked_at": "2026-12-06T04:24:45.874411+07:00",
@@ -85,9 +81,7 @@
    "joined": true,
    "joined_at": "2026-12-06T03:32:36.359750+00:00",
    "last_error": "UserBannedInChannelError: You're banned from sending messages in supergroups/channels (caused by SetTypingRequest)",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "verify": true,
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya"
   },
   "jualbeliakuninstagram": {
    "checked_at": "2026-12-06T04:24:52.325998+07:00",
@@ -122,9 +116,7 @@
    "checked_at": "2026-12-06T04:24:55.227592+07:00",
    "joined": true,
    "joined_at": "2026-12-06T04:14:43.145836+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi slot berikutnya",
-   "verify": true,
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi slot berikutnya"
   },
   "kiwpromotegan": {
    "checked_at": "2026-12-06T04:24:55.951768+07:00",
@@ -144,8 +136,7 @@
    "checked_at": "2026-12-06T04:24:57.859699+07:00",
    "joined": true,
    "joined_at": "2026-12-06T04:44:38.197019+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
-   "verify": true
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha"
   },
   "iklansukahati": {
    "checked_at": "2026-12-06T04:24:58.582942+07:00",
@@ -158,22 +149,19 @@
    "checked_at": "2026-12-06T04:24:59.310039+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:12:34.849833+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
-   "verify": true
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha"
   },
   "wowshopjbakun": {
    "checked_at": "2026-12-06T04:25:00.491512+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:12:42.405266+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
-   "verify": true
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha"
   },
   "gmaiklan": {
    "checked_at": "2026-12-06T04:25:01.216611+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:12:53.889504+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
-   "verify": true
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha"
   },
   "grouppulsa": {
    "checked_at": "2026-12-06T04:25:01.942793+07:00",
@@ -200,22 +188,19 @@
    "checked_at": "2026-12-06T04:25:04.115237+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:17:39.517573+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
-   "verify": true
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha"
   },
   "resellersgroup1": {
    "checked_at": "2026-12-06T04:25:04.840391+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:17:48.149316+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
-   "verify": true
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha"
   },
   "jualbeliakunmlmurah": {
    "checked_at": "2026-12-06T04:25:05.566049+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:18:01.219690+00:00",
-   "skip_reason": "belum diizinkan menulis (ForbiddenError), kemungkinan captcha",
-   "verify": true
+   "skip_reason": "belum diizinkan menulis (ForbiddenError), kemungkinan captcha"
   },
   "heavenmonster": {
    "checked_at": "2026-12-06T04:25:06.767833+07:00",
@@ -660,50 +645,5 @@
   "stage": "bukan-jam-slot",
   "detail": "19:00"
  },
- "verify": {
-  "Drakordramakoreasubindo": {
-   "at": "2026-12-06T04:15:02.523377+00:00",
-   "reason": "captcha atau verifikasi bot"
-  },
-  "promosigrup": {
-   "at": "2026-12-06T04:15:16.598455+00:00",
-   "reason": "captcha atau verifikasi bot"
-  },
-  "jualbeliakunpubgm": {
-   "at": "2026-12-06T04:15:23.948052+00:00",
-   "reason": "captcha atau verifikasi bot"
-  },
-  "jualbeliakunfreefire": {
-   "at": "2026-12-06T04:17:30.207515+00:00",
-   "reason": "captcha atau verifikasi bot"
-  },
-  "grosirhijabflow": {
-   "at": "2026-12-06T06:43:27.897331+00:00",
-   "reason": "ChatWriteForbiddenError"
-  },
-  "promosiceritawattpadindonesia": {
-   "at": "2026-12-06T06:43:35.446322+00:00",
-   "reason": "ChatWriteForbiddenError"
-  },
-  "wowshopjbakun": {
-   "at": "2026-12-06T06:43:44.312058+00:00",
-   "reason": "ChatWriteForbiddenError"
-  },
-  "gmaiklan": {
-   "at": "2026-12-06T06:43:51.653804+00:00",
-   "reason": "ChatWriteForbiddenError"
-  },
-  "iklanrumahsewamelaka": {
-   "at": "2026-12-06T06:43:58.333028+00:00",
-   "reason": "ChatWriteForbiddenError"
-  },
-  "resellersgroup1": {
-   "at": "2026-12-06T06:44:02.794030+00:00",
-   "reason": "ChatWriteForbiddenError"
-  },
-  "jualbeliakunmlmurah": {
-   "at": "2026-12-06T06:44:09.399831+00:00",
-   "reason": "ForbiddenError"
-  }
- }
+ "verify": {}
 }

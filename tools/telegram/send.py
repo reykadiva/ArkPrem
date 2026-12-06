@@ -46,6 +46,20 @@ DEAD_ERRORS = (
     errors.UserBannedInChannelError,
 )
 
+# Grup yang melarang gambar tapi masih menerima teks. Promonya tetap dikirim
+# sebagai teks biasa, jangan dibuang.
+MEDIA_FORBIDDEN = tuple(
+    getattr(errors, nama)
+    for nama in (
+        "ChatSendPhotosForbiddenError",
+        "ChatSendMediaForbiddenError",
+        "ChatSendGifsForbiddenError",
+        "ChatSendVideosForbiddenError",
+        "ChatSendStickersForbiddenError",
+    )
+    if hasattr(errors, nama)
+)
+
 
 def load(name, default):
     path = BASE / name
@@ -58,9 +72,13 @@ def save(name, data):
     (BASE / name).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def mark(state, stage, extra=""):
-    """Tulis tahap terakhir ke state.json, supaya run yang berhenti kelihatan sebabnya."""
-    state["promo"] = {"at": utcnow().isoformat(), "stage": stage, "detail": str(extra)[:200]}
+def mark(state, stage, extra="", kunci="promo"):
+    """Tulis tahap terakhir ke state.json, supaya run yang berhenti kelihatan sebabnya.
+
+    Run yang cuma mampir di luar jam slot dicatat di kunci terpisah, supaya
+    tahap pengiriman yang sebenarnya tidak ketimpa jadi "bukan-jam-slot".
+    """
+    state[kunci] = {"at": utcnow().isoformat(), "stage": stage, "detail": str(extra)[:200]}
     save("state.json", state)
     print(f"tahap: {stage}{' | ' + str(extra) if extra else ''}")
 
@@ -189,13 +207,13 @@ TOMBOL_AMAN = (
     "verif", "captcha", "human", "manusia", "bukan bot", "not a bot",
     "i am not", "click", "klik", "press", "tekan", "start", "mulai",
     "begin", "lanjut", "continue", "confirm", "konfirmasi", "check", "cek",
-    "✅", "👍",
+    "âœ…", "ðŸ‘",
 )
 
 TOMBOL_BAHAYA = (
     "report", "laporkan", "leave", "keluar", "block", "blokir", "ban",
     "cancel", "batal", "stop", "berhenti", "hapus", "delete", "remove",
-    "unsubscribe", "exit", "❌",
+    "unsubscribe", "exit", "âŒ",
 )
 
 
@@ -260,9 +278,12 @@ async def coba_verifikasi(client, entity):
         if not calon:
             continue
         aman = [c for c in calon if tombol_aman(c[2])]
-        if len(calon) == 1 and aman:
-            pilih = aman[0]
-        elif len(aman) == 1 and all(c in aman or any(b in str(c[2]).lower() for b in TOMBOL_BAHAYA) for c in calon):
+        berbahaya = lambda c: any(b in str(c[2]).lower() for b in TOMBOL_BAHAYA)
+        if len(calon) == 1 and not berbahaya(calon[0]):
+            # satu tombol di grup promosi hampir pasti tombol verifikasi,
+            # walaupun kalimatnya tidak cocok dengan daftar kata di atas
+            pilih = calon[0]
+        elif len(aman) == 1 and all(c in aman or berbahaya(c) for c in calon):
             pilih = aman[0]
         else:
             print(f"  verifikasi butuh pilihan manual ({len(calon)} tombol), dilewati")
@@ -283,10 +304,15 @@ async def kirim(client, entity, text, image):
     """Kirim promo. Kalau ditolak, lewati verifikasi lalu ulangi kirimnya.
 
     Sebagian bot minta dua langkah, jadi verifikasi dicoba dua putaran.
+    Grup yang melarang gambar tetap dikirimi teksnya saja.
     """
     try:
         await deliver(client, entity, text, image)
         return "ok"
+    except MEDIA_FORBIDDEN:
+        print("  grup ini melarang gambar, promo dikirim sebagai teks saja")
+        await client.send_message(entity, text, link_preview=False)
+        return "teks-saja"
     except errors.ForbiddenError as e:
         galat = e
     for _ in range(2):
@@ -295,6 +321,10 @@ async def kirim(client, entity, text, image):
         try:
             await deliver(client, entity, text, image)
             return "setelah-verifikasi"
+        except MEDIA_FORBIDDEN:
+            print("  grup ini melarang gambar, promo dikirim sebagai teks saja")
+            await client.send_message(entity, text, link_preview=False)
+            return "teks-saja"
         except errors.ForbiddenError as e:
             galat = e
     raise galat
@@ -417,12 +447,12 @@ async def main():
     print(f"python {sys.version.split()[0]}, commit {os.getenv('GITHUB_SHA', 'lokal')[:7]}")
     mark(state, "mulai", f"api_id={bool(api_id)} session={bool(session)} enabled={settings.get('enabled')}")
     if not (api_id and api_hash and session):
-        mark(state, "kredensial-kosong")
+        mark(state, "kredensial-kosong", kunci="promo_cek")
         print("kredensial TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
         return 1
 
     if not bool(settings.get("enabled", state.get("enabled", True))):
-        mark(state, "killswitch-mati")
+        mark(state, "killswitch-mati", kunci="promo_cek")
         print("kill switch mati (settings.enabled=false), tidak ngirim apa pun")
         return 0
 
@@ -434,7 +464,7 @@ async def main():
         slot, day = pick_slot(slots)
     if slot is None:
         jam = datetime.now(WIB).strftime("%H:%M")
-        mark(state, "bukan-jam-slot", jam)
+        mark(state, "bukan-jam-slot", jam, kunci="promo_cek")
         print(f"sekarang {jam} WIB, bukan jam slot ({', '.join(sorted(slots))}), tidak ada yang dikirim")
         return 0
     mark(state, "slot", f"{slot} {slots.get(slot, 'buyer')}")
@@ -617,6 +647,8 @@ async def main():
                     tunggu_kirim += int(e.seconds)
             if hasil == "setelah-verifikasi":
                 print("  lolos verifikasi, promo terkirim")
+            elif hasil == "teks-saja":
+                print("  promo terkirim sebagai teks, tanpa gambar")
         except errors.FloodWaitError as e:
             note_flood(state)
             save("state.json", state)

@@ -3,12 +3,12 @@
  "targets": [
   {
    "username": "Drakordramakoreasubindo",
-   "enabled": false,
+   "enabled": true,
    "note": "channel_with_discussion, kirim ke drakor_dramakorea_indo, 379280 anggota"
   },
   {
    "username": "promosigrup",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 8566 anggota"
   },
   {
@@ -28,7 +28,7 @@
   },
   {
    "username": "jualbeliakunpubgm",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 3517 anggota"
   },
   {
@@ -48,7 +48,7 @@
   },
   {
    "username": "jualbeliakunfreefire",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 1024 anggota"
   },
   {
@@ -63,7 +63,7 @@
   },
   {
    "username": "grosirhijabflow",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 721 anggota"
   },
   {
@@ -73,17 +73,17 @@
   },
   {
    "username": "promosiceritawattpadindonesia",
-   "enabled": false,
+   "enabled": true,
    "note": "channel_with_discussion, kirim ke promosiceritawattpadindo, 528 anggota"
   },
   {
    "username": "wowshopjbakun",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 473 anggota"
   },
   {
    "username": "gmaiklan",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 418 anggota"
   },
   {
@@ -103,17 +103,17 @@
   },
   {
    "username": "iklanrumahsewamelaka",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 2639 anggota"
   },
   {
    "username": "resellersgroup1",
-   "enabled": false,
+   "enabled": true,
    "note": "group, kirim ke grup langsung, 1912 anggota"
   },
   {
    "username": "jualbeliakunmlmurah",
-   "enabled": false,
+   "enabled": true,
    "note": "channel_with_discussion, kirim ke jualakunpalingmurah, 925 anggota"
   },
   {
