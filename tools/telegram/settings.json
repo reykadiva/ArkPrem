@@ -2,6 +2,8 @@
     "enabled": true,
     "per_run_max": 48,
     "daily_cap": 192,
+    "use_ramp": false,
+    "forbid_before_disable": 2,
     "base_per_run": 8,
     "step_per_run": 16,
     "ramp_days": 1,

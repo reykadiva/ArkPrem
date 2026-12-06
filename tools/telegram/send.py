@@ -208,6 +208,34 @@ def tombol_aman(teks):
     return any(a in t for a in TOMBOL_AMAN)
 
 
+async def ambil_pesan_verifikasi(client, entity):
+    """Kumpulkan pesan yang mungkin berisi tombol verifikasi.
+
+    Enam pesan terakhir tidak cukup: grup promosi ramai, pesan bot anti-spam
+    bisa sudah tergeser puluhan pesan ke belakang, atau justru dipin di atas.
+    """
+    kumpul = []
+    terlihat = set()
+    try:
+        for msg in await client.get_messages(entity, limit=100) or []:
+            if msg is not None and msg.id not in terlihat:
+                terlihat.add(msg.id)
+                kumpul.append(msg)
+    except Exception as e:
+        print(f"  cek verifikasi gagal: {type(e).__name__}")
+        return kumpul
+    try:
+        penuh = await client(functions.channels.GetFullChannelRequest(entity))
+        pin = getattr(penuh.full_chat, "pinned_msg_id", None)
+        if pin and pin not in terlihat:
+            tertempel = await client.get_messages(entity, ids=pin)
+            if tertempel is not None:
+                kumpul.insert(0, tertempel)
+    except Exception:
+        pass
+    return kumpul
+
+
 async def coba_verifikasi(client, entity):
     """Tekan tombol verifikasi kalau grup minta captcha yang cukup satu tombol.
 
@@ -216,13 +244,9 @@ async def coba_verifikasi(client, entity):
     pilih jawaban), jawabannya harus dibaca dari gambar dan salah tekan bisa
     berujung dikeluarkan, jadi lebih aman diserahkan ke manual.
     """
-    try:
-        pesan = await client.get_messages(entity, limit=6)
-    except Exception as e:
-        print(f"  cek verifikasi gagal: {type(e).__name__}")
-        return False
+    pesan = await ambil_pesan_verifikasi(client, entity)
 
-    for msg in pesan or []:
+    for msg in pesan:
         papan = getattr(msg, "reply_markup", None)
         baris = getattr(papan, "rows", None)
         if not baris:
@@ -251,7 +275,7 @@ async def coba_verifikasi(client, entity):
         except Exception as e:
             print(f"  tombol verifikasi gagal ditekan: {type(e).__name__}")
             return False
-    print("  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual")
+    print(f"  tidak ada pesan bertombol dari bot verifikasi ({len(pesan)} pesan diperiksa), diserahkan ke manual")
     return False
 
 
@@ -375,6 +399,7 @@ async def main():
     base = int(settings.get("base_per_run", 8))
     step = int(settings.get("step_per_run", 8))
     ramp_days = int(settings.get("ramp_days", 1))
+    use_ramp = bool(settings.get("use_ramp", False))
     gap_pair = settings.get("gap_seconds") or DEFAULT_GAP
     gap_min, gap_max = int(gap_pair[0]), int(gap_pair[1])
     min_join_age = int(settings.get("min_join_age_min", 30))
@@ -384,6 +409,7 @@ async def main():
     join_retry_hours = int(settings.get("join_request_retry_hours", 24))
     kirim_wait_max = int(settings.get("send_wait_max_s", 300))
     kirim_wait_budget = int(settings.get("send_wait_budget_s", 900))
+    forbid_before_disable = max(1, int(settings.get("forbid_before_disable", 2)))
 
     api_id = os.getenv("TG_API_ID")
     api_hash = os.getenv("TG_API_HASH")
@@ -414,7 +440,7 @@ async def main():
     mark(state, "slot", f"{slot} {slots.get(slot, 'buyer')}")
     kind, texts, images = slot_pool(campaign, slot, slots)
     mark(state, "katalog", f"{len(texts)} teks {len(images)} gambar")
-    per_run = plan_ramp(state, base, step, per_run_max, ramp_days)
+    per_run = plan_ramp(state, base, step, per_run_max, ramp_days) if use_ramp else per_run_max
     sent_today = int(state.get("daily", {}).get(day, 0))
     daily_ceiling = min(daily_cap, per_run * len(slots))
     if sent_today >= daily_ceiling:
@@ -529,7 +555,14 @@ async def main():
         return (terakhir.timestamp() if terakhir else 0, int(meta.get("sends", 0)))
 
     antre_kirim.sort(key=urutan)
-    antre_kirim = antre_kirim[: min(per_run, daily_ceiling - sent_today)]
+    siap_total = len(antre_kirim)
+    batas = min(per_run, daily_ceiling - sent_today)
+    antre_kirim = antre_kirim[:batas]
+    if siap_total > len(antre_kirim):
+        print(
+            f"antre {siap_total} grup, dikirim {len(antre_kirim)} saja "
+            f"(batas per run {per_run}, sisa kuota harian {daily_ceiling - sent_today})"
+        )
 
     sent = 0
     total_kirim = len(antre_kirim)
@@ -606,9 +639,19 @@ async def main():
             print(f"@{username} keluar, diblokir, atau privat ({jenis}), dihapus dari daftar")
             continue
         except errors.ForbiddenError as e:
-            # grup yang mewajibkan captcha atau verifikasi bot tidak bisa dikirimi
-            # sampai diverifikasi manual. Jangan dihapus, cukup dimatikan.
+            # Grup yang mewajibkan verifikasi bot tidak bisa dikirimi sampai
+            # dilewati. Jangan langsung dimatikan: pesan bot anti-spam sering
+            # baru muncul beberapa menit setelah join, jadi diberi dua percobaan.
             jenis = type(e).__name__
+            percobaan = int(meta.get("forbidden_count", 0)) + 1
+            meta["forbidden_count"] = percobaan
+            if percobaan < forbid_before_disable:
+                meta["skip_reason"] = f"belum diizinkan menulis ({jenis}), dicoba lagi slot berikutnya"
+                print(
+                    f"@{username} belum diizinkan menulis ({jenis}), "
+                    f"dicoba lagi nanti (percobaan {percobaan}/{forbid_before_disable})"
+                )
+                continue
             meta["skip_reason"] = f"belum diizinkan menulis ({jenis}), kemungkinan captcha"
             meta["verify"] = True
             state.setdefault("verify", {})[username] = {
@@ -617,7 +660,7 @@ async def main():
             }
             target["enabled"] = False
             changed_targets = True
-            print(f"@{username} belum diizinkan menulis ({jenis}), dimatikan dari daftar")
+            print(f"@{username} tetap belum diizinkan menulis ({jenis}), dimatikan dari daftar")
             continue
         except errors.SlowModeWaitError as e:
             meta["last_error"] = f"slow mode {e.seconds}s"
@@ -631,6 +674,7 @@ async def main():
         sent += 1
         meta.pop("skip_reason", None)
         meta.pop("verify", None)
+        meta.pop("forbidden_count", None)
         meta["last_sent"] = utcnow().isoformat()
         meta["sends"] = int(meta.get("sends", 0)) + 1
         cursors[username] = index + 1

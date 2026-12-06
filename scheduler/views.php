@@ -1050,6 +1050,10 @@ function renderTelegram(Store $store): void
                     <span class="hint">rem keras. lewat dari ini, run berhenti sampai besok.</span>
                 </label>
             </div>
+            <label class="check">
+                <input type="checkbox" name="use_ramp" value="1" <?= !empty($config['use_ramp']) ? 'checked' : '' ?>>
+                <span>Pakai tangga pemanasan: mulai sedikit per slot lalu naik pelan-pelan</span>
+            </label>
             <div class="field-row">
                 <label class="field">
                     <span class="label">Mulai dari (per slot)</span>
