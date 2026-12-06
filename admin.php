@@ -95,29 +95,11 @@ try {
 // ============================================================
 // 1. CEK LOGIN
 // ============================================================
-// sesi yang login sebelum stempel waktu ini ada, diisi sekali biar panel scheduler ga ngunci di luar
-if (isset($_SESSION['admin_logged']) && empty($_SESSION['ark_admin_at'])) {
-    $_SESSION['ark_admin_at'] = time();
-}
-
-// panel scheduler minta login ulang karena sesi admin udah lewat batas
-if (!empty($_GET['expired']) && isset($_SESSION['admin_logged'])) {
-    unset($_SESSION['admin_logged'], $_SESSION['ark_admin_at']);
-    $error_login = 'Sesi admin udah lewat 12 jam. Masuk lagi buat buka panel scheduler.';
-}
-
-// sesi masih segar dan tujuannya scheduler, langsung ke sana tanpa muter lewat dasbor
-if (isset($_SESSION['admin_logged']) && ($_GET['go'] ?? '') === 'scheduler'
-    && !empty($_SESSION['ark_admin_at']) && (time() - (int)$_SESSION['ark_admin_at']) <= 43200) {
-    header('Location: scheduler.php');
-    exit;
-}
-
 if (!isset($_SESSION['admin_logged'])) {
     if (isset($_POST['pass'])) {
         $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
         $csrfOk = isset($_POST['csrf']) && hash_equals((string)$_SESSION['admin_csrf'], (string)$_POST['csrf']);
-        $throttleFile = __DIR__ . '/scheduler/storage/login-attempts.json';
+        $throttleFile = __DIR__ . '/storage/admin-login-attempts.json';
         $attempts = 0;
         $throttle = null;
 
@@ -148,15 +130,9 @@ if (!isset($_SESSION['admin_logged'])) {
         } elseif (ark_admin_pass_ok((string)$_POST['pass'])) {
             session_regenerate_id(true);
             $_SESSION['admin_logged'] = true;
-            // dipakai panel scheduler buat mastiin sesi ini asli dari login admin, bukan flag yang ditempel script lain
-            $_SESSION['ark_admin_at'] = time();
             if ($throttle && isset($book[$ip])) {
                 unset($book[$ip]);
                 admin_throttle_write($throttle, $book);
-            }
-            if (($_GET['go'] ?? '') === 'scheduler') {
-                header('Location: scheduler.php');
-                exit;
             }
         } else {
             $error_login = "Password salah.";
@@ -791,7 +767,6 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
             <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
             <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
-            <a href="scheduler.php" class="px-4 sm:px-6 py-2.5 bg-[#0E9594] hover:bg-[#0B7B7A] text-[#FFFFFF] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors inline-flex items-center gap-2"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i>Scheduler</a>
         </div>
 
         <!-- ================= ORDERS ================= -->

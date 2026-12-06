@@ -11,6 +11,10 @@ _cron_orders.lock
 debug_log.txt
 error_log
 
+# Runtime storage (cron key, catatan login, log cron)
+storage/*
+!storage/.htaccess
+
 # License file
 LICENSE.txt
 

@@ -58,10 +58,10 @@ jobs:
             --exclude-glob debug_log.txt \
             --exclude-glob error_log \
             --exclude-glob LICENSE.txt \
-            --exclude-glob scheduler/data/ \
-            --exclude-glob scheduler/data/** \
-            --exclude-glob scheduler/storage/ \
-            --exclude-glob scheduler/storage/** \
+            --exclude-glob storage/*.key \
+            --exclude-glob storage/*.json \
+            --exclude-glob storage/logs/ \
+            --exclude-glob storage/logs/** \
             ./ /
           quit
           EOF

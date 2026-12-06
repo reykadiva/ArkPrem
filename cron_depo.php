@@ -6,7 +6,7 @@
 require 'config.php';
 
 // penanda siapa yang manggil script ini, buat mastiin cron lo jalan lewat CLI atau lewat URL
-@file_put_contents(__DIR__ . '/scheduler/storage/logs/cron-calls.log', sprintf(
+@file_put_contents(__DIR__ . '/storage/logs/cron-calls.log', sprintf(
     "[%s] script=depo sapi=%s ip=%s ua=%s\n",
     date('c'),
     PHP_SAPI,
@@ -15,7 +15,7 @@ require 'config.php';
 ), FILE_APPEND);
 
 // cron lo manggil ini lewat CLI. dari browser cuma boleh kalau bawa kunci dari storage/cron.key
-$cronKeyFile = __DIR__ . '/scheduler/storage/cron.key';
+$cronKeyFile = __DIR__ . '/storage/cron.key';
 if (!is_file($cronKeyFile)) {
     @mkdir(dirname($cronKeyFile), 0775, true);
     @file_put_contents($cronKeyFile, bin2hex(random_bytes(16)));

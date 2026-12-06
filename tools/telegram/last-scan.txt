@@ -1,6 +1,0 @@
-python 3.12.16, folder telegram, commit 828eb87
-kredensial: api_id=True api_hash=True session=True
-file: settings=True targets=True state=True
-maintain: 39 dicek, 0 dimatikan
-discover: kuota 5 grup hari ini sudah kepakai
-total target 41, aktif 39
