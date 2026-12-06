@@ -183,6 +183,89 @@ async def deliver(client, entity, text, image):
         await client.send_message(entity, text, link_preview=False)
 
 
+# Tombol yang aman ditekan. Isinya cuma perintah verifikasi, bukan aksi
+# yang bisa merugikan akun seperti report, leave, block, atau cancel.
+TOMBOL_AMAN = (
+    "verif", "captcha", "human", "manusia", "bukan bot", "not a bot",
+    "i am not", "click", "klik", "press", "tekan", "start", "mulai",
+    "begin", "lanjut", "continue", "confirm", "konfirmasi", "check", "cek",
+    "✅", "👍",
+)
+
+TOMBOL_BAHAYA = (
+    "report", "laporkan", "leave", "keluar", "block", "blokir", "ban",
+    "cancel", "batal", "stop", "berhenti", "hapus", "delete", "remove",
+    "unsubscribe", "exit", "❌",
+)
+
+
+def tombol_aman(teks):
+    t = str(teks or "").strip().lower()
+    if t == "":
+        return False
+    if any(b in t for b in TOMBOL_BAHAYA):
+        return False
+    return any(a in t for a in TOMBOL_AMAN)
+
+
+async def coba_verifikasi(client, entity):
+    """Tekan tombol verifikasi kalau grup minta captcha yang cukup satu tombol.
+
+    Bot seperti Rose cuma minta satu tombol "klik di sini" ditekan, dan itu sama
+    persis dengan yang dilakukan orang. Kalau pilihannya beberapa (kuis hitung,
+    pilih jawaban), jawabannya harus dibaca dari gambar dan salah tekan bisa
+    berujung dikeluarkan, jadi lebih aman diserahkan ke manual.
+    """
+    try:
+        pesan = await client.get_messages(entity, limit=6)
+    except Exception as e:
+        print(f"  cek verifikasi gagal: {type(e).__name__}")
+        return False
+
+    for msg in pesan or []:
+        papan = getattr(msg, "reply_markup", None)
+        baris = getattr(papan, "rows", None)
+        if not baris:
+            continue
+        calon = []
+        for i, satu_baris in enumerate(baris):
+            for j, tombol in enumerate(getattr(satu_baris, "buttons", []) or []):
+                if getattr(tombol, "url", None):
+                    continue
+                calon.append((i, j, getattr(tombol, "text", "")))
+        if not calon:
+            continue
+        aman = [c for c in calon if tombol_aman(c[2])]
+        if len(calon) == 1 and aman:
+            pilih = aman[0]
+        elif len(aman) == 1 and all(c in aman or any(b in str(c[2]).lower() for b in TOMBOL_BAHAYA) for c in calon):
+            pilih = aman[0]
+        else:
+            print(f"  verifikasi butuh pilihan manual ({len(calon)} tombol), dilewati")
+            return False
+        try:
+            await msg.click(pilih[0], pilih[1])
+            print(f"  tombol verifikasi ditekan: {str(pilih[2])[:40]}")
+            await asyncio.sleep(random.uniform(4, 7))
+            return True
+        except Exception as e:
+            print(f"  tombol verifikasi gagal ditekan: {type(e).__name__}")
+            return False
+    return False
+
+
+async def kirim(client, entity, text, image):
+    """Kirim promo. Kalau ditolak, coba lewati verifikasi sekali lalu ulangi."""
+    try:
+        await deliver(client, entity, text, image)
+        return "ok"
+    except errors.ForbiddenError:
+        if not await coba_verifikasi(client, entity):
+            raise
+    await deliver(client, entity, text, image)
+    return "setelah-verifikasi"
+
+
 async def join_phase(client, queue, state, max_join):
     """Join grup yang belum diikuti. Balikin (berhasil, gagal, dilewati).
 
@@ -415,7 +498,9 @@ async def main():
             continue
 
         try:
-            await deliver(client, entity, text, image)
+            hasil = await kirim(client, entity, text, image)
+            if hasil == "setelah-verifikasi":
+                print("  lolos verifikasi, promo terkirim")
         except errors.FloodWaitError as e:
             note_flood(state)
             save("state.json", state)

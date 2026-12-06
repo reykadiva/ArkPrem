@@ -299,22 +299,5 @@
   "stage": "selesai",
   "detail": "terkirim=5 slot=12:00"
  },
- "verify": {
-  "Drakordramakoreasubindo": {
-   "at": "2026-12-06T04:15:02.523377+00:00",
-   "reason": "captcha atau verifikasi bot"
-  },
-  "promosigrup": {
-   "at": "2026-12-06T04:15:16.598455+00:00",
-   "reason": "captcha atau verifikasi bot"
-  },
-  "jualbeliakunpubgm": {
-   "at": "2026-12-06T04:15:23.948052+00:00",
-   "reason": "captcha atau verifikasi bot"
-  },
-  "jualbeliakunfreefire": {
-   "at": "2026-12-06T04:17:30.207515+00:00",
-   "reason": "captcha atau verifikasi bot"
-  }
- }
+ "verify": {}
 }
