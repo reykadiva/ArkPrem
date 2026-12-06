@@ -7,7 +7,7 @@
     "ramp_days": 1,
     "autojoin": true,
     "join_first": true,
-    "max_join": 20,
+    "max_join": 60,
     "gap_seconds": [
         40,
         150
@@ -39,7 +39,7 @@
         "enabled": true,
         "cooldown_hours": 12,
         "max_per_run": 20,
-        "dialogs_limit": 150,
+        "dialogs_limit": 60,
         "text": "Halo!! terimakasih sudah menghubungi\nUntuk info pendaftaran reseller atau pertanyaan terkait arkprem.web.id bisa langsung menghubungi admin di\n\nWA 085267900655 (fast respon)\nTelegram @reykadiva\n\nTerimakasih dan sehat selalu"
     }
 }
