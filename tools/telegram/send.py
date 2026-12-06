@@ -276,7 +276,11 @@ async def main():
     done = state.setdefault("slots", {}).setdefault(slot, {})
     cursors = state.setdefault("cursors", {}).setdefault(kind, {})
 
-    aktif = [t for t in targets if t.get("enabled", True) and t.get("username")]
+    mati = {str(k).lower() for k in (state.get("removed") or {})}
+    aktif = [
+        t for t in targets
+        if t.get("enabled", True) and t.get("username") and str(t["username"]).lower() not in mati
+    ]
     belum_join = [t for t in aktif if not state["targets"].get(t["username"], {}).get("joined")]
     anggota = [t for t in aktif if state["targets"].get(t["username"], {}).get("joined")]
     antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]

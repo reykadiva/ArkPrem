@@ -38,11 +38,12 @@ jobs:
           TG_SESSION: ${{ secrets.TG_SESSION }}
         run: |
           set -o pipefail
-          python tools/telegram/reply.py 2>&1 | tee tools/telegram/last-reply.txt
+          python tools/telegram/reply.py 2>&1 | tee "$RUNNER_TEMP/last-reply.txt"
 
       - name: Simpan state
         if: always()
+        env:
+          STATE_KEYS: replies
         run: |
-          touch tools/telegram/last-reply.txt
           bash tools/telegram/save.sh "chore(telegram): catatan balas otomatis" \
-            tools/telegram/state.json tools/telegram/last-reply.txt
+            tools/telegram/state.json

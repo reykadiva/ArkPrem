@@ -40,8 +40,10 @@ jobs:
 
       - name: Simpan hasil
         if: always()
+        env:
+          STATE_KEYS: targets removed discover enabled
         run: |
           touch tools/telegram/last-scan.txt
           bash tools/telegram/save.sh "chore(telegram): hasil scan grup" \
-            tools/telegram/targets.json tools/telegram/state.json \
+            tools/telegram/state.json tools/telegram/targets.json \
             tools/telegram/last-scan.txt
