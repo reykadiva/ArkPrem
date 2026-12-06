@@ -1,4 +1,45 @@
-python 3.12.16, commit ba5c322
+python 3.12.16, commit b18a3a6
 tahap: mulai | api_id=True session=True enabled=True
-tahap: bukan-jam-slot | 13:21
-sekarang 13:21 WIB, bukan jam slot (08:00, 12:00, 16:00, 20:00), tidak ada yang dikirim
+slot dipaksa ke 12:00 untuk uji coba
+tahap: slot | 12:00 buyer
+tahap: katalog | 15 teks 1 gambar
+slot 12:00 (buyer), 15 teks 1 gambar
+target aktif 43, sudah anggota 40, belum join 2
+tahap: sebelum-konek | aktif=43 anggota=40 belum_join=2
+tahap: konek | session ok
+fase join: 2 dari 2 grup
+[join 1/2] @reebornkuatmental
+  masuk
+[join 2/2] @jualbeligithub
+  masuk
+tahap: join-selesai | masuk=2 gagal=0 dilewati=0
+selesai join: 2 masuk, 0 gagal, 0 dilewati
+setelah join: anggota 42, siap dikirimi 37, belum join 1
+6 grup baru masuk kurang dari 30 menit, dikirimi slot berikutnya supaya tidak langsung dicap spam
+tahap: antre | 31 grup siap dikirimi
+[kirim 1/8] @grosirhijabflow
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@grosirhijabflow belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 2/8] @promosiceritawattpadindonesia
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@promosiceritawattpadindonesia belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 3/8] @wowshopjbakun
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@wowshopjbakun belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 4/8] @gmaiklan
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@gmaiklan belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 5/8] @iklanrumahsewamelaka
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@iklanrumahsewamelaka belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 6/8] @resellersgroup1
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@resellersgroup1 belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 7/8] @jualbeliakunmlmurah
+  verifikasi butuh pilihan manual (3 tombol), dilewati
+@jualbeliakunmlmurah belum diizinkan menulis (ForbiddenError), dimatikan dari daftar
+[kirim 8/8] @heavenmonster
+terkirim 12:00 buyer -> @heavenmonster variasi ke-1
+daftar target diperbarui: 0 grup dihapus, 11 grup dimatikan
+tahap: selesai | terkirim=1 slot=12:00
+selesai: 1 pesan terkirim di slot 12:00
