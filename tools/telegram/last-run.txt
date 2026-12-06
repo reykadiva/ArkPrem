@@ -1,38 +1,48 @@
-python 3.12.16, commit c1aca8a
+python 3.12.16, commit 28ebded
 tahap: mulai | api_id=True session=True enabled=True
-slot dipaksa ke 16:00 untuk uji coba
-tahap: slot | 16:00 reseller
+tahap: slot | 12:00 buyer
 tahap: katalog | 15 teks 1 gambar
-slot 16:00 (reseller), 15 teks 1 gambar
-target aktif 44, sudah anggota 5, belum join 39
-tahap: sebelum-konek | aktif=44 anggota=5 belum_join=39
+slot 12:00 (buyer), 15 teks 1 gambar
+target aktif 44, sudah anggota 9, belum join 35
+tahap: sebelum-konek | aktif=44 anggota=9 belum_join=35
 tahap: konek | session ok
-fase join: 39 dari 39 grup
-[join 1/39] @rumahsewakuantan
-  join ditolak: InviteRequestSentError
-[join 2/39] @kiwpromotegan
-  masuk
-[join 3/39] @qe_promotelink
-  masuk
-[join 4/39] @grosirhijabflow
-  masuk
-[join 5/39] @iklansukahati
-  masuk
-[join 6/39] @promosiceritawattpadindonesia
-tahap: floodwait-join | tunggu 261 detik
-floodwait 261s saat join, join distop di sini. kirim tetap jalan ke grup yang sudah diikuti.
-setelah join: anggota 9, siap dikirimi 9, belum join 35
+fase join: 35 dari 35 grup
+[dry] join @rumahsewakuantan
+[dry] join @promosiceritawattpadindonesia
+[dry] join @wowshopjbakun
+[dry] join @gmaiklan
+[dry] join @grouppulsa
+[dry] join @santaiiklan1
+[dry] join @gabenstorepubg
+[dry] join @iklanrumahsewamelaka
+[dry] join @resellersgroup1
+[dry] join @jualbeliakunmlmurah
+[dry] join @heavenmonster
+[dry] join @bio_promot
+[dry] join @buxxcommunity
+[dry] join @tempatpencariakunterhapus
+[dry] join @ydpromote
+[dry] join @wrjinganpromotebebas
+[dry] join @sellerbuyershopee
+[dry] join @kanerental
+[dry] join @rpipromote3
+[dry] join @promote_dex
+[dry] join @jametpromote
+[dry] join @lpmpromote
+[dry] join @reebornkuatmental
+[dry] join @cloudyiespromote01
+[dry] join @bsc_fin
+[dry] join @capernihpromote
+[dry] join @bio_rpp_16
+[dry] join @roleplayersqvv
+[dry] join @queenpromote
+[dry] join @lorisewasemenanjungmalaysia
+[dry] join @jualbeligithub
+[dry] join @reseller_ms
+[dry] join @wisterling
+[dry] join @netflixsupply
+[dry] join @murahNetflixyer
+setelah join: anggota 9, siap dikirimi 4, belum join 35
 4 grup baru masuk kurang dari 30 menit, dikirimi slot berikutnya supaya tidak langsung dicap spam
-tahap: antre | 5 grup siap dikirimi
-[kirim 1/5] @iklanusahaanda
-  slow mode 1828s
-[kirim 2/5] @iklan_aje
-terkirim 16:00 reseller -> @iklan_aje variasi ke-1
-[kirim 3/5] @nongkipromote
-terkirim 16:00 reseller -> @nongkipromote variasi ke-2
-[kirim 4/5] @iklan24jams
-terkirim 16:00 reseller -> @iklan24jams variasi ke-2
-[kirim 5/5] @jualbeliakuninstagram
-terkirim 16:00 reseller -> @jualbeliakuninstagram variasi ke-2
-tahap: selesai | terkirim=4 slot=16:00
-selesai: 4 pesan terkirim di slot 16:00
+tahap: antre | 0 grup siap dikirimi
+tidak ada grup yang siap dikirimi di slot ini
