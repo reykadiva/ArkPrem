@@ -13,6 +13,9 @@ concurrency:
 permissions:
   contents: write
 
+env:
+  PYTHONUNBUFFERED: '1'
+
 jobs:
   reply:
     runs-on: ubuntu-latest
@@ -33,16 +36,13 @@ jobs:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
-        run: python tools/telegram/reply.py
+        run: |
+          set -o pipefail
+          python tools/telegram/reply.py 2>&1 | tee tools/telegram/last-reply.txt
 
       - name: Simpan state
+        if: always()
         run: |
-          if git diff --quiet -- tools/telegram/state.json; then
-            echo "tidak ada perubahan"
-            exit 0
-          fi
-          git config user.name "arkprem-bot"
-          git config user.email "bot@arkprem.web.id"
-          git add tools/telegram/state.json
-          git commit -m "chore(telegram): catatan balas otomatis"
-          git push
+          touch tools/telegram/last-reply.txt
+          bash tools/telegram/save.sh "chore(telegram): catatan balas otomatis" \
+            tools/telegram/state.json tools/telegram/last-reply.txt

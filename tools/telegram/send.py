@@ -165,25 +165,37 @@ async def deliver(client, entity, text, image):
 
 
 async def join_phase(client, queue, state, max_join):
-    """Join grup yang belum diikuti. Balikin jumlah yang berhasil."""
-    joined = 0
-    for target in queue:
+    """Join grup yang belum diikuti. Balikin (berhasil, gagal, dilewati).
+
+    Tiap kegagalan dicetak apa adanya. Kalau diam saja, run yang berhenti
+    kelihatan seperti tidak mengerjakan apa pun padahal sedang gagal semua.
+    """
+    joined = failed = skipped = 0
+    total = len(queue)
+    for nomor, target in enumerate(queue, start=1):
         if joined >= max_join:
+            print(f"batas join per run {max_join} tercapai, sisa grup menyusul di run berikutnya")
             break
         username = target["username"]
         meta = state["targets"].setdefault(username, {})
+        print(f"[join {nomor}/{total}] @{username}")
         try:
             entity, reason = await resolve_target(client, username)
         except errors.FloodWaitError:
             raise
         except Exception as e:
             meta["last_error"] = f"{type(e).__name__}: {e}"[:180]
+            print(f"  gagal kenali: {type(e).__name__}")
+            failed += 1
             continue
         if entity is None:
             meta["skip_reason"] = reason
+            print(f"  dilewati: {reason}")
+            skipped += 1
             continue
         if not isinstance(entity, Channel):
             meta["joined"] = True
+            print("  bukan channel, ditandai anggota")
             continue
         try:
             await client(functions.channels.JoinChannelRequest(entity))
@@ -193,13 +205,15 @@ async def join_phase(client, queue, state, max_join):
             raise
         except Exception as e:
             meta["last_error"] = f"join gagal: {type(e).__name__}"[:180]
+            print(f"  join ditolak: {type(e).__name__}")
+            failed += 1
             continue
         meta["joined"] = True
         meta["joined_at"] = utcnow().isoformat()
         joined += 1
-        print(f"join @{username}")
+        print("  masuk")
         await asyncio.sleep(random.uniform(5, 12))
-    return joined
+    return joined, failed, skipped
 
 
 async def main():
@@ -285,29 +299,29 @@ async def main():
         print(f"fase join: {min(len(belum_join), max_join)} dari {len(belum_join)} grup")
         try:
             if not DRY_RUN:
-                joined = await join_phase(client, belum_join, state, max_join)
+                joined, failed, skipped = await join_phase(client, belum_join, state, max_join)
                 save("state.json", state)
-                print(f"selesai join {joined} grup")
+                mark(state, "join-selesai", f"masuk={joined} gagal={failed} dilewati={skipped}")
+                print(f"selesai join: {joined} masuk, {failed} gagal, {skipped} dilewati")
             else:
                 for target in belum_join[:max_join]:
                     print(f"[dry] join @{target['username']}")
         except errors.FloodWaitError as e:
             note_flood(state)
             save("state.json", state)
-            print(f"floodwait {e.seconds}s saat join, berhenti")
-            await client.disconnect()
-            return 0
-        # hitung ulang siapa yang masih belum diikuti setelah fase join ini
+            mark(state, "floodwait-join", f"tunggu {e.seconds} detik")
+            print(f"floodwait {e.seconds}s saat join, join distop di sini. kirim tetap jalan ke grup yang sudah diikuti.")
+        # hitung ulang setelah fase join, supaya grup yang baru masuk ikut dikirimi
         sisa_join = [t for t in aktif if not state["targets"].get(t["username"], {}).get("joined")]
+        anggota = [t for t in aktif if state["targets"].get(t["username"], {}).get("joined")]
+        antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
+        print(f"setelah join: anggota {len(anggota)}, siap dikirimi {len(antre_kirim)}, belum join {len(sisa_join)}")
         if join_first and sisa_join:
             save("state.json", state)
+            mark(state, "kirim-ditunda", f"{len(sisa_join)} grup belum diikuti")
             print(f"masih ada {len(sisa_join)} grup belum diikuti, kirim ditunda ke run berikutnya")
             await client.disconnect()
             return 0
-        if join_first and not sisa_join:
-            print("semua grup sudah diikuti, lanjut kirim di run ini")
-            anggota = [t for t in aktif if state["targets"].get(t["username"], {}).get("joined")]
-            antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
 
     mark(state, "antre", f"{len(antre_kirim)} grup siap dikirimi")
     if not antre_kirim:
@@ -325,23 +339,28 @@ async def main():
     antre_kirim = antre_kirim[: min(per_run, daily_ceiling - sent_today)]
 
     sent = 0
+    total_kirim = len(antre_kirim)
     for target in antre_kirim:
         username = target["username"]
         meta = state["targets"].setdefault(username, {})
+        print(f"[kirim {sent + 1}/{total_kirim}] @{username}")
         try:
             entity, reason = await resolve_target(client, username)
         except errors.FloodWaitError as e:
             note_flood(state)
             save("state.json", state)
+            mark(state, "floodwait-resolve", f"tunggu {e.seconds} detik")
             print(f"floodwait {e.seconds}s saat resolve {username}, berhenti")
             await client.disconnect()
             return 0
         except Exception as e:
             meta["last_error"] = f"{type(e).__name__}: {e}"[:180]
+            print(f"  gagal kenali: {type(e).__name__}")
             continue
 
         if entity is None:
             meta["skip_reason"] = reason
+            print(f"  dilewati: {reason}")
             continue
 
         index = int(cursors.get(username, 0))
@@ -358,6 +377,7 @@ async def main():
         except errors.FloodWaitError as e:
             note_flood(state)
             save("state.json", state)
+            mark(state, "floodwait-kirim", f"tunggu {e.seconds} detik")
             wait = min(e.seconds, MAX_WAIT)
             print(f"floodwait {e.seconds}s di {username}, tidur {wait}s lalu berhenti")
             await asyncio.sleep(wait)
@@ -376,9 +396,11 @@ async def main():
             continue
         except errors.SlowModeWaitError as e:
             meta["last_error"] = f"slow mode {e.seconds}s"
+            print(f"  slow mode {e.seconds}s")
             continue
         except Exception as e:
             meta["last_error"] = f"{type(e).__name__}: {e}"[:180]
+            print(f"  gagal kirim: {type(e).__name__}")
             continue
 
         sent += 1
@@ -400,6 +422,7 @@ async def main():
         save("targets.json", {"note": "Username target. Channel dikirim ke grup diskusinya kalau ada.", "targets": bersih})
         print(f"daftar target dipangkas: {len(targets) - len(bersih)} grup dihapus")
     await client.disconnect()
+    mark(state, "selesai", f"terkirim={sent} slot={slot}")
     print(f"selesai: {sent} pesan terkirim di slot {slot}")
     return 0
 

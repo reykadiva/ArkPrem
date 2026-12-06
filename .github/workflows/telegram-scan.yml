@@ -13,6 +13,9 @@ concurrency:
 permissions:
   contents: write
 
+env:
+  PYTHONUNBUFFERED: '1'
+
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -31,16 +34,14 @@ jobs:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
-        run: python tools/telegram/discover.py
+        run: |
+          set -o pipefail
+          python tools/telegram/discover.py 2>&1 | tee tools/telegram/last-scan.txt
 
       - name: Simpan hasil
+        if: always()
         run: |
-          if git diff --quiet -- tools/telegram/targets.json tools/telegram/state.json; then
-            echo "tidak ada perubahan"
-            exit 0
-          fi
-          git config user.name "arkprem-bot"
-          git config user.email "bot@arkprem.web.id"
-          git add tools/telegram/targets.json tools/telegram/state.json
-          git commit -m "chore(telegram): hasil scan grup"
-          git push
+          touch tools/telegram/last-scan.txt
+          bash tools/telegram/save.sh "chore(telegram): hasil scan grup" \
+            tools/telegram/targets.json tools/telegram/state.json \
+            tools/telegram/last-scan.txt

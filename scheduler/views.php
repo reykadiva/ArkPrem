@@ -828,6 +828,7 @@ function renderTelegram(Store $store): void
     $config = [];
     $error = '';
     $loaded = false;
+    $lastRun = '';
 
     if (!$cloud->configured()) {
         $error = 'token github belum diisi, jadi panel ini belum bisa baca atau nulis apa pun.';
@@ -851,6 +852,10 @@ function renderTelegram(Store $store): void
             if ($campaignFile !== null) {
                 $campaign = json_decode($campaignFile['content'], true) ?: [];
             }
+            $runFile = $cloud->get('tools/telegram/last-run.txt');
+            if ($runFile !== null) {
+                $lastRun = trim((string) $runFile['content']);
+            }
         }
     }
 
@@ -858,6 +863,7 @@ function renderTelegram(Store $store): void
     $today = gmdate('Y-m-d');
     $sentToday = (int) ($state['daily'][$today] ?? 0);
     $ramp = is_array($state['ramp'] ?? null) ? $state['ramp'] : [];
+    $promo = is_array($state['promo'] ?? null) ? $state['promo'] : [];
     $perRun = min(
         max(1, (int) ($config['per_run_max'] ?? 48)),
         max(1, (int) ($config['base_per_run'] ?? 8) + (int) ($config['step_per_run'] ?? 8) * (int) ($ramp['level'] ?? 0))
@@ -919,6 +925,35 @@ function renderTelegram(Store $store): void
             </form>
         <?php else: ?>
             <p class="empty">Belum bisa baca status. Simpan koneksi GitHub dulu di bawah.</p>
+        <?php endif; ?>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Laporan run terakhir</h2>
+            <?php if ($promo !== []): ?>
+                <span class="muted tab">tahap: <?= e((string) ($promo['stage'] ?? '-')) ?></span>
+            <?php endif; ?>
+        </div>
+        <?php if ($promo !== []): ?>
+            <p class="muted">
+                <?= e((string) ($promo['detail'] ?? 'tanpa keterangan')) ?>
+                <?php if (!empty($promo['at'])): ?>
+                    &middot; <?= e(date('d M H:i', strtotime((string) $promo['at']) + 7 * 3600)) ?> WIB
+                <?php endif; ?>
+            </p>
+        <?php endif; ?>
+        <?php if ($lastRun === ''): ?>
+            <p class="empty">Belum ada laporan. Jalankan sekali dari tab Actions di GitHub, satu laporan baru muncul tiap run.</p>
+        <?php else: ?>
+            <p class="hint">Isi pesan pengirim promo dari run paling baru, apa adanya.</p>
+            <pre class="logbox"><?php
+            $runLines = preg_split('/\R/', $lastRun) ?: [];
+            $runLines = array_slice($runLines, -30);
+            foreach ($runLines as $line):
+                $bad = str_contains($line, 'gagal') || str_contains($line, 'ditolak') || str_contains($line, 'floodwait');
+                $ok = str_contains($line, 'masuk') || str_contains($line, 'terkirim');
+                ?><span class="<?= $bad ? 'line-err' : ($ok ? 'line-ok' : '') ?>"><?= e($line) ?></span><?php echo "\n"; endforeach; ?></pre>
         <?php endif; ?>
     </section>
 

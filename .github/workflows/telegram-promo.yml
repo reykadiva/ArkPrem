@@ -26,6 +26,9 @@ concurrency:
 permissions:
   contents: write
 
+env:
+  PYTHONUNBUFFERED: '1'
+
 jobs:
   send:
     runs-on: ubuntu-latest
@@ -55,30 +58,38 @@ jobs:
           TG_SESSION: ${{ secrets.TG_SESSION }}
           TG_DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
           TG_FORCE_SLOT: ${{ inputs.force_slot }}
-        run: python tools/telegram/send.py
-
-      - name: Simpan hasil audit
-        if: inputs.audit == true
         run: |
-          if [ ! -f tools/telegram/audit.json ]; then
-            echo "audit.json tidak kebentuk"
-            exit 0
-          fi
-          git config user.name "arkprem-bot"
-          git config user.email "bot@arkprem.web.id"
-          git add tools/telegram/audit.json
-          git commit -m "chore(telegram): hasil audit target" || exit 0
-          git push
+          set -o pipefail
+          python tools/telegram/send.py 2>&1 | tee tools/telegram/last-run.txt
 
-      - name: Simpan state
-        if: inputs.audit != true && inputs.dry_run != true
+      - name: Simpan hasil
+        if: always()
         run: |
-          if git diff --quiet -- tools/telegram/state.json; then
-            echo "state tidak berubah"
-            exit 0
+          touch tools/telegram/last-run.txt
+          bash tools/telegram/save.sh "chore(telegram): update state pengiriman promo" \
+            tools/telegram/state.json tools/telegram/targets.json \
+            tools/telegram/audit.json tools/telegram/last-run.txt
+
+      - name: Tampilkan laporan run
+        if: always()
+        run: |
+          if [ -s tools/telegram/last-run.txt ]; then
+            {
+              echo '### Laporan pengirim promo'
+              echo '```'
+              tail -n 60 tools/telegram/last-run.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-          git config user.name "arkprem-bot"
-          git config user.email "bot@arkprem.web.id"
-          git add tools/telegram/state.json
-          git commit -m "chore(telegram): update state pengiriman promo"
-          git push
+
+      - name: Simpan log sebagai artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-promo-log
+          path: |
+            tools/telegram/last-run.txt
+            tools/telegram/state.json
+            tools/telegram/targets.json
+          retention-days: 7
+          if-no-files-found: ignore
