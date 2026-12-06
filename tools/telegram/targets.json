@@ -142,11 +142,6 @@
    "note": "group, kirim ke grup langsung, 1015 anggota"
   },
   {
-   "username": "sellerbuyershopee",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 583 anggota"
-  },
-  {
    "username": "kanerental",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke 1508171179, 923 anggota"
@@ -163,7 +158,7 @@
   },
   {
    "username": "lpmpromote",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 3831 anggota"
   },
   {
@@ -203,18 +198,13 @@
   },
   {
    "username": "wisterling",
-   "enabled": true,
+   "enabled": false,
    "note": "auto 2026-12-06 via netflix murah, group"
   },
   {
    "username": "netflixsupply",
    "enabled": true,
    "note": "auto 2026-12-06 via netflix murah, discussion"
-  },
-  {
-   "username": "murahNetflixyer",
-   "enabled": true,
-   "note": "auto 2026-12-06 via netflix murah, group"
   }
  ],
  "username": []
