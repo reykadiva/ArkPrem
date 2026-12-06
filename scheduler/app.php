@@ -456,6 +456,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash($ok ? 'ok' : 'bad', $ok ? 'level tangga sekarang ' . (int) $ramp['level'] : 'gagal commit ke github');
                 go('telegram');
 
+            case 'tg-run-now':
+                $cloud = TgCloud::fromStore($store);
+                if (!$cloud->configured()) {
+                    flash('bad', 'token github belum diisi');
+                    go('telegram');
+                }
+                $inputs = ['dry_run' => !empty($_POST['dry_run'])];
+                $slot = trim((string) ($_POST['force_slot'] ?? ''));
+                if ($slot !== '') {
+                    $inputs['force_slot'] = $slot;
+                }
+                $ok = $cloud->dispatch('telegram-promo.yml', $inputs);
+                if (!$ok) {
+                    flash('bad', 'gagal memicu run. cek token github dan nama repo di bawah');
+                } elseif (!empty($inputs['dry_run'])) {
+                    flash('ok', 'dry run dipicu. cuma lihat, tidak ada yang dikirim');
+                } elseif ($slot !== '') {
+                    flash('ok', 'run dipicu untuk slot ' . $slot . '. hasilnya muncul di laporan run terakhir');
+                } else {
+                    flash('ok', 'run dipicu mengikuti jam slot sekarang. hasilnya muncul di laporan run terakhir');
+                }
+                go('telegram');
+
             case 'tg-campaign-sync':
                 $cloud = TgCloud::fromStore($store);
                 if (!$cloud->configured()) {

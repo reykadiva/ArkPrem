@@ -87,6 +87,22 @@ final class TgCloud
         return $res['status'] === 200;
     }
 
+    /** Picu workflow_dispatch dari panel. Input kosong berarti pakai nilai bawaan workflow. */
+    public function dispatch(string $workflow, array $inputs = []): bool
+    {
+        if (!$this->configured()) {
+            return false;
+        }
+        $url = self::API . '/repos/' . $this->repo . '/actions/workflows/' . rawurlencode($workflow) . '/dispatches';
+        $payload = ['ref' => $this->branch];
+        if ($inputs !== []) {
+            $payload['inputs'] = $inputs;
+        }
+        $res = $this->http->request('POST', $url, ['headers' => $this->headers(), 'json' => $payload]);
+
+        return $res['status'] === 204;
+    }
+
     /** @return list<string> nama file di satu folder */
     public function listDir(string $path): array
     {
@@ -98,6 +114,7 @@ final class TgCloud
         if ($res['status'] !== 200 || !is_array($res['json']) || !array_is_list($res['json'])) {
             return [];
         }
+        $names = [];
         foreach ($res['json'] as $item) {
             if (is_array($item) && ($item['type'] ?? '') === 'file' && isset($item['name'])) {
                 $names[] = (string) $item['name'];

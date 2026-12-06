@@ -929,6 +929,40 @@ function renderTelegram(Store $store): void
     </section>
 
     <section class="card">
+        <h2>Jalankan sekarang</h2>
+        <p class="muted">Memulai satu run pengirim tanpa menunggu jam jadwal. Run-nya tetap jalan di GitHub, hasilnya muncul di laporan di bawah.</p>
+        <?php if ($loaded): ?>
+            <form method="post">
+                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                <input type="hidden" name="do" value="tg-run-now">
+                <div class="field-row">
+                    <label class="field">
+                        <span class="label">Slot yang dipakai</span>
+                        <select class="input" name="force_slot">
+                            <option value="">Ikut jam sekarang, kalau bukan jam slot tidak kirim</option>
+                            <option value="08:00">Paksa 08:00, teks reseller</option>
+                            <option value="12:00">Paksa 12:00, teks buyer</option>
+                            <option value="16:00">Paksa 16:00, teks reseller</option>
+                            <option value="20:00">Paksa 20:00, teks buyer</option>
+                        </select>
+                        <span class="hint">slot yang sama tidak dikirimi dua kali di hari yang sama.</span>
+                    </label>
+                    <div class="field">
+                        <span class="label">Mode</span>
+                        <label class="check">
+                            <input type="checkbox" name="dry_run" value="1">
+                            <span>Dry run: cuma tampilkan rencana, tidak mengirim</span>
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="btn">Jalankan promo sekarang</button>
+            </form>
+        <?php else: ?>
+            <p class="empty">Simpan koneksi GitHub dulu di bawah.</p>
+        <?php endif; ?>
+    </section>
+
+    <section class="card">
         <div class="card-head">
             <h2>Laporan run terakhir</h2>
             <?php if ($promo !== []): ?>
