@@ -9,8 +9,10 @@
     "join_first": false,
     "max_join": 60,
     "min_join_age_min": 30,
-    "join_wait_max_s": 600,
-    "join_wait_budget_s": 1800,
+    "join_wait_max_s": 1800,
+    "join_wait_budget_s": 2400,
+    "send_wait_max_s": 300,
+    "send_wait_budget_s": 900,
     "join_request_retry_hours": 24,
     "verify_retry_hours": 6,
     "gap_seconds": [

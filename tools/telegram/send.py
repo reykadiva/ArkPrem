@@ -251,6 +251,7 @@ async def coba_verifikasi(client, entity):
         except Exception as e:
             print(f"  tombol verifikasi gagal ditekan: {type(e).__name__}")
             return False
+    print("  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual")
     return False
 
 
@@ -296,7 +297,6 @@ async def join_phase(client, queue, state, max_join, wait_max=600, wait_budget=1
             raise galat
         jeda = sisa + random.uniform(5, 15)
         print(f"  rem join {sisa}s, ditunggu dulu lalu lanjut")
-        note_flood(state)
         save("state.json", state)
         await asyncio.sleep(jeda)
         tunggu_total += int(sisa)
@@ -382,6 +382,8 @@ async def main():
     join_wait_budget = int(settings.get("join_wait_budget_s", 1800))
     verify_retry_hours = int(settings.get("verify_retry_hours", 6))
     join_retry_hours = int(settings.get("join_request_retry_hours", 24))
+    kirim_wait_max = int(settings.get("send_wait_max_s", 300))
+    kirim_wait_budget = int(settings.get("send_wait_budget_s", 900))
 
     api_id = os.getenv("TG_API_ID")
     api_hash = os.getenv("TG_API_HASH")
@@ -532,6 +534,7 @@ async def main():
     sent = 0
     total_kirim = len(antre_kirim)
     nomor = 0
+    tunggu_kirim = 0
     for target in antre_kirim:
         nomor += 1
         username = target["username"]
@@ -566,7 +569,19 @@ async def main():
             continue
 
         try:
-            hasil = await kirim(client, entity, text, image)
+            while True:
+                try:
+                    hasil = await kirim(client, entity, text, image)
+                    break
+                except errors.FloodWaitError as e:
+                    # Rem kirim sering cuma semenit. Menunggunya jauh lebih murah
+                    # daripada membuang sisa antrean run ini.
+                    if e.seconds > kirim_wait_max or tunggu_kirim + e.seconds > kirim_wait_budget:
+                        raise
+                    save("state.json", state)
+                    print(f"  rem kirim {e.seconds}s, ditunggu lalu lanjut")
+                    await asyncio.sleep(e.seconds + random.uniform(3, 8))
+                    tunggu_kirim += int(e.seconds)
             if hasil == "setelah-verifikasi":
                 print("  lolos verifikasi, promo terkirim")
         except errors.FloodWaitError as e:
