@@ -7,7 +7,7 @@
  },
  "recent_templates": [],
  "daily": {
-  "2026-12-06": 92
+  "2026-12-06": 63
  },
  "targets": {
   "Drakordramakoreasubindo": {
@@ -787,9 +787,9 @@
   }
  },
  "promo": {
-  "at": "2026-12-06T12:42:05.982406+00:00",
+  "at": "2026-12-06T13:00:56.622845+00:00",
   "stage": "selesai",
-  "detail": "terkirim=23 slot=08:00"
+  "detail": "terkirim=0 slot=20:00"
  },
  "verify": {
   "lpmpromote": {

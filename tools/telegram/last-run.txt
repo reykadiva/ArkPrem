@@ -1,109 +1,42 @@
-python 3.12.16, commit 6816351
+python 3.12.16, commit da62b4a
 tahap: mulai | api_id=True session=True enabled=True
-slot dipaksa ke 08:00 untuk uji coba
-tahap: slot | 08:00 reseller
+tahap: slot | 20:00 buyer
 tahap: katalog | 15 teks 1 gambar
-slot 08:00 (reseller), 15 teks 1 gambar
-target aktif 42, sudah anggota 41, belum join 0
-tahap: sebelum-konek | aktif=42 anggota=41 belum_join=0
+hitungan harian disesuaikan: 92 -> 63
+slot 20:00 (buyer), 15 teks 1 gambar
+target aktif 38, sudah anggota 37, belum join 0
+tahap: sebelum-konek | aktif=38 anggota=37 belum_join=0
 tahap: konek | session ok
-tahap: antre | 36 grup siap dikirimi
-[kirim 1/36] @Drakordramakoreasubindo
-  grup ini melarang gambar, promo dikirim sebagai teks saja
-  promo terkirim sebagai teks, tanpa gambar
-terkirim 08:00 reseller -> @Drakordramakoreasubindo variasi ke-1
-[kirim 2/36] @promosigrup
-  grup ini melarang gambar, promo dikirim sebagai teks saja
-  slow mode 899s
-[kirim 3/36] @jualbeliakunpubgm
-  verifikasi butuh pilihan manual (4 tombol), dilewati
-@jualbeliakunpubgm belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 4/36] @jualbeliakunfreefire
-  grup ini melarang gambar, promo dikirim sebagai teks saja
-  promo terkirim sebagai teks, tanpa gambar
-terkirim 08:00 reseller -> @jualbeliakunfreefire variasi ke-1
-[kirim 5/36] @grosirhijabflow
-  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
-@grosirhijabflow belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 6/36] @promosiceritawattpadindonesia
-  tidak ada pesan bertombol dari bot verifikasi (101 pesan diperiksa), diserahkan ke manual
-@promosiceritawattpadindonesia belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 7/36] @wowshopjbakun
-  tidak ada pesan bertombol dari bot verifikasi (101 pesan diperiksa), diserahkan ke manual
-@wowshopjbakun belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 8/36] @gmaiklan
-  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
-@gmaiklan belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 9/36] @iklanrumahsewamelaka
-  verifikasi butuh pilihan manual (9 tombol), dilewati
-@iklanrumahsewamelaka belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 10/36] @resellersgroup1
-  tidak ada pesan bertombol dari bot verifikasi (101 pesan diperiksa), diserahkan ke manual
-@resellersgroup1 belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 11/36] @jualbeliakunmlmurah
-  verifikasi butuh pilihan manual (3 tombol), dilewati
-@jualbeliakunmlmurah belum diizinkan menulis (ForbiddenError), dicoba lagi nanti (percobaan 1/2)
-[kirim 12/36] @ydpromote
-  grup ini melarang gambar, promo dikirim sebagai teks saja
-  promo terkirim sebagai teks, tanpa gambar
-terkirim 08:00 reseller -> @ydpromote variasi ke-1
-[kirim 13/36] @lpmpromote
-  tombol verifikasi ditekan: 👉🏻 Go to the chat
-  tombol verifikasi ditekan: 👉🏻 Go to the chat
-@lpmpromote tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
-[kirim 14/36] @bsc_fin
-  grup ini melarang gambar, promo dikirim sebagai teks saja
-  promo terkirim sebagai teks, tanpa gambar
-terkirim 08:00 reseller -> @bsc_fin variasi ke-1
-[kirim 15/36] @bio_rpp_16
-  grup ini melarang gambar, promo dikirim sebagai teks saja
-  promo terkirim sebagai teks, tanpa gambar
-terkirim 08:00 reseller -> @bio_rpp_16 variasi ke-1
-[kirim 16/36] @wisterling
-  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
-@wisterling tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
-[kirim 17/36] @kiwpromotegan
-terkirim 08:00 reseller -> @kiwpromotegan variasi ke-1
-[kirim 18/36] @qe_promotelink
-terkirim 08:00 reseller -> @qe_promotelink variasi ke-1
-[kirim 19/36] @iklansukahati
-terkirim 08:00 reseller -> @iklansukahati variasi ke-1
-[kirim 20/36] @iklanusahaanda
-terkirim 08:00 reseller -> @iklanusahaanda variasi ke-1
-[kirim 21/36] @iklan_aje
-terkirim 08:00 reseller -> @iklan_aje variasi ke-2
-[kirim 22/36] @buxxcommunity
-  rem kirim 81s, ditunggu lalu lanjut
-terkirim 08:00 reseller -> @buxxcommunity variasi ke-1
-[kirim 23/36] @tempatpencariakunterhapus
-terkirim 08:00 reseller -> @tempatpencariakunterhapus variasi ke-1
-[kirim 24/36] @wrjinganpromotebebas
-terkirim 08:00 reseller -> @wrjinganpromotebebas variasi ke-1
-[kirim 25/36] @sellerbuyershopee
-@sellerbuyershopee keluar, diblokir, atau privat (ChannelPrivateError), dihapus dari daftar
-[kirim 26/36] @kanerental
-terkirim 08:00 reseller -> @kanerental variasi ke-1
-[kirim 27/36] @promote_dex
-terkirim 08:00 reseller -> @promote_dex variasi ke-1
-[kirim 28/36] @jametpromote
-terkirim 08:00 reseller -> @jametpromote variasi ke-1
-[kirim 29/36] @reebornkuatmental
-terkirim 08:00 reseller -> @reebornkuatmental variasi ke-1
-[kirim 30/36] @cloudyiespromote01
-terkirim 08:00 reseller -> @cloudyiespromote01 variasi ke-1
-[kirim 31/36] @capernihpromote
-terkirim 08:00 reseller -> @capernihpromote variasi ke-1
-[kirim 32/36] @roleplayersqvv
-terkirim 08:00 reseller -> @roleplayersqvv variasi ke-1
-[kirim 33/36] @reseller_ms
-  rem kirim 92s, ditunggu lalu lanjut
-terkirim 08:00 reseller -> @reseller_ms variasi ke-1
-[kirim 34/36] @netflixsupply
-terkirim 08:00 reseller -> @netflixsupply variasi ke-1
-[kirim 35/36] @murahNetflixyer
-@murahNetflixyer keluar, diblokir, atau privat (ChannelPrivateError), dihapus dari daftar
-[kirim 36/36] @heavenmonster
-terkirim 08:00 reseller -> @heavenmonster variasi ke-1
-daftar target diperbarui: 2 grup dihapus, 2 grup dimatikan
-tahap: selesai | terkirim=23 slot=08:00
-selesai: 23 pesan terkirim di slot 08:00
+tahap: antre | 15 grup siap dikirimi
+[kirim 1/15] @promosigrup
+[dry] 20:00 buyer @promosigrup variasi ke-1/15
+[kirim 2/15] @jualbeliakunpubgm
+[dry] 20:00 buyer @jualbeliakunpubgm variasi ke-1/15
+[kirim 3/15] @grosirhijabflow
+[dry] 20:00 buyer @grosirhijabflow variasi ke-1/15
+[kirim 4/15] @promosiceritawattpadindonesia
+[dry] 20:00 buyer @promosiceritawattpadindonesia variasi ke-1/15
+[kirim 5/15] @wowshopjbakun
+[dry] 20:00 buyer @wowshopjbakun variasi ke-1/15
+[kirim 6/15] @gmaiklan
+[dry] 20:00 buyer @gmaiklan variasi ke-1/15
+[kirim 7/15] @iklanrumahsewamelaka
+[dry] 20:00 buyer @iklanrumahsewamelaka variasi ke-1/15
+[kirim 8/15] @resellersgroup1
+[dry] 20:00 buyer @resellersgroup1 variasi ke-1/15
+[kirim 9/15] @jualbeliakunmlmurah
+[dry] 20:00 buyer @jualbeliakunmlmurah variasi ke-1/15
+[kirim 10/15] @iklan24jams
+[dry] 20:00 buyer @iklan24jams variasi ke-2/15
+[kirim 11/15] @Drakordramakoreasubindo
+[dry] 20:00 buyer @Drakordramakoreasubindo variasi ke-1/15
+[kirim 12/15] @jualbeliakunfreefire
+[dry] 20:00 buyer @jualbeliakunfreefire variasi ke-1/15
+[kirim 13/15] @ydpromote
+[dry] 20:00 buyer @ydpromote variasi ke-1/15
+[kirim 14/15] @bsc_fin
+[dry] 20:00 buyer @bsc_fin variasi ke-1/15
+[kirim 15/15] @bio_rpp_16
+[dry] 20:00 buyer @bio_rpp_16 variasi ke-1/15
+tahap: selesai | terkirim=0 slot=20:00
+selesai: 0 pesan terkirim di slot 20:00
