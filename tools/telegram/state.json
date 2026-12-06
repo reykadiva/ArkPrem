@@ -1,45 +1,84 @@
 {
  "enabled": true,
  "ramp": {
-  "level": 5,
-  "last_bump": "2026-12-06T01:38:18+07:00",
-  "floods": 0
+  "level": 4,
+  "last_bump": "2026-12-06T03:32:55.216761+00:00",
+  "floods": 1
  },
  "recent_templates": [],
- "daily": {},
+ "daily": {
+  "2026-12-06": 4
+ },
  "targets": {
   "Drakordramakoreasubindo": {
-   "checked_at": "2026-12-06T04:24:42.788634+07:00"
+   "checked_at": "2026-12-06T04:24:42.788634+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:31:08.776095+00:00",
+   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)"
   },
   "moolight02": {
-   "checked_at": "2026-12-06T04:24:43.970051+07:00"
+   "checked_at": "2026-12-06T04:24:43.970051+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:31:16.719641+00:00",
+   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)"
   },
   "promosigrup": {
-   "checked_at": "2026-12-06T04:24:45.150911+07:00"
+   "checked_at": "2026-12-06T04:24:45.150911+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:31:29.226482+00:00",
+   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)"
   },
   "nongkipromote": {
-   "checked_at": "2026-12-06T04:24:45.874411+07:00"
+   "checked_at": "2026-12-06T04:24:45.874411+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:31:36.551098+00:00",
+   "last_sent": "2026-12-06T03:33:39.662615+00:00",
+   "sends": 1
   },
   "lpmroleplay_anime": {
-   "checked_at": "2026-12-06T04:24:47.061984+07:00"
+   "checked_at": "2026-12-06T04:24:47.061984+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:31:45.380104+00:00",
+   "last_sent": "2026-12-06T03:34:30.684503+00:00",
+   "sends": 1
   },
   "dracinsui": {
-   "checked_at": "2026-12-06T04:24:48.250656+07:00"
+   "checked_at": "2026-12-06T04:24:48.250656+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:31:57.738897+00:00",
+   "dead": true,
+   "skip_reason": "tidak bisa kirim, dihapus dari daftar"
   },
   "iklan24jams": {
-   "checked_at": "2026-12-06T04:24:49.432022+07:00"
+   "checked_at": "2026-12-06T04:24:49.432022+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:32:09.467813+00:00",
+   "last_sent": "2026-12-06T03:35:35.467404+00:00",
+   "sends": 1
   },
   "resellerhijabbyaida": {
-   "checked_at": "2026-12-06T04:24:50.155275+07:00"
+   "checked_at": "2026-12-06T04:24:50.155275+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:32:19.281116+00:00",
+   "dead": true,
+   "skip_reason": "tidak bisa kirim, dihapus dari daftar"
   },
   "rumahsewakuantan": {
-   "checked_at": "2026-12-06T04:24:50.879100+07:00"
+   "checked_at": "2026-12-06T04:24:50.879100+07:00",
+   "last_error": "join gagal: InviteRequestSentError"
   },
   "jualbeliakunpubgm": {
-   "checked_at": "2026-12-06T04:24:51.602707+07:00"
+   "checked_at": "2026-12-06T04:24:51.602707+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:32:36.359750+00:00",
+   "last_error": "UserBannedInChannelError: You're banned from sending messages in supergroups/channels (caused by SetTypingRequest)"
   },
   "jualbeliakuninstagram": {
-   "checked_at": "2026-12-06T04:24:52.325998+07:00"
+   "checked_at": "2026-12-06T04:24:52.325998+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T03:32:46.559458+00:00",
+   "last_sent": "2026-12-06T03:36:22.831839+00:00",
+   "sends": 1
   },
   "iklanshopee": {
    "checked_at": "2026-12-06T04:24:53.050469+07:00"
@@ -151,6 +190,37 @@
  "discover": {
   "2026-12-06": 5
  },
- "slots": {},
- "cursors": {}
+ "slots": {
+  "08:00": {
+   "nongkipromote": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T03:33:39.662622+00:00"
+   },
+   "lpmroleplay_anime": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T03:34:30.684513+00:00"
+   },
+   "iklan24jams": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T03:35:35.467412+00:00"
+   },
+   "jualbeliakuninstagram": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T03:36:22.831846+00:00"
+   }
+  }
+ },
+ "cursors": {
+  "reseller": {
+   "nongkipromote": 1,
+   "lpmroleplay_anime": 1,
+   "iklan24jams": 1,
+   "jualbeliakuninstagram": 1
+  }
+ },
+ "promo": {
+  "at": "2026-12-06T03:36:57.666720+00:00",
+  "stage": "selesai",
+  "detail": "terkirim=4 slot=08:00"
+ }
 }

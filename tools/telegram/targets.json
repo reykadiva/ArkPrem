@@ -1,5 +1,5 @@
 {
- "note": "Username target. Channel dikirim ke grup diskusinya kalau ada. enabled=false artinya dilewati.",
+ "note": "Username target. Channel dikirim ke grup diskusinya kalau ada.",
  "targets": [
   {
    "username": "Drakordramakoreasubindo",
@@ -27,19 +27,9 @@
    "note": "channel_with_discussion, kirim ke 2363831421, 24113 anggota"
   },
   {
-   "username": "dracinsui",
-   "enabled": true,
-   "note": "channel_with_discussion, kirim ke 5646060829, 51452 anggota"
-  },
-  {
    "username": "iklan24jams",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 19605 anggota"
-  },
-  {
-   "username": "resellerhijabbyaida",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 15449 anggota"
   },
   {
    "username": "rumahsewakuantan",
@@ -266,5 +256,6 @@
    "enabled": true,
    "note": "auto 2026-12-06 via netflix murah, group"
   }
- ]
+ ],
+ "username": []
 }
