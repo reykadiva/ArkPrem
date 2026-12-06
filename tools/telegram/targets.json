@@ -3,12 +3,12 @@
  "targets": [
   {
    "username": "Drakordramakoreasubindo",
-   "enabled": true,
+   "enabled": false,
    "note": "channel_with_discussion, kirim ke drakor_dramakorea_indo, 379280 anggota"
   },
   {
    "username": "promosigrup",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 8566 anggota"
   },
   {
@@ -28,7 +28,7 @@
   },
   {
    "username": "jualbeliakunpubgm",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 3517 anggota"
   },
   {
@@ -48,7 +48,7 @@
   },
   {
    "username": "jualbeliakunfreefire",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 1024 anggota"
   },
   {

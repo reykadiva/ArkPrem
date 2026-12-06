@@ -1,13 +1,13 @@
 {
  "enabled": true,
  "ramp": {
-  "level": 3,
-  "last_bump": "2026-12-06T04:14:49.424941+00:00",
-  "floods": 2
+  "level": 2,
+  "last_bump": "2026-12-06T04:44:56.939631+00:00",
+  "floods": 3
  },
  "recent_templates": [],
  "daily": {
-  "2026-12-06": 9
+  "2026-12-06": 13
  },
  "targets": {
   "Drakordramakoreasubindo": {
@@ -38,8 +38,8 @@
    "checked_at": "2026-12-06T04:24:45.874411+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:31:36.551098+00:00",
-   "last_sent": "2026-12-06T04:17:40.145428+00:00",
-   "sends": 2
+   "last_sent": "2026-12-06T04:46:06.938013+00:00",
+   "sends": 3
   },
   "lpmroleplay_anime": {
    "checked_at": "2026-12-06T04:24:47.061984+07:00",
@@ -61,8 +61,8 @@
    "checked_at": "2026-12-06T04:24:49.432022+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:32:09.467813+00:00",
-   "last_sent": "2026-12-06T04:18:26.089955+00:00",
-   "sends": 2
+   "last_sent": "2026-12-06T04:47:03.484906+00:00",
+   "sends": 3
   },
   "resellerhijabbyaida": {
    "checked_at": "2026-12-06T04:24:50.155275+07:00",
@@ -87,8 +87,8 @@
    "checked_at": "2026-12-06T04:24:52.325998+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:32:46.559458+00:00",
-   "last_sent": "2026-12-06T04:19:07.881736+00:00",
-   "sends": 2
+   "last_sent": "2026-12-06T04:47:59.849242+00:00",
+   "sends": 3
   },
   "iklanshopee": {
    "checked_at": "2026-12-06T04:24:53.050469+07:00",
@@ -102,14 +102,15 @@
    "joined": true,
    "joined_at": "2026-12-06T04:14:23.178014+00:00",
    "last_sent": "2026-12-06T04:15:38.876904+00:00",
-   "sends": 1
+   "sends": 1,
+   "last_error": "slow mode 1828s"
   },
   "iklan_aje": {
    "checked_at": "2026-12-06T04:24:54.505094+07:00",
    "joined": true,
    "joined_at": "2026-12-06T04:14:33.620639+00:00",
-   "last_sent": "2026-12-06T04:16:39.046259+00:00",
-   "sends": 1
+   "last_sent": "2026-12-06T04:45:16.933297+00:00",
+   "sends": 2
   },
   "jualbeliakunfreefire": {
    "checked_at": "2026-12-06T04:24:55.227592+07:00",
@@ -119,16 +120,24 @@
    "verify": true
   },
   "kiwpromotegan": {
-   "checked_at": "2026-12-06T04:24:55.951768+07:00"
+   "checked_at": "2026-12-06T04:24:55.951768+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:44:21.727555+00:00"
   },
   "qe_promotelink": {
-   "checked_at": "2026-12-06T04:24:57.136694+07:00"
+   "checked_at": "2026-12-06T04:24:57.136694+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:44:30.088585+00:00"
   },
   "grosirhijabflow": {
-   "checked_at": "2026-12-06T04:24:57.859699+07:00"
+   "checked_at": "2026-12-06T04:24:57.859699+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:44:38.197019+00:00"
   },
   "iklansukahati": {
-   "checked_at": "2026-12-06T04:24:58.582942+07:00"
+   "checked_at": "2026-12-06T04:24:58.582942+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:44:48.921091+00:00"
   },
   "promosiceritawattpadindonesia": {
    "checked_at": "2026-12-06T04:24:59.310039+07:00"
@@ -277,14 +286,33 @@
     "date": "2026-12-06",
     "at": "2026-12-06T04:19:07.881744+00:00"
    }
+  },
+  "16:00": {
+   "iklan_aje": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:45:16.933304+00:00"
+   },
+   "nongkipromote": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:46:06.938021+00:00"
+   },
+   "iklan24jams": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:47:03.484911+00:00"
+   },
+   "jualbeliakuninstagram": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:47:59.849247+00:00"
+   }
   }
  },
  "cursors": {
   "reseller": {
-   "nongkipromote": 1,
+   "nongkipromote": 2,
    "lpmroleplay_anime": 1,
-   "iklan24jams": 1,
-   "jualbeliakuninstagram": 1
+   "iklan24jams": 2,
+   "jualbeliakuninstagram": 2,
+   "iklan_aje": 1
   },
   "buyer": {
    "iklanusahaanda": 1,
@@ -295,9 +323,26 @@
   }
  },
  "promo": {
-  "at": "2026-12-06T04:19:43.145622+00:00",
+  "at": "2026-12-06T04:48:30.309066+00:00",
   "stage": "selesai",
-  "detail": "terkirim=5 slot=12:00"
+  "detail": "terkirim=4 slot=16:00"
  },
- "verify": {}
+ "verify": {
+  "Drakordramakoreasubindo": {
+   "at": "2026-12-06T04:15:02.523377+00:00",
+   "reason": "captcha atau verifikasi bot"
+  },
+  "promosigrup": {
+   "at": "2026-12-06T04:15:16.598455+00:00",
+   "reason": "captcha atau verifikasi bot"
+  },
+  "jualbeliakunpubgm": {
+   "at": "2026-12-06T04:15:23.948052+00:00",
+   "reason": "captcha atau verifikasi bot"
+  },
+  "jualbeliakunfreefire": {
+   "at": "2026-12-06T04:17:30.207515+00:00",
+   "reason": "captcha atau verifikasi bot"
+  }
+ }
 }

@@ -1,52 +1,38 @@
-python 3.12.16, commit fa32671
+python 3.12.16, commit c1aca8a
 tahap: mulai | api_id=True session=True enabled=True
-slot dipaksa ke 12:00 untuk uji coba
-tahap: slot | 12:00 buyer
+slot dipaksa ke 16:00 untuk uji coba
+tahap: slot | 16:00 reseller
 tahap: katalog | 15 teks 1 gambar
-slot 12:00 (buyer), 15 teks 1 gambar
-target aktif 51, sudah anggota 8, belum join 43
-tahap: sebelum-konek | aktif=51 anggota=8 belum_join=43
+slot 16:00 (reseller), 15 teks 1 gambar
+target aktif 44, sudah anggota 5, belum join 39
+tahap: sebelum-konek | aktif=44 anggota=5 belum_join=39
 tahap: konek | session ok
-fase join: 43 dari 43 grup
-[join 1/43] @rumahsewakuantan
+fase join: 39 dari 39 grup
+[join 1/39] @rumahsewakuantan
   join ditolak: InviteRequestSentError
-[join 2/43] @iklanshopee
+[join 2/39] @kiwpromotegan
   masuk
-[join 3/43] @iklanusahaanda
+[join 3/39] @qe_promotelink
   masuk
-[join 4/43] @iklan_aje
+[join 4/39] @grosirhijabflow
   masuk
-[join 5/43] @jualbeliakunfreefire
+[join 5/39] @iklansukahati
   masuk
-[join 6/43] @kiwpromotegan
-tahap: floodwait-join | tunggu 260 detik
-floodwait 260s saat join, join distop di sini. kirim tetap jalan ke grup yang sudah diikuti.
-setelah join: anggota 12, siap dikirimi 12, belum join 39
-tahap: antre | 12 grup siap dikirimi
-[kirim 1/12] @Drakordramakoreasubindo
-@Drakordramakoreasubindo butuh verifikasi captcha, dimatikan dari daftar
-[kirim 2/12] @moolight02
-@moolight02 keluar atau diblokir, dihapus dari daftar
-[kirim 3/12] @promosigrup
-@promosigrup butuh verifikasi captcha, dimatikan dari daftar
-[kirim 4/12] @jualbeliakunpubgm
-@jualbeliakunpubgm butuh verifikasi captcha, dimatikan dari daftar
-[kirim 5/12] @iklanshopee
-@iklanshopee keluar atau diblokir, dihapus dari daftar
-[kirim 6/12] @iklanusahaanda
-terkirim 12:00 buyer -> @iklanusahaanda variasi ke-1
-[kirim 7/12] @iklan_aje
-terkirim 12:00 buyer -> @iklan_aje variasi ke-1
-[kirim 8/12] @jualbeliakunfreefire
-@jualbeliakunfreefire butuh verifikasi captcha, dimatikan dari daftar
-[kirim 9/12] @nongkipromote
-terkirim 12:00 buyer -> @nongkipromote variasi ke-1
-[kirim 10/12] @lpmroleplay_anime
-@lpmroleplay_anime keluar atau diblokir, dihapus dari daftar
-[kirim 11/12] @iklan24jams
-terkirim 12:00 buyer -> @iklan24jams variasi ke-1
-[kirim 12/12] @jualbeliakuninstagram
-terkirim 12:00 buyer -> @jualbeliakuninstagram variasi ke-1
-daftar target diperbarui: 3 grup dihapus, 4 grup dimatikan
-tahap: selesai | terkirim=5 slot=12:00
-selesai: 5 pesan terkirim di slot 12:00
+[join 6/39] @promosiceritawattpadindonesia
+tahap: floodwait-join | tunggu 261 detik
+floodwait 261s saat join, join distop di sini. kirim tetap jalan ke grup yang sudah diikuti.
+setelah join: anggota 9, siap dikirimi 9, belum join 35
+4 grup baru masuk kurang dari 30 menit, dikirimi slot berikutnya supaya tidak langsung dicap spam
+tahap: antre | 5 grup siap dikirimi
+[kirim 1/5] @iklanusahaanda
+  slow mode 1828s
+[kirim 2/5] @iklan_aje
+terkirim 16:00 reseller -> @iklan_aje variasi ke-1
+[kirim 3/5] @nongkipromote
+terkirim 16:00 reseller -> @nongkipromote variasi ke-2
+[kirim 4/5] @iklan24jams
+terkirim 16:00 reseller -> @iklan24jams variasi ke-2
+[kirim 5/5] @jualbeliakuninstagram
+terkirim 16:00 reseller -> @jualbeliakuninstagram variasi ke-2
+tahap: selesai | terkirim=4 slot=16:00
+selesai: 4 pesan terkirim di slot 16:00
