@@ -122,11 +122,6 @@
    "note": "channel_with_discussion, kirim ke lpmhompromote, 3615 anggota"
   },
   {
-   "username": "bio_promot",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 1578 anggota"
-  },
-  {
    "username": "buxxcommunity",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 1482 anggota"
@@ -155,11 +150,6 @@
    "username": "kanerental",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke 1508171179, 923 anggota"
-  },
-  {
-   "username": "rpipromote3",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 619 anggota"
   },
   {
    "username": "promote_dex",
@@ -205,21 +195,6 @@
    "username": "roleplayersqvv",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 376 anggota"
-  },
-  {
-   "username": "queenpromote",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 1684 anggota"
-  },
-  {
-   "username": "lorisewasemenanjungmalaysia",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 416 anggota"
-  },
-  {
-   "username": "jualbeligithub",
-   "enabled": true,
-   "note": "auto 2026-12-06 via akun premium, group"
   },
   {
    "username": "reseller_ms",

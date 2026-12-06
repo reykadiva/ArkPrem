@@ -1,4 +1,93 @@
-python 3.12.16, commit 5ddfee7
+python 3.12.16, commit 3375e34
 tahap: mulai | api_id=True session=True enabled=True
-tahap: bukan-jam-slot | 18:00
-sekarang 18:00 WIB, bukan jam slot (08:00, 12:00, 16:00, 20:00), tidak ada yang dikirim
+slot dipaksa ke 20:00 untuk uji coba
+tahap: slot | 20:00 buyer
+tahap: katalog | 15 teks 1 gambar
+4 grup yang dimatikan karena verifikasi dicoba lagi
+slot 20:00 (buyer), 15 teks 1 gambar
+target aktif 40, sudah anggota 39, belum join 0
+tahap: sebelum-konek | aktif=40 anggota=39 belum_join=0
+tahap: konek | session ok
+tahap: antre | 34 grup siap dikirimi
+[kirim 1/34] @Drakordramakoreasubindo
+  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
+@Drakordramakoreasubindo belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 2/34] @promosigrup
+  verifikasi butuh pilihan manual (13 tombol), dilewati
+@promosigrup belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 3/34] @jualbeliakunpubgm
+  verifikasi butuh pilihan manual (4 tombol), dilewati
+@jualbeliakunpubgm belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 4/34] @jualbeliakunfreefire
+  verifikasi butuh pilihan manual (3 tombol), dilewati
+@jualbeliakunfreefire belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 5/34] @bio_promot
+@bio_promot keluar, diblokir, atau privat (UserBannedInChannelError), dihapus dari daftar
+[kirim 6/34] @buxxcommunity
+terkirim 20:00 buyer -> @buxxcommunity variasi ke-1
+[kirim 7/34] @tempatpencariakunterhapus
+terkirim 20:00 buyer -> @tempatpencariakunterhapus variasi ke-1
+[kirim 8/34] @ydpromote
+  verifikasi butuh pilihan manual (25 tombol), dilewati
+@ydpromote belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 9/34] @wrjinganpromotebebas
+terkirim 20:00 buyer -> @wrjinganpromotebebas variasi ke-1
+[kirim 10/34] @sellerbuyershopee
+terkirim 20:00 buyer -> @sellerbuyershopee variasi ke-1
+[kirim 11/34] @kanerental
+terkirim 20:00 buyer -> @kanerental variasi ke-1
+[kirim 12/34] @rpipromote3
+@rpipromote3 keluar, diblokir, atau privat (UserBannedInChannelError), dihapus dari daftar
+[kirim 13/34] @promote_dex
+  rem kirim 83s, ditunggu lalu lanjut
+terkirim 20:00 buyer -> @promote_dex variasi ke-1
+[kirim 14/34] @jametpromote
+terkirim 20:00 buyer -> @jametpromote variasi ke-1
+[kirim 15/34] @lpmpromote
+  verifikasi butuh pilihan manual (1 tombol), dilewati
+@lpmpromote belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 16/34] @reebornkuatmental
+terkirim 20:00 buyer -> @reebornkuatmental variasi ke-1
+[kirim 17/34] @cloudyiespromote01
+terkirim 20:00 buyer -> @cloudyiespromote01 variasi ke-1
+[kirim 18/34] @bsc_fin
+  tidak ada pesan bertombol dari bot verifikasi (101 pesan diperiksa), diserahkan ke manual
+@bsc_fin belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 19/34] @capernihpromote
+terkirim 20:00 buyer -> @capernihpromote variasi ke-1
+[kirim 20/34] @bio_rpp_16
+  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
+@bio_rpp_16 belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 21/34] @roleplayersqvv
+  rem kirim 110s, ditunggu lalu lanjut
+terkirim 20:00 buyer -> @roleplayersqvv variasi ke-1
+[kirim 22/34] @queenpromote
+@queenpromote keluar, diblokir, atau privat (UserBannedInChannelError), dihapus dari daftar
+[kirim 23/34] @lorisewasemenanjungmalaysia
+@lorisewasemenanjungmalaysia keluar, diblokir, atau privat (UserBannedInChannelError), dihapus dari daftar
+[kirim 24/34] @jualbeligithub
+@jualbeligithub keluar, diblokir, atau privat (UserBannedInChannelError), dihapus dari daftar
+[kirim 25/34] @reseller_ms
+terkirim 20:00 buyer -> @reseller_ms variasi ke-1
+[kirim 26/34] @wisterling
+  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
+@wisterling belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi nanti (percobaan 1/2)
+[kirim 27/34] @netflixsupply
+terkirim 20:00 buyer -> @netflixsupply variasi ke-1
+[kirim 28/34] @murahNetflixyer
+terkirim 20:00 buyer -> @murahNetflixyer variasi ke-1
+[kirim 29/34] @nongkipromote
+terkirim 20:00 buyer -> @nongkipromote variasi ke-2
+[kirim 30/34] @iklan24jams
+  slow mode 864s
+[kirim 31/34] @jualbeliakuninstagram
+terkirim 20:00 buyer -> @jualbeliakuninstagram variasi ke-2
+[kirim 32/34] @grouppulsa
+terkirim 20:00 buyer -> @grouppulsa variasi ke-1
+[kirim 33/34] @gabenstorepubg
+terkirim 20:00 buyer -> @gabenstorepubg variasi ke-1
+[kirim 34/34] @heavenmonster
+terkirim 20:00 buyer -> @heavenmonster variasi ke-2
+daftar target diperbarui: 5 grup dihapus, 11 grup dimatikan
+tahap: selesai | terkirim=19 slot=20:00
+selesai: 19 pesan terkirim di slot 20:00
