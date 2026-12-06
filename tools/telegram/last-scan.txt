@@ -1,4 +1,4 @@
-python 3.12.16, folder telegram, commit 374148a
+python 3.12.16, folder telegram, commit f996252
 kredensial: api_id=True api_hash=True session=True
 file: settings=True targets=True state=True
 maintain: 37 dicek, 0 dimatikan
