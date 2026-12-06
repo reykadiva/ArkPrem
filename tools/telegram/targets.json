@@ -63,7 +63,7 @@
   },
   {
    "username": "grosirhijabflow",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 721 anggota"
   },
   {
@@ -73,17 +73,17 @@
   },
   {
    "username": "promosiceritawattpadindonesia",
-   "enabled": true,
+   "enabled": false,
    "note": "channel_with_discussion, kirim ke promosiceritawattpadindo, 528 anggota"
   },
   {
    "username": "wowshopjbakun",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 473 anggota"
   },
   {
    "username": "gmaiklan",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 418 anggota"
   },
   {
@@ -92,18 +92,13 @@
    "note": "group, kirim ke grup langsung, 375 anggota"
   },
   {
-   "username": "santaiiklan1",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 342 anggota"
-  },
-  {
    "username": "gabenstorepubg",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 3468 anggota"
   },
   {
    "username": "iklanrumahsewamelaka",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 2639 anggota"
   },
   {

@@ -7,7 +7,7 @@
  },
  "recent_templates": [],
  "daily": {
-  "2026-12-06": 18
+  "2026-12-06": 20
  },
  "targets": {
   "Drakordramakoreasubindo": {
@@ -152,35 +152,51 @@
   "promosiceritawattpadindonesia": {
    "checked_at": "2026-12-06T04:24:59.310039+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T05:12:34.849833+00:00"
+   "joined_at": "2026-12-06T05:12:34.849833+00:00",
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "verify": true
   },
   "wowshopjbakun": {
    "checked_at": "2026-12-06T04:25:00.491512+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T05:12:42.405266+00:00"
+   "joined_at": "2026-12-06T05:12:42.405266+00:00",
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "verify": true
   },
   "gmaiklan": {
    "checked_at": "2026-12-06T04:25:01.216611+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T05:12:53.889504+00:00"
+   "joined_at": "2026-12-06T05:12:53.889504+00:00",
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "verify": true
   },
   "grouppulsa": {
    "checked_at": "2026-12-06T04:25:01.942793+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T05:13:05.463431+00:00"
+   "joined_at": "2026-12-06T05:13:05.463431+00:00",
+   "last_sent": "2026-12-06T06:19:09.171545+00:00",
+   "sends": 1
   },
   "santaiiklan1": {
    "checked_at": "2026-12-06T04:25:02.666962+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T05:13:11.559332+00:00"
+   "joined_at": "2026-12-06T05:13:11.559332+00:00",
+   "dead": true,
+   "skip_reason": "tidak bisa kirim (UserBannedInChannelError), dihapus dari daftar"
   },
   "gabenstorepubg": {
-   "checked_at": "2026-12-06T04:25:03.391325+07:00"
+   "checked_at": "2026-12-06T04:25:03.391325+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:47:41.139367+00:00",
+   "last_sent": "2026-12-06T06:20:12.747212+00:00",
+   "sends": 1
   },
   "iklanrumahsewamelaka": {
    "checked_at": "2026-12-06T04:25:04.115237+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T05:17:39.517573+00:00"
+   "joined_at": "2026-12-06T05:17:39.517573+00:00",
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "verify": true
   },
   "resellersgroup1": {
    "checked_at": "2026-12-06T04:25:04.840391+07:00",
@@ -203,7 +219,9 @@
    "joined_at": "2026-12-06T05:18:18.696613+00:00"
   },
   "buxxcommunity": {
-   "checked_at": "2026-12-06T04:25:08.670017+07:00"
+   "checked_at": "2026-12-06T04:25:08.670017+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:47:52.321928+00:00"
   },
   "tempatpencariakunterhapus": {
    "checked_at": "2026-12-06T04:25:09.394420+07:00",
@@ -236,13 +254,65 @@
    "joined_at": "2026-12-06T05:23:42.827527+00:00"
   },
   "promote_dex": {
-   "checked_at": "2026-12-06T04:25:15.243664+07:00"
+   "checked_at": "2026-12-06T04:25:15.243664+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:47:59.618194+00:00"
   },
   "jametpromote": {
-   "checked_at": "2026-12-06T04:25:15.977315+07:00"
+   "checked_at": "2026-12-06T04:25:15.977315+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:48:07.983637+00:00"
   },
   "lpmpromote": {
-   "checked_at": "2026-12-06T04:25:17.178304+07:00"
+   "checked_at": "2026-12-06T04:25:17.178304+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:48:19.361175+00:00"
+  },
+  "reebornkuatmental": {},
+  "cloudyiespromote01": {
+   "joined": true,
+   "joined_at": "2026-12-06T05:52:55.518436+00:00"
+  },
+  "bsc_fin": {
+   "joined": true,
+   "joined_at": "2026-12-06T05:53:05.483758+00:00"
+  },
+  "capernihpromote": {
+   "joined": true,
+   "joined_at": "2026-12-06T05:53:13.457132+00:00"
+  },
+  "bio_rpp_16": {
+   "joined": true,
+   "joined_at": "2026-12-06T05:53:20.207506+00:00"
+  },
+  "roleplayersqvv": {
+   "joined": true,
+   "joined_at": "2026-12-06T05:53:31.038696+00:00"
+  },
+  "queenpromote": {
+   "joined": true,
+   "joined_at": "2026-12-06T05:53:41.378946+00:00"
+  },
+  "lorisewasemenanjungmalaysia": {
+   "joined": true,
+   "joined_at": "2026-12-06T05:53:50.227391+00:00"
+  },
+  "jualbeligithub": {},
+  "reseller_ms": {
+   "joined": true,
+   "joined_at": "2026-12-06T06:17:49.250022+00:00"
+  },
+  "wisterling": {
+   "joined": true,
+   "joined_at": "2026-12-06T06:17:57.127244+00:00"
+  },
+  "netflixsupply": {
+   "joined": true,
+   "joined_at": "2026-12-06T06:18:06.932357+00:00"
+  },
+  "murahNetflixyer": {
+   "joined": true,
+   "joined_at": "2026-12-06T06:18:19.438301+00:00"
   }
  },
  "replies": {
@@ -283,6 +353,10 @@
   "lpmroleplay_anime": {
    "at": "2026-12-06T04:18:15.441719+00:00",
    "reason": "kick, banned, atau private"
+  },
+  "santaiiklan1": {
+   "at": "2026-12-06T06:20:02.565332+00:00",
+   "reason": "UserBannedInChannelError"
   }
  },
  "discover": {
@@ -305,6 +379,14 @@
    "jualbeliakuninstagram": {
     "date": "2026-12-06",
     "at": "2026-12-06T03:36:22.831846+00:00"
+   },
+   "grouppulsa": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T06:19:09.171551+00:00"
+   },
+   "gabenstorepubg": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T06:20:12.747217+00:00"
    }
   },
   "12:00": {
@@ -376,7 +458,9 @@
    "lpmroleplay_anime": 1,
    "iklan24jams": 2,
    "jualbeliakuninstagram": 2,
-   "iklan_aje": 1
+   "iklan_aje": 1,
+   "grouppulsa": 1,
+   "gabenstorepubg": 1
   },
   "buyer": {
    "iklanusahaanda": 2,
@@ -390,9 +474,9 @@
   }
  },
  "promo": {
-  "at": "2026-12-06T05:28:02.808278+00:00",
-  "stage": "floodwait-kirim",
-  "detail": "tunggu 61 detik"
+  "at": "2026-12-06T06:21:02.073011+00:00",
+  "stage": "selesai",
+  "detail": "terkirim=2 slot=08:00"
  },
  "verify": {
   "Drakordramakoreasubindo": {
@@ -412,7 +496,23 @@
    "reason": "captcha atau verifikasi bot"
   },
   "grosirhijabflow": {
-   "at": "2026-12-06T05:25:15.047204+00:00",
+   "at": "2026-12-06T06:18:36.482874+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "promosiceritawattpadindonesia": {
+   "at": "2026-12-06T06:18:44.686666+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "wowshopjbakun": {
+   "at": "2026-12-06T06:18:53.931571+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "gmaiklan": {
+   "at": "2026-12-06T06:19:03.408621+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "iklanrumahsewamelaka": {
+   "at": "2026-12-06T06:21:02.071247+00:00",
    "reason": "ChatWriteForbiddenError"
   }
  }

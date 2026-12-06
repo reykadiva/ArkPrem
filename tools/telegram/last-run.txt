@@ -1,69 +1,76 @@
-python 3.12.16, commit e01acb0
+python 3.12.16, commit ba5c322
 tahap: mulai | api_id=True session=True enabled=True
-slot dipaksa ke 20:00 untuk uji coba
-tahap: slot | 20:00 buyer
+slot dipaksa ke 08:00 untuk uji coba
+tahap: slot | 08:00 reseller
 tahap: katalog | 15 teks 1 gambar
-slot 20:00 (buyer), 15 teks 1 gambar
-target aktif 44, sudah anggota 9, belum join 35
-tahap: sebelum-konek | aktif=44 anggota=9 belum_join=35
+slot 08:00 (reseller), 15 teks 1 gambar
+target aktif 44, sudah anggota 25, belum join 18
+tahap: sebelum-konek | aktif=44 anggota=25 belum_join=18
 tahap: konek | session ok
-fase join: 35 dari 35 grup
-[join 1/35] @rumahsewakuantan
-  grup pakai persetujuan, permintaan sudah dikirim. dicoba lagi besok
-[join 2/35] @promosiceritawattpadindonesia
+fase join: 18 dari 18 grup
+[join 1/18] @gabenstorepubg
   masuk
-[join 3/35] @wowshopjbakun
+[join 2/18] @buxxcommunity
   masuk
-[join 4/35] @gmaiklan
+[join 3/18] @promote_dex
   masuk
-[join 5/35] @grouppulsa
+[join 4/18] @jametpromote
   masuk
-[join 6/35] @santaiiklan1
+[join 5/18] @lpmpromote
   masuk
-[join 7/35] @gabenstorepubg
-  rem join 250s, ditunggu dulu lalu lanjut
-[join 8/35] @iklanrumahsewamelaka
+[join 6/18] @reebornkuatmental
+  rem join 252s, ditunggu dulu lalu lanjut
+[join 7/18] @cloudyiespromote01
   masuk
-[join 9/35] @resellersgroup1
+[join 8/18] @bsc_fin
   masuk
-[join 10/35] @jualbeliakunmlmurah
+[join 9/18] @capernihpromote
   masuk
-[join 11/35] @heavenmonster
+[join 10/18] @bio_rpp_16
   masuk
-[join 12/35] @bio_promot
+[join 11/18] @roleplayersqvv
   masuk
-[join 13/35] @buxxcommunity
-  rem join 256s, ditunggu dulu lalu lanjut
-[join 14/35] @tempatpencariakunterhapus
+[join 12/18] @queenpromote
   masuk
-[join 15/35] @ydpromote
+[join 13/18] @lorisewasemenanjungmalaysia
   masuk
-[join 16/35] @wrjinganpromotebebas
+[join 14/18] @jualbeligithub
+  rem join 1422s, ditunggu dulu lalu lanjut
+[join 15/18] @reseller_ms
   masuk
-[join 17/35] @sellerbuyershopee
+[join 16/18] @wisterling
   masuk
-[join 18/35] @kanerental
+[join 17/18] @netflixsupply
   masuk
-[join 19/35] @rpipromote3
+[join 18/18] @murahNetflixyer
   masuk
-[join 20/35] @promote_dex
-tahap: floodwait-join | tunggu 1430 detik
-floodwait 1430s saat join, join distop di sini. kirim tetap jalan ke grup yang sudah diikuti.
-setelah join: anggota 25, siap dikirimi 25, belum join 19
-16 grup baru masuk kurang dari 30 menit, dikirimi slot berikutnya supaya tidak langsung dicap spam
-tahap: antre | 9 grup siap dikirimi
-[kirim 1/9] @kiwpromotegan
-terkirim 20:00 buyer -> @kiwpromotegan variasi ke-1
-[kirim 2/9] @qe_promotelink
-terkirim 20:00 buyer -> @qe_promotelink variasi ke-1
-[kirim 3/9] @grosirhijabflow
+total menunggu rem join di run ini: 1674 detik
+tahap: join-selesai | masuk=16 gagal=2 dilewati=0
+selesai join: 16 masuk, 2 gagal, 0 dilewati
+setelah join: anggota 41, siap dikirimi 38, belum join 3
+11 grup baru masuk kurang dari 30 menit, dikirimi slot berikutnya supaya tidak langsung dicap spam
+tahap: antre | 27 grup siap dikirimi
+[kirim 1/8] @grosirhijabflow
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
 @grosirhijabflow belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
-[kirim 4/9] @iklansukahati
-terkirim 20:00 buyer -> @iklansukahati variasi ke-1
-[kirim 5/9] @iklanusahaanda
-terkirim 20:00 buyer -> @iklanusahaanda variasi ke-2
-[kirim 6/9] @iklan_aje
-terkirim 20:00 buyer -> @iklan_aje variasi ke-2
-[kirim 7/9] @nongkipromote
-tahap: floodwait-kirim | tunggu 61 detik
-floodwait 61s di nongkipromote, tidur 61s lalu berhenti
+[kirim 2/8] @promosiceritawattpadindonesia
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@promosiceritawattpadindonesia belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 3/8] @wowshopjbakun
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@wowshopjbakun belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 4/8] @gmaiklan
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@gmaiklan belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 5/8] @grouppulsa
+terkirim 08:00 reseller -> @grouppulsa variasi ke-1
+[kirim 6/8] @santaiiklan1
+@santaiiklan1 keluar, diblokir, atau privat (UserBannedInChannelError), dihapus dari daftar
+[kirim 7/8] @gabenstorepubg
+terkirim 08:00 reseller -> @gabenstorepubg variasi ke-1
+[kirim 8/8] @iklanrumahsewamelaka
+  tidak ada pesan bertombol dari bot verifikasi, diserahkan ke manual
+@iklanrumahsewamelaka belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+daftar target diperbarui: 1 grup dihapus, 9 grup dimatikan
+tahap: selesai | terkirim=2 slot=08:00
+selesai: 2 pesan terkirim di slot 08:00
