@@ -1,4 +1,73 @@
-python 3.12.16, commit 9b0fcad
+python 3.12.16, commit bb6decf
 tahap: mulai | api_id=True session=True enabled=True
-tahap: bukan-jam-slot | 15:20
-sekarang 15:20 WIB, bukan jam slot (08:00, 12:00, 16:00, 20:00), tidak ada yang dikirim
+tahap: slot | 16:00 reseller
+tahap: katalog | 15 teks 1 gambar
+slot 16:00 (reseller), 15 teks 1 gambar
+target aktif 36, sudah anggota 35, belum join 0
+tahap: sebelum-konek | aktif=36 anggota=35 belum_join=0
+tahap: konek | session ok
+tahap: antre | 31 grup siap dikirimi
+[kirim 1/31] @bio_promot
+[dry] 16:00 reseller @bio_promot variasi ke-1/15
+[kirim 2/31] @buxxcommunity
+[dry] 16:00 reseller @buxxcommunity variasi ke-1/15
+[kirim 3/31] @tempatpencariakunterhapus
+[dry] 16:00 reseller @tempatpencariakunterhapus variasi ke-1/15
+[kirim 4/31] @ydpromote
+[dry] 16:00 reseller @ydpromote variasi ke-1/15
+[kirim 5/31] @wrjinganpromotebebas
+[dry] 16:00 reseller @wrjinganpromotebebas variasi ke-1/15
+[kirim 6/31] @sellerbuyershopee
+[dry] 16:00 reseller @sellerbuyershopee variasi ke-1/15
+[kirim 7/31] @kanerental
+[dry] 16:00 reseller @kanerental variasi ke-1/15
+[kirim 8/31] @rpipromote3
+[dry] 16:00 reseller @rpipromote3 variasi ke-1/15
+[kirim 9/31] @promote_dex
+[dry] 16:00 reseller @promote_dex variasi ke-1/15
+[kirim 10/31] @jametpromote
+[dry] 16:00 reseller @jametpromote variasi ke-1/15
+[kirim 11/31] @lpmpromote
+[dry] 16:00 reseller @lpmpromote variasi ke-1/15
+[kirim 12/31] @reebornkuatmental
+[dry] 16:00 reseller @reebornkuatmental variasi ke-1/15
+[kirim 13/31] @cloudyiespromote01
+[dry] 16:00 reseller @cloudyiespromote01 variasi ke-1/15
+[kirim 14/31] @bsc_fin
+[dry] 16:00 reseller @bsc_fin variasi ke-1/15
+[kirim 15/31] @capernihpromote
+[dry] 16:00 reseller @capernihpromote variasi ke-1/15
+[kirim 16/31] @bio_rpp_16
+[dry] 16:00 reseller @bio_rpp_16 variasi ke-1/15
+[kirim 17/31] @roleplayersqvv
+[dry] 16:00 reseller @roleplayersqvv variasi ke-1/15
+[kirim 18/31] @queenpromote
+[dry] 16:00 reseller @queenpromote variasi ke-1/15
+[kirim 19/31] @lorisewasemenanjungmalaysia
+[dry] 16:00 reseller @lorisewasemenanjungmalaysia variasi ke-1/15
+[kirim 20/31] @jualbeligithub
+[dry] 16:00 reseller @jualbeligithub variasi ke-1/15
+[kirim 21/31] @reseller_ms
+[dry] 16:00 reseller @reseller_ms variasi ke-1/15
+[kirim 22/31] @wisterling
+[dry] 16:00 reseller @wisterling variasi ke-1/15
+[kirim 23/31] @netflixsupply
+[dry] 16:00 reseller @netflixsupply variasi ke-1/15
+[kirim 24/31] @murahNetflixyer
+[dry] 16:00 reseller @murahNetflixyer variasi ke-1/15
+[kirim 25/31] @kiwpromotegan
+[dry] 16:00 reseller @kiwpromotegan variasi ke-1/15
+[kirim 26/31] @qe_promotelink
+[dry] 16:00 reseller @qe_promotelink variasi ke-1/15
+[kirim 27/31] @iklansukahati
+[dry] 16:00 reseller @iklansukahati variasi ke-1/15
+[kirim 28/31] @iklanusahaanda
+[dry] 16:00 reseller @iklanusahaanda variasi ke-1/15
+[kirim 29/31] @grouppulsa
+[dry] 16:00 reseller @grouppulsa variasi ke-2/15
+[kirim 30/31] @gabenstorepubg
+[dry] 16:00 reseller @gabenstorepubg variasi ke-2/15
+[kirim 31/31] @heavenmonster
+[dry] 16:00 reseller @heavenmonster variasi ke-1/15
+tahap: selesai | terkirim=31 slot=16:00
+selesai: 31 pesan terkirim di slot 16:00
