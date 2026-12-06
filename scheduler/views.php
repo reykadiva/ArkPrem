@@ -864,6 +864,8 @@ function renderTelegram(Store $store): void
     $sentToday = (int) ($state['daily'][$today] ?? 0);
     $ramp = is_array($state['ramp'] ?? null) ? $state['ramp'] : [];
     $promo = is_array($state['promo'] ?? null) ? $state['promo'] : [];
+    $verify = is_array($state['verify'] ?? null) ? $state['verify'] : [];
+    $verifyCount = count($verify);
     $perRun = min(
         max(1, (int) ($config['per_run_max'] ?? 48)),
         max(1, (int) ($config['base_per_run'] ?? 8) + (int) ($config['step_per_run'] ?? 8) * (int) ($ramp['level'] ?? 0))
@@ -1191,7 +1193,7 @@ function renderTelegram(Store $store): void
     <section class="card">
         <div class="card-head">
             <h2>Daftar grup</h2>
-            <span class="muted tab"><?= count($targets) ?> grup</span>
+            <span class="muted tab"><?= count($targets) ?> grup<?= $verifyCount > 0 ? ', ' . $verifyCount . ' butuh captcha' : '' ?></span>
         </div>
         <p class="muted">Centang aktif buat ikut dikirimi. Centang hapus buat buang grup yang mati atau nolak promo. Dua-duanya baru berlaku setelah disimpan.</p>
         <form method="post">
@@ -1214,7 +1216,7 @@ function renderTelegram(Store $store): void
                             <td><input type="checkbox" name="on[<?= (int) $index ?>]" value="1" <?= !empty($row['enabled']) ? 'checked' : '' ?>></td>
                             <td><input type="checkbox" name="del[<?= (int) $index ?>]" value="1"></td>
                             <td><code><?= e($name) ?></code></td>
-                            <td class="muted"><?= e((string) ($row['note'] ?? '')) ?><?= !empty($meta['skip_reason']) ? ' / ' . e((string) $meta['skip_reason']) : '' ?></td>
+                            <td class="muted"><?php if (isset($verify[$name])): ?><strong>butuh captcha</strong> / <?php endif; ?><?= e((string) ($row['note'] ?? '')) ?><?= !empty($meta['skip_reason']) ? ' / ' . e((string) $meta['skip_reason']) : '' ?></td>
                             <td class="muted"><?= e((string) ($meta['last_sent'] ?? '-')) ?></td>
                         </tr>
                     <?php endforeach; ?>

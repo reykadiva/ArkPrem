@@ -41,6 +41,20 @@ def tulis(path, data):
     )
 
 
+def gabung_dalam(dasar, baru):
+    """Gabung rekursif. Nilai dari run ini menang, kunci yang cuma ada di remote tetap hidup.
+
+    Contoh: run promo tidak menyentuh checked_at milik pemindai grup, jadi nilai
+    itu harus selamat, sementara last_sent dari run promo harus dipakai.
+    """
+    if isinstance(dasar, dict) and isinstance(baru, dict):
+        hasil = dict(dasar)
+        for kunci_baru, isi in baru.items():
+            hasil[kunci_baru] = gabung_dalam(dasar.get(kunci_baru), isi)
+        return hasil
+    return baru
+
+
 def kunci(path, nama_kunci):
     lokal = json.loads(Path(path).read_text(encoding="utf-8"))
     remote = baca_remote(path)
@@ -49,7 +63,7 @@ def kunci(path, nama_kunci):
     dipakai = []
     for nama in nama_kunci:
         if nama in lokal:
-            remote[nama] = lokal[nama]
+            remote[nama] = gabung_dalam(remote.get(nama), lokal[nama])
             dipakai.append(nama)
     tulis(path, remote)
     print(f"gabung {path}: kunci dari run ini = {', '.join(dipakai) or '-'}")

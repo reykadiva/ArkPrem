@@ -40,10 +40,10 @@ DEFAULT_SLOTS = {"08:00": "reseller", "12:00": "buyer", "16:00": "reseller", "20
 DEFAULT_GAP = [40, 150]
 
 DEAD_ERRORS = (
-    errors.ChatWriteForbiddenError,
     errors.ChannelPrivateError,
     errors.UserNotParticipantError,
     errors.UserKickedError,
+    errors.UserBannedInChannelError,
 )
 
 
@@ -121,20 +121,39 @@ def slot_pool(campaign, slot, slots):
     return kind, texts, images
 
 
+def image_suffix(data):
+    """Tebak jenis gambar dari beberapa byte awal.
+
+    Tanpa akhiran yang benar, Telegram menerimanya sebagai file lampiran
+    bernama ".img" dan gambar tidak tampil sebagai foto di grup.
+    """
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return ".jpg"
+
+
 def image_path(url):
     if not url or not url.lower().startswith(("http://", "https://")):
         return None
     IMAGE_CACHE.mkdir(exist_ok=True)
-    name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".img"
-    target = IMAGE_CACHE / name
-    if target.exists() and target.stat().st_size > 0:
-        return target
+    dasar = hashlib.sha1(url.encode()).hexdigest()[:16]
+    for ext in (".jpg", ".png", ".gif", ".webp"):
+        ada = IMAGE_CACHE / (dasar + ext)
+        if ada.exists() and ada.stat().st_size > 0:
+            return ada
     try:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(request, timeout=25) as response:
             data = response.read()
         if not data:
             return None
+        target = IMAGE_CACHE / (dasar + image_suffix(data))
         target.write_bytes(data)
         return target
     except Exception as e:
@@ -218,7 +237,7 @@ async def join_phase(client, queue, state, max_join):
 
 async def main():
     state = load("state.json", {"enabled": True})
-    for key in ("targets", "removed", "slots", "cursors", "daily"):
+    for key in ("targets", "removed", "verify", "slots", "cursors", "daily"):
         if not isinstance(state.get(key), dict):
             state[key] = {}
     targets = load("targets.json", {"targets": []})["targets"]
@@ -344,10 +363,12 @@ async def main():
 
     sent = 0
     total_kirim = len(antre_kirim)
+    nomor = 0
     for target in antre_kirim:
+        nomor += 1
         username = target["username"]
         meta = state["targets"].setdefault(username, {})
-        print(f"[kirim {sent + 1}/{total_kirim}] @{username}")
+        print(f"[kirim {nomor}/{total_kirim}] @{username}")
         try:
             entity, reason = await resolve_target(client, username)
         except errors.FloodWaitError as e:
@@ -392,11 +413,24 @@ async def main():
             meta["skip_reason"] = "tidak bisa kirim, dihapus dari daftar"
             state.setdefault("removed", {})[username] = {
                 "at": utcnow().isoformat(),
-                "reason": "kick atau tolak kirim",
+                "reason": "kick, banned, atau private",
             }
             target["_remove"] = True
             changed_targets = True
-            print(f"@{username} menolak atau mengeluarkan akun, dihapus dari daftar")
+            print(f"@{username} keluar atau diblokir, dihapus dari daftar")
+            continue
+        except errors.ForbiddenError:
+            # grup yang mewajibkan captcha atau verifikasi bot tidak bisa dikirimi
+            # sampai diverifikasi manual. Jangan dihapus, cukup dimatikan.
+            meta["skip_reason"] = "butuh verifikasi captcha atau belum diizinkan menulis"
+            meta["verify"] = True
+            state.setdefault("verify", {})[username] = {
+                "at": utcnow().isoformat(),
+                "reason": "captcha atau verifikasi bot",
+            }
+            target["enabled"] = False
+            changed_targets = True
+            print(f"@{username} butuh verifikasi captcha, dimatikan dari daftar")
             continue
         except errors.SlowModeWaitError as e:
             meta["last_error"] = f"slow mode {e.seconds}s"
@@ -409,6 +443,7 @@ async def main():
 
         sent += 1
         meta.pop("skip_reason", None)
+        meta.pop("verify", None)
         meta["last_sent"] = utcnow().isoformat()
         meta["sends"] = int(meta.get("sends", 0)) + 1
         cursors[username] = index + 1
@@ -424,7 +459,8 @@ async def main():
     if changed_targets:
         bersih = [t for t in targets if not t.get("_remove")]
         save("targets.json", {"note": "Username target. Channel dikirim ke grup diskusinya kalau ada.", "targets": bersih})
-        print(f"daftar target dipangkas: {len(targets) - len(bersih)} grup dihapus")
+        dimatikan = sum(1 for t in bersih if not t.get("enabled", True))
+        print(f"daftar target diperbarui: {len(targets) - len(bersih)} grup dihapus, {dimatikan} grup dimatikan")
     await client.disconnect()
     mark(state, "selesai", f"terkirim={sent} slot={slot}")
     print(f"selesai: {sent} pesan terkirim di slot {slot}")
