@@ -3,28 +3,18 @@
  "targets": [
   {
    "username": "Drakordramakoreasubindo",
-   "enabled": true,
+   "enabled": false,
    "note": "channel_with_discussion, kirim ke drakor_dramakorea_indo, 379280 anggota"
   },
   {
-   "username": "moolight02",
-   "enabled": true,
-   "note": "channel_with_discussion, kirim ke Mlight520, 8477 anggota"
-  },
-  {
    "username": "promosigrup",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 8566 anggota"
   },
   {
    "username": "nongkipromote",
    "enabled": true,
    "note": "channel_with_discussion, kirim ke LPMNONGKI, 13251 anggota"
-  },
-  {
-   "username": "lpmroleplay_anime",
-   "enabled": true,
-   "note": "channel_with_discussion, kirim ke 2363831421, 24113 anggota"
   },
   {
    "username": "iklan24jams",
@@ -38,18 +28,13 @@
   },
   {
    "username": "jualbeliakunpubgm",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 3517 anggota"
   },
   {
    "username": "jualbeliakuninstagram",
    "enabled": true,
    "note": "group, kirim ke grup langsung, 2411 anggota"
-  },
-  {
-   "username": "iklanshopee",
-   "enabled": true,
-   "note": "group, kirim ke grup langsung, 1287 anggota"
   },
   {
    "username": "iklanusahaanda",
@@ -63,7 +48,7 @@
   },
   {
    "username": "jualbeliakunfreefire",
-   "enabled": true,
+   "enabled": false,
    "note": "group, kirim ke grup langsung, 1024 anggota"
   },
   {

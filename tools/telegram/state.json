@@ -1,46 +1,54 @@
 {
  "enabled": true,
  "ramp": {
-  "level": 4,
-  "last_bump": "2026-12-06T03:32:55.216761+00:00",
-  "floods": 1
+  "level": 3,
+  "last_bump": "2026-12-06T04:14:49.424941+00:00",
+  "floods": 2
  },
  "recent_templates": [],
  "daily": {
-  "2026-12-06": 4
+  "2026-12-06": 9
  },
  "targets": {
   "Drakordramakoreasubindo": {
    "checked_at": "2026-12-06T04:24:42.788634+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:31:08.776095+00:00",
-   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)"
+   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)",
+   "skip_reason": "butuh verifikasi captcha atau belum diizinkan menulis",
+   "verify": true
   },
   "moolight02": {
    "checked_at": "2026-12-06T04:24:43.970051+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:31:16.719641+00:00",
-   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)"
+   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)",
+   "dead": true,
+   "skip_reason": "tidak bisa kirim, dihapus dari daftar"
   },
   "promosigrup": {
    "checked_at": "2026-12-06T04:24:45.150911+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:31:29.226482+00:00",
-   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)"
+   "last_error": "ForbiddenError: RPCError 403: CHAT_SEND_DOCS_FORBIDDEN (caused by SendMediaRequest)",
+   "skip_reason": "butuh verifikasi captcha atau belum diizinkan menulis",
+   "verify": true
   },
   "nongkipromote": {
    "checked_at": "2026-12-06T04:24:45.874411+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:31:36.551098+00:00",
-   "last_sent": "2026-12-06T03:33:39.662615+00:00",
-   "sends": 1
+   "last_sent": "2026-12-06T04:17:40.145428+00:00",
+   "sends": 2
   },
   "lpmroleplay_anime": {
    "checked_at": "2026-12-06T04:24:47.061984+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:31:45.380104+00:00",
    "last_sent": "2026-12-06T03:34:30.684503+00:00",
-   "sends": 1
+   "sends": 1,
+   "dead": true,
+   "skip_reason": "tidak bisa kirim, dihapus dari daftar"
   },
   "dracinsui": {
    "checked_at": "2026-12-06T04:24:48.250656+07:00",
@@ -53,8 +61,8 @@
    "checked_at": "2026-12-06T04:24:49.432022+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:32:09.467813+00:00",
-   "last_sent": "2026-12-06T03:35:35.467404+00:00",
-   "sends": 1
+   "last_sent": "2026-12-06T04:18:26.089955+00:00",
+   "sends": 2
   },
   "resellerhijabbyaida": {
    "checked_at": "2026-12-06T04:24:50.155275+07:00",
@@ -71,26 +79,44 @@
    "checked_at": "2026-12-06T04:24:51.602707+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:32:36.359750+00:00",
-   "last_error": "UserBannedInChannelError: You're banned from sending messages in supergroups/channels (caused by SetTypingRequest)"
+   "last_error": "UserBannedInChannelError: You're banned from sending messages in supergroups/channels (caused by SetTypingRequest)",
+   "skip_reason": "butuh verifikasi captcha atau belum diizinkan menulis",
+   "verify": true
   },
   "jualbeliakuninstagram": {
    "checked_at": "2026-12-06T04:24:52.325998+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:32:46.559458+00:00",
-   "last_sent": "2026-12-06T03:36:22.831839+00:00",
-   "sends": 1
+   "last_sent": "2026-12-06T04:19:07.881736+00:00",
+   "sends": 2
   },
   "iklanshopee": {
-   "checked_at": "2026-12-06T04:24:53.050469+07:00"
+   "checked_at": "2026-12-06T04:24:53.050469+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:14:13.300944+00:00",
+   "dead": true,
+   "skip_reason": "tidak bisa kirim, dihapus dari daftar"
   },
   "iklanusahaanda": {
-   "checked_at": "2026-12-06T04:24:53.780796+07:00"
+   "checked_at": "2026-12-06T04:24:53.780796+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:14:23.178014+00:00",
+   "last_sent": "2026-12-06T04:15:38.876904+00:00",
+   "sends": 1
   },
   "iklan_aje": {
-   "checked_at": "2026-12-06T04:24:54.505094+07:00"
+   "checked_at": "2026-12-06T04:24:54.505094+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:14:33.620639+00:00",
+   "last_sent": "2026-12-06T04:16:39.046259+00:00",
+   "sends": 1
   },
   "jualbeliakunfreefire": {
-   "checked_at": "2026-12-06T04:24:55.227592+07:00"
+   "checked_at": "2026-12-06T04:24:55.227592+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T04:14:43.145836+00:00",
+   "skip_reason": "butuh verifikasi captcha atau belum diizinkan menulis",
+   "verify": true
   },
   "kiwpromotegan": {
    "checked_at": "2026-12-06T04:24:55.951768+07:00"
@@ -194,6 +220,18 @@
   "resellerhijabbyaida": {
    "at": "2026-12-06T03:40:46.758954+00:00",
    "reason": "kicked atau tolak kirim"
+  },
+  "moolight02": {
+   "at": "2026-12-06T04:15:09.770544+00:00",
+   "reason": "kick, banned, atau private"
+  },
+  "iklanshopee": {
+   "at": "2026-12-06T04:15:30.985857+00:00",
+   "reason": "kick, banned, atau private"
+  },
+  "lpmroleplay_anime": {
+   "at": "2026-12-06T04:18:15.441719+00:00",
+   "reason": "kick, banned, atau private"
   }
  },
  "discover": {
@@ -217,6 +255,28 @@
     "date": "2026-12-06",
     "at": "2026-12-06T03:36:22.831846+00:00"
    }
+  },
+  "12:00": {
+   "iklanusahaanda": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:15:38.876911+00:00"
+   },
+   "iklan_aje": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:16:39.046266+00:00"
+   },
+   "nongkipromote": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:17:40.145435+00:00"
+   },
+   "iklan24jams": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:18:26.089962+00:00"
+   },
+   "jualbeliakuninstagram": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T04:19:07.881744+00:00"
+   }
   }
  },
  "cursors": {
@@ -225,12 +285,36 @@
    "lpmroleplay_anime": 1,
    "iklan24jams": 1,
    "jualbeliakuninstagram": 1
+  },
+  "buyer": {
+   "iklanusahaanda": 1,
+   "iklan_aje": 1,
+   "nongkipromote": 1,
+   "iklan24jams": 1,
+   "jualbeliakuninstagram": 1
   }
  },
  "promo": {
-  "at": "2026-12-06T04:00:45.038823+00:00",
-  "stage": "bukan-jam-slot",
-  "detail": "11:00"
+  "at": "2026-12-06T04:19:43.145622+00:00",
+  "stage": "selesai",
+  "detail": "terkirim=5 slot=12:00"
  },
- "verify": {}
+ "verify": {
+  "Drakordramakoreasubindo": {
+   "at": "2026-12-06T04:15:02.523377+00:00",
+   "reason": "captcha atau verifikasi bot"
+  },
+  "promosigrup": {
+   "at": "2026-12-06T04:15:16.598455+00:00",
+   "reason": "captcha atau verifikasi bot"
+  },
+  "jualbeliakunpubgm": {
+   "at": "2026-12-06T04:15:23.948052+00:00",
+   "reason": "captcha atau verifikasi bot"
+  },
+  "jualbeliakunfreefire": {
+   "at": "2026-12-06T04:17:30.207515+00:00",
+   "reason": "captcha atau verifikasi bot"
+  }
+ }
 }
