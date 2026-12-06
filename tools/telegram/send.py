@@ -255,15 +255,24 @@ async def coba_verifikasi(client, entity):
 
 
 async def kirim(client, entity, text, image):
-    """Kirim promo. Kalau ditolak, coba lewati verifikasi sekali lalu ulangi."""
+    """Kirim promo. Kalau ditolak, lewati verifikasi lalu ulangi kirimnya.
+
+    Sebagian bot minta dua langkah, jadi verifikasi dicoba dua putaran.
+    """
     try:
         await deliver(client, entity, text, image)
         return "ok"
-    except errors.ForbiddenError:
+    except errors.ForbiddenError as e:
+        galat = e
+    for _ in range(2):
         if not await coba_verifikasi(client, entity):
-            raise
-    await deliver(client, entity, text, image)
-    return "setelah-verifikasi"
+            raise galat
+        try:
+            await deliver(client, entity, text, image)
+            return "setelah-verifikasi"
+        except errors.ForbiddenError as e:
+            galat = e
+    raise galat
 
 
 async def join_phase(client, queue, state, max_join):
