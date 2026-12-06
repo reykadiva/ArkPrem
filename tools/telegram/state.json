@@ -31,7 +31,7 @@
    "checked_at": "2026-12-06T04:24:45.150911+07:00",
    "joined": true,
    "joined_at": "2026-12-06T03:31:29.226482+00:00",
-   "last_error": "slow mode 899s",
+   "last_error": "slow mode 900s",
    "skip_reason": "belum diizinkan menulis (ChatSendPhotosForbiddenError), dicoba lagi slot berikutnya"
   },
   "nongkipromote": {
@@ -83,8 +83,9 @@
    "joined": true,
    "joined_at": "2026-12-06T03:32:36.359750+00:00",
    "last_error": "UserBannedInChannelError: You're banned from sending messages in supergroups/channels (caused by SetTypingRequest)",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "jualbeliakuninstagram": {
    "checked_at": "2026-12-06T04:24:52.325998+07:00",
@@ -141,8 +142,9 @@
    "checked_at": "2026-12-06T04:24:57.859699+07:00",
    "joined": true,
    "joined_at": "2026-12-06T04:44:38.197019+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "iklansukahati": {
    "checked_at": "2026-12-06T04:24:58.582942+07:00",
@@ -155,22 +157,25 @@
    "checked_at": "2026-12-06T04:24:59.310039+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:12:34.849833+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "wowshopjbakun": {
    "checked_at": "2026-12-06T04:25:00.491512+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:12:42.405266+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "gmaiklan": {
    "checked_at": "2026-12-06T04:25:01.216611+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:12:53.889504+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "grouppulsa": {
    "checked_at": "2026-12-06T04:25:01.942793+07:00",
@@ -197,22 +202,25 @@
    "checked_at": "2026-12-06T04:25:04.115237+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:17:39.517573+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "resellersgroup1": {
    "checked_at": "2026-12-06T04:25:04.840391+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:17:48.149316+00:00",
-   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "jualbeliakunmlmurah": {
    "checked_at": "2026-12-06T04:25:05.566049+07:00",
    "joined": true,
    "joined_at": "2026-12-06T05:18:01.219690+00:00",
-   "skip_reason": "belum diizinkan menulis (ForbiddenError), dicoba lagi slot berikutnya",
-   "forbidden_count": 1
+   "skip_reason": "belum diizinkan menulis (ForbiddenError), kemungkinan captcha",
+   "forbidden_count": 2,
+   "verify": true
   },
   "heavenmonster": {
    "checked_at": "2026-12-06T04:25:06.767833+07:00",
@@ -787,9 +795,9 @@
   }
  },
  "promo": {
-  "at": "2026-12-06T13:00:56.622845+00:00",
+  "at": "2026-12-06T14:49:08.040307+00:00",
   "stage": "selesai",
-  "detail": "terkirim=0 slot=20:00"
+  "detail": "terkirim=0 slot=08:00"
  },
  "verify": {
   "lpmpromote": {
@@ -799,6 +807,38 @@
   "wisterling": {
    "at": "2026-12-06T12:24:39.245792+00:00",
    "reason": "ChatWriteForbiddenError"
+  },
+  "jualbeliakunpubgm": {
+   "at": "2026-12-06T14:48:11.372348+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "grosirhijabflow": {
+   "at": "2026-12-06T14:48:17.951999+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "promosiceritawattpadindonesia": {
+   "at": "2026-12-06T14:48:24.028458+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "wowshopjbakun": {
+   "at": "2026-12-06T14:48:28.954408+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "gmaiklan": {
+   "at": "2026-12-06T14:48:38.761769+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "iklanrumahsewamelaka": {
+   "at": "2026-12-06T14:48:48.595314+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "resellersgroup1": {
+   "at": "2026-12-06T14:48:57.014636+00:00",
+   "reason": "ChatWriteForbiddenError"
+  },
+  "jualbeliakunmlmurah": {
+   "at": "2026-12-06T14:49:08.038613+00:00",
+   "reason": "ForbiddenError"
   }
  },
  "promo_cek": {

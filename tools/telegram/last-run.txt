@@ -1,42 +1,40 @@
-python 3.12.16, commit da62b4a
+python 3.12.16, commit 247e0be
 tahap: mulai | api_id=True session=True enabled=True
-tahap: slot | 20:00 buyer
+slot dipaksa ke 08:00 untuk uji coba
+tahap: slot | 08:00 reseller
 tahap: katalog | 15 teks 1 gambar
-hitungan harian disesuaikan: 92 -> 63
-slot 20:00 (buyer), 15 teks 1 gambar
+slot 08:00 (reseller), 15 teks 1 gambar
 target aktif 38, sudah anggota 37, belum join 0
 tahap: sebelum-konek | aktif=38 anggota=37 belum_join=0
 tahap: konek | session ok
-tahap: antre | 15 grup siap dikirimi
-[kirim 1/15] @promosigrup
-[dry] 20:00 buyer @promosigrup variasi ke-1/15
-[kirim 2/15] @jualbeliakunpubgm
-[dry] 20:00 buyer @jualbeliakunpubgm variasi ke-1/15
-[kirim 3/15] @grosirhijabflow
-[dry] 20:00 buyer @grosirhijabflow variasi ke-1/15
-[kirim 4/15] @promosiceritawattpadindonesia
-[dry] 20:00 buyer @promosiceritawattpadindonesia variasi ke-1/15
-[kirim 5/15] @wowshopjbakun
-[dry] 20:00 buyer @wowshopjbakun variasi ke-1/15
-[kirim 6/15] @gmaiklan
-[dry] 20:00 buyer @gmaiklan variasi ke-1/15
-[kirim 7/15] @iklanrumahsewamelaka
-[dry] 20:00 buyer @iklanrumahsewamelaka variasi ke-1/15
-[kirim 8/15] @resellersgroup1
-[dry] 20:00 buyer @resellersgroup1 variasi ke-1/15
-[kirim 9/15] @jualbeliakunmlmurah
-[dry] 20:00 buyer @jualbeliakunmlmurah variasi ke-1/15
-[kirim 10/15] @iklan24jams
-[dry] 20:00 buyer @iklan24jams variasi ke-2/15
-[kirim 11/15] @Drakordramakoreasubindo
-[dry] 20:00 buyer @Drakordramakoreasubindo variasi ke-1/15
-[kirim 12/15] @jualbeliakunfreefire
-[dry] 20:00 buyer @jualbeliakunfreefire variasi ke-1/15
-[kirim 13/15] @ydpromote
-[dry] 20:00 buyer @ydpromote variasi ke-1/15
-[kirim 14/15] @bsc_fin
-[dry] 20:00 buyer @bsc_fin variasi ke-1/15
-[kirim 15/15] @bio_rpp_16
-[dry] 20:00 buyer @bio_rpp_16 variasi ke-1/15
-tahap: selesai | terkirim=0 slot=20:00
-selesai: 0 pesan terkirim di slot 20:00
+tahap: antre | 9 grup siap dikirimi
+[kirim 1/9] @promosigrup
+  grup ini melarang gambar, promo dikirim sebagai teks saja
+  slow mode 900s
+[kirim 2/9] @jualbeliakunpubgm
+  verifikasi butuh pilihan manual (4 tombol), dilewati
+@jualbeliakunpubgm tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 3/9] @grosirhijabflow
+  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
+@grosirhijabflow tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 4/9] @promosiceritawattpadindonesia
+  tidak ada pesan bertombol dari bot verifikasi (101 pesan diperiksa), diserahkan ke manual
+@promosiceritawattpadindonesia tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 5/9] @wowshopjbakun
+  tidak ada pesan bertombol dari bot verifikasi (101 pesan diperiksa), diserahkan ke manual
+@wowshopjbakun tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 6/9] @gmaiklan
+  tidak ada pesan bertombol dari bot verifikasi (100 pesan diperiksa), diserahkan ke manual
+@gmaiklan tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 7/9] @iklanrumahsewamelaka
+  verifikasi butuh pilihan manual (9 tombol), dilewati
+@iklanrumahsewamelaka tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 8/9] @resellersgroup1
+  tidak ada pesan bertombol dari bot verifikasi (101 pesan diperiksa), diserahkan ke manual
+@resellersgroup1 tetap belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 9/9] @jualbeliakunmlmurah
+  verifikasi butuh pilihan manual (3 tombol), dilewati
+@jualbeliakunmlmurah tetap belum diizinkan menulis (ForbiddenError), dimatikan dari daftar
+daftar target diperbarui: 0 grup dihapus, 10 grup dimatikan
+tahap: selesai | terkirim=0 slot=08:00
+selesai: 0 pesan terkirim di slot 08:00
