@@ -393,6 +393,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $config['step_per_run'] = max(0, min(200, (int) ($_POST['step_per_run'] ?? 8)));
                 $config['ramp_days'] = max(1, min(60, (int) ($_POST['ramp_days'] ?? 1)));
                 $config['max_join'] = max(0, min(100, (int) ($_POST['max_join'] ?? 10)));
+                $config['min_join_age_min'] = max(0, min(1440, (int) ($_POST['min_join_age_min'] ?? 30)));
                 $config['gap_seconds'] = [
                     max(5, min(3600, (int) ($_POST['gap_min'] ?? 40))),
                     max(10, min(7200, (int) ($_POST['gap_max'] ?? 150))),

@@ -254,6 +254,7 @@ async def main():
     ramp_days = int(settings.get("ramp_days", 1))
     gap_pair = settings.get("gap_seconds") or DEFAULT_GAP
     gap_min, gap_max = int(gap_pair[0]), int(gap_pair[1])
+    min_join_age = int(settings.get("min_join_age_min", 30))
 
     api_id = os.getenv("TG_API_ID")
     api_hash = os.getenv("TG_API_HASH")
@@ -346,6 +347,22 @@ async def main():
             await client.disconnect()
             return 0
 
+    if min_join_age > 0 and antre_kirim:
+        terlalu_baru = []
+        siap = []
+        for t in antre_kirim:
+            masuk = parse_ts(state["targets"].get(t["username"], {}).get("joined_at"))
+            if masuk is not None and (utcnow() - masuk) < timedelta(minutes=min_join_age):
+                terlalu_baru.append(t)
+            else:
+                siap.append(t)
+        if terlalu_baru:
+            antre_kirim = siap
+            print(
+                f"{len(terlalu_baru)} grup baru masuk kurang dari {min_join_age} menit, "
+                "dikirimi slot berikutnya supaya tidak langsung dicap spam"
+            )
+
     mark(state, "antre", f"{len(antre_kirim)} grup siap dikirimi")
     if not antre_kirim:
         save("state.json", state)
@@ -408,29 +425,31 @@ async def main():
             await asyncio.sleep(wait)
             await client.disconnect()
             return 0
-        except DEAD_ERRORS:
+        except DEAD_ERRORS as e:
+            jenis = type(e).__name__
             meta["dead"] = True
-            meta["skip_reason"] = "tidak bisa kirim, dihapus dari daftar"
+            meta["skip_reason"] = f"tidak bisa kirim ({jenis}), dihapus dari daftar"
             state.setdefault("removed", {})[username] = {
                 "at": utcnow().isoformat(),
-                "reason": "kick, banned, atau private",
+                "reason": jenis,
             }
             target["_remove"] = True
             changed_targets = True
-            print(f"@{username} keluar atau diblokir, dihapus dari daftar")
+            print(f"@{username} keluar, diblokir, atau privat ({jenis}), dihapus dari daftar")
             continue
-        except errors.ForbiddenError:
+        except errors.ForbiddenError as e:
             # grup yang mewajibkan captcha atau verifikasi bot tidak bisa dikirimi
             # sampai diverifikasi manual. Jangan dihapus, cukup dimatikan.
-            meta["skip_reason"] = "butuh verifikasi captcha atau belum diizinkan menulis"
+            jenis = type(e).__name__
+            meta["skip_reason"] = f"belum diizinkan menulis ({jenis}), kemungkinan captcha"
             meta["verify"] = True
             state.setdefault("verify", {})[username] = {
                 "at": utcnow().isoformat(),
-                "reason": "captcha atau verifikasi bot",
+                "reason": jenis,
             }
             target["enabled"] = False
             changed_targets = True
-            print(f"@{username} butuh verifikasi captcha, dimatikan dari daftar")
+            print(f"@{username} belum diizinkan menulis ({jenis}), dimatikan dari daftar")
             continue
         except errors.SlowModeWaitError as e:
             meta["last_error"] = f"slow mode {e.seconds}s"

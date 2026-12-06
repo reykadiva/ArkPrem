@@ -8,6 +8,7 @@
     "autojoin": true,
     "join_first": false,
     "max_join": 60,
+    "min_join_age_min": 30,
     "gap_seconds": [
         20,
         50

@@ -1078,6 +1078,13 @@ function renderTelegram(Store $store): void
                     <input class="input tab" type="number" name="gap_max" min="10" max="7200" value="<?= e((string) (($config['gap_seconds'][1] ?? 150))) ?>">
                 </label>
             </div>
+            <div class="field-row">
+                <label class="field">
+                    <span class="label">Jeda sebelum grup baru dikirimi (menit)</span>
+                    <input class="input tab" type="number" name="min_join_age_min" min="0" max="1440" value="<?= e((string) ($config['min_join_age_min'] ?? 30)) ?>">
+                    <span class="hint">grup yang baru diikuti ditunda dulu, dikirimi di slot berikutnya. 0 berarti langsung kirim.</span>
+                </label>
+            </div>
             <fieldset class="field">
                 <legend class="label">Jenis teks per slot</legend>
                 <div class="field-row">
@@ -1193,7 +1200,7 @@ function renderTelegram(Store $store): void
     <section class="card">
         <div class="card-head">
             <h2>Daftar grup</h2>
-            <span class="muted tab"><?= count($targets) ?> grup<?= $verifyCount > 0 ? ', ' . $verifyCount . ' butuh captcha' : '' ?></span>
+            <span class="muted tab"><?= count($targets) ?> grup<?= $verifyCount > 0 ? ', ' . $verifyCount . ' tidak bisa menulis' : '' ?></span>
         </div>
         <p class="muted">Centang aktif buat ikut dikirimi. Centang hapus buat buang grup yang mati atau nolak promo. Dua-duanya baru berlaku setelah disimpan.</p>
         <form method="post">
@@ -1216,7 +1223,7 @@ function renderTelegram(Store $store): void
                             <td><input type="checkbox" name="on[<?= (int) $index ?>]" value="1" <?= !empty($row['enabled']) ? 'checked' : '' ?>></td>
                             <td><input type="checkbox" name="del[<?= (int) $index ?>]" value="1"></td>
                             <td><code><?= e($name) ?></code></td>
-                            <td class="muted"><?php if (isset($verify[$name])): ?><strong>butuh captcha</strong> / <?php endif; ?><?= e((string) ($row['note'] ?? '')) ?><?= !empty($meta['skip_reason']) ? ' / ' . e((string) $meta['skip_reason']) : '' ?></td>
+                            <td class="muted"><?php if (isset($verify[$name])): ?><strong>tidak bisa menulis</strong> / <?php endif; ?><?= e((string) ($row['note'] ?? '')) ?><?= !empty($meta['skip_reason']) ? ' / ' . e((string) $meta['skip_reason']) : '' ?></td>
                             <td class="muted"><?= e((string) ($meta['last_sent'] ?? '-')) ?></td>
                         </tr>
                     <?php endforeach; ?>
