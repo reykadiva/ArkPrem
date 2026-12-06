@@ -207,13 +207,13 @@ TOMBOL_AMAN = (
     "verif", "captcha", "human", "manusia", "bukan bot", "not a bot",
     "i am not", "click", "klik", "press", "tekan", "start", "mulai",
     "begin", "lanjut", "continue", "confirm", "konfirmasi", "check", "cek",
-    "âœ…", "ðŸ‘",
+    "robot", "\u2705", "\U0001F44D",
 )
 
 TOMBOL_BAHAYA = (
     "report", "laporkan", "leave", "keluar", "block", "blokir", "ban",
     "cancel", "batal", "stop", "berhenti", "hapus", "delete", "remove",
-    "unsubscribe", "exit", "âŒ",
+    "unsubscribe", "exit", "\u274c",
 )
 
 
@@ -279,10 +279,12 @@ async def coba_verifikasi(client, entity):
             continue
         aman = [c for c in calon if tombol_aman(c[2])]
         berbahaya = lambda c: any(b in str(c[2]).lower() for b in TOMBOL_BAHAYA)
-        if len(calon) == 1 and not berbahaya(calon[0]):
-            # satu tombol di grup promosi hampir pasti tombol verifikasi,
-            # walaupun kalimatnya tidak cocok dengan daftar kata di atas
-            pilih = calon[0]
+
+        # Cuma tombol yang kalimatnya memang perintah verifikasi yang ditekan.
+        # Tombol tunggal berisi "Go to the chat" itu navigasi biasa, bukan
+        # verifikasi, dan menekannya tidak membuka apa pun.
+        if len(calon) == 1 and aman:
+            pilih = aman[0]
         elif len(aman) == 1 and all(c in aman or berbahaya(c) for c in calon):
             pilih = aman[0]
         else:
@@ -471,7 +473,21 @@ async def main():
     kind, texts, images = slot_pool(campaign, slot, slots)
     mark(state, "katalog", f"{len(texts)} teks {len(images)} gambar")
     per_run = plan_ramp(state, base, step, per_run_max, ramp_days) if use_ramp else per_run_max
-    sent_today = int(state.get("daily", {}).get(day, 0))
+    # Hitung ulang kiriman hari ini dari catatan per slot. Angka harian yang
+    # tersimpan bisa melar gara-gara dry run atau run yang diulang, dan angka
+    # melar berarti kuota asli ikut terpotong.
+    hitung = 0
+    for isi_slot in (state.get("slots") or {}).values():
+        if isinstance(isi_slot, dict):
+            hitung += sum(
+                1 for catatan in isi_slot.values()
+                if isinstance(catatan, dict) and catatan.get("date") == day
+            )
+    tercatat = int(state.get("daily", {}).get(day, 0))
+    if hitung != tercatat:
+        print(f"hitungan harian disesuaikan: {tercatat} -> {hitung}")
+    state.setdefault("daily", {})[day] = hitung
+    sent_today = hitung
     daily_ceiling = min(daily_cap, per_run * len(slots))
     if sent_today >= daily_ceiling:
         save("state.json", state)
@@ -628,7 +644,7 @@ async def main():
 
         if DRY_RUN:
             print(f"[dry] {slot} {kind} @{username} variasi ke-{index % len(texts) + 1}/{len(texts)}")
-            sent += 1
+            # dry run tidak menambah hitungan harian, kalau tidak kuota asli ikut terpakai
             continue
 
         try:
