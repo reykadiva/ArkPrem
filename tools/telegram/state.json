@@ -641,9 +641,14 @@
   }
  },
  "promo": {
+  "at": "2026-12-06T11:58:59+00:00",
+  "stage": "selesai",
+  "detail": "terkirim=19 slot=20:00"
+ },
+ "verify": {},
+ "promo_cek": {
   "at": "2026-12-06T12:00:31.153183+00:00",
   "stage": "bukan-jam-slot",
   "detail": "19:00"
- },
- "verify": {}
+ }
 }
