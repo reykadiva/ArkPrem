@@ -1,48 +1,69 @@
-python 3.12.16, commit 28ebded
+python 3.12.16, commit e01acb0
 tahap: mulai | api_id=True session=True enabled=True
-tahap: slot | 12:00 buyer
+slot dipaksa ke 20:00 untuk uji coba
+tahap: slot | 20:00 buyer
 tahap: katalog | 15 teks 1 gambar
-slot 12:00 (buyer), 15 teks 1 gambar
+slot 20:00 (buyer), 15 teks 1 gambar
 target aktif 44, sudah anggota 9, belum join 35
 tahap: sebelum-konek | aktif=44 anggota=9 belum_join=35
 tahap: konek | session ok
 fase join: 35 dari 35 grup
-[dry] join @rumahsewakuantan
-[dry] join @promosiceritawattpadindonesia
-[dry] join @wowshopjbakun
-[dry] join @gmaiklan
-[dry] join @grouppulsa
-[dry] join @santaiiklan1
-[dry] join @gabenstorepubg
-[dry] join @iklanrumahsewamelaka
-[dry] join @resellersgroup1
-[dry] join @jualbeliakunmlmurah
-[dry] join @heavenmonster
-[dry] join @bio_promot
-[dry] join @buxxcommunity
-[dry] join @tempatpencariakunterhapus
-[dry] join @ydpromote
-[dry] join @wrjinganpromotebebas
-[dry] join @sellerbuyershopee
-[dry] join @kanerental
-[dry] join @rpipromote3
-[dry] join @promote_dex
-[dry] join @jametpromote
-[dry] join @lpmpromote
-[dry] join @reebornkuatmental
-[dry] join @cloudyiespromote01
-[dry] join @bsc_fin
-[dry] join @capernihpromote
-[dry] join @bio_rpp_16
-[dry] join @roleplayersqvv
-[dry] join @queenpromote
-[dry] join @lorisewasemenanjungmalaysia
-[dry] join @jualbeligithub
-[dry] join @reseller_ms
-[dry] join @wisterling
-[dry] join @netflixsupply
-[dry] join @murahNetflixyer
-setelah join: anggota 9, siap dikirimi 4, belum join 35
-4 grup baru masuk kurang dari 30 menit, dikirimi slot berikutnya supaya tidak langsung dicap spam
-tahap: antre | 0 grup siap dikirimi
-tidak ada grup yang siap dikirimi di slot ini
+[join 1/35] @rumahsewakuantan
+  grup pakai persetujuan, permintaan sudah dikirim. dicoba lagi besok
+[join 2/35] @promosiceritawattpadindonesia
+  masuk
+[join 3/35] @wowshopjbakun
+  masuk
+[join 4/35] @gmaiklan
+  masuk
+[join 5/35] @grouppulsa
+  masuk
+[join 6/35] @santaiiklan1
+  masuk
+[join 7/35] @gabenstorepubg
+  rem join 250s, ditunggu dulu lalu lanjut
+[join 8/35] @iklanrumahsewamelaka
+  masuk
+[join 9/35] @resellersgroup1
+  masuk
+[join 10/35] @jualbeliakunmlmurah
+  masuk
+[join 11/35] @heavenmonster
+  masuk
+[join 12/35] @bio_promot
+  masuk
+[join 13/35] @buxxcommunity
+  rem join 256s, ditunggu dulu lalu lanjut
+[join 14/35] @tempatpencariakunterhapus
+  masuk
+[join 15/35] @ydpromote
+  masuk
+[join 16/35] @wrjinganpromotebebas
+  masuk
+[join 17/35] @sellerbuyershopee
+  masuk
+[join 18/35] @kanerental
+  masuk
+[join 19/35] @rpipromote3
+  masuk
+[join 20/35] @promote_dex
+tahap: floodwait-join | tunggu 1430 detik
+floodwait 1430s saat join, join distop di sini. kirim tetap jalan ke grup yang sudah diikuti.
+setelah join: anggota 25, siap dikirimi 25, belum join 19
+16 grup baru masuk kurang dari 30 menit, dikirimi slot berikutnya supaya tidak langsung dicap spam
+tahap: antre | 9 grup siap dikirimi
+[kirim 1/9] @kiwpromotegan
+terkirim 20:00 buyer -> @kiwpromotegan variasi ke-1
+[kirim 2/9] @qe_promotelink
+terkirim 20:00 buyer -> @qe_promotelink variasi ke-1
+[kirim 3/9] @grosirhijabflow
+@grosirhijabflow belum diizinkan menulis (ChatWriteForbiddenError), dimatikan dari daftar
+[kirim 4/9] @iklansukahati
+terkirim 20:00 buyer -> @iklansukahati variasi ke-1
+[kirim 5/9] @iklanusahaanda
+terkirim 20:00 buyer -> @iklanusahaanda variasi ke-2
+[kirim 6/9] @iklan_aje
+terkirim 20:00 buyer -> @iklan_aje variasi ke-2
+[kirim 7/9] @nongkipromote
+tahap: floodwait-kirim | tunggu 61 detik
+floodwait 61s di nongkipromote, tidur 61s lalu berhenti

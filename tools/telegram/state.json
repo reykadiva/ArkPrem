@@ -1,13 +1,13 @@
 {
  "enabled": true,
  "ramp": {
-  "level": 2,
-  "last_bump": "2026-12-06T04:44:56.939631+00:00",
-  "floods": 3
+  "level": 0,
+  "last_bump": "2026-12-06T05:28:02.807697+00:00",
+  "floods": 7
  },
  "recent_templates": [],
  "daily": {
-  "2026-12-06": 13
+  "2026-12-06": 18
  },
  "targets": {
   "Drakordramakoreasubindo": {
@@ -73,7 +73,9 @@
   },
   "rumahsewakuantan": {
    "checked_at": "2026-12-06T04:24:50.879100+07:00",
-   "last_error": "join gagal: InviteRequestSentError"
+   "last_error": "join gagal: InviteRequestSentError",
+   "join_requested_at": "2026-12-06T05:12:29.905817+00:00",
+   "skip_reason": "menunggu persetujuan admin grup"
   },
   "jualbeliakunpubgm": {
    "checked_at": "2026-12-06T04:24:51.602707+07:00",
@@ -101,16 +103,16 @@
    "checked_at": "2026-12-06T04:24:53.780796+07:00",
    "joined": true,
    "joined_at": "2026-12-06T04:14:23.178014+00:00",
-   "last_sent": "2026-12-06T04:15:38.876904+00:00",
-   "sends": 1,
+   "last_sent": "2026-12-06T05:26:05.609636+00:00",
+   "sends": 2,
    "last_error": "slow mode 1828s"
   },
   "iklan_aje": {
    "checked_at": "2026-12-06T04:24:54.505094+07:00",
    "joined": true,
    "joined_at": "2026-12-06T04:14:33.620639+00:00",
-   "last_sent": "2026-12-06T04:45:16.933297+00:00",
-   "sends": 2
+   "last_sent": "2026-12-06T05:27:04.173911+00:00",
+   "sends": 3
   },
   "jualbeliakunfreefire": {
    "checked_at": "2026-12-06T04:24:55.227592+07:00",
@@ -122,76 +124,116 @@
   "kiwpromotegan": {
    "checked_at": "2026-12-06T04:24:55.951768+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T04:44:21.727555+00:00"
+   "joined_at": "2026-12-06T04:44:21.727555+00:00",
+   "last_sent": "2026-12-06T05:24:02.854171+00:00",
+   "sends": 1
   },
   "qe_promotelink": {
    "checked_at": "2026-12-06T04:24:57.136694+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T04:44:30.088585+00:00"
+   "joined_at": "2026-12-06T04:44:30.088585+00:00",
+   "last_sent": "2026-12-06T05:24:33.675683+00:00",
+   "sends": 1
   },
   "grosirhijabflow": {
    "checked_at": "2026-12-06T04:24:57.859699+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T04:44:38.197019+00:00"
+   "joined_at": "2026-12-06T04:44:38.197019+00:00",
+   "skip_reason": "belum diizinkan menulis (ChatWriteForbiddenError), kemungkinan captcha",
+   "verify": true
   },
   "iklansukahati": {
    "checked_at": "2026-12-06T04:24:58.582942+07:00",
    "joined": true,
-   "joined_at": "2026-12-06T04:44:48.921091+00:00"
+   "joined_at": "2026-12-06T04:44:48.921091+00:00",
+   "last_sent": "2026-12-06T05:25:21.719516+00:00",
+   "sends": 1
   },
   "promosiceritawattpadindonesia": {
-   "checked_at": "2026-12-06T04:24:59.310039+07:00"
+   "checked_at": "2026-12-06T04:24:59.310039+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:12:34.849833+00:00"
   },
   "wowshopjbakun": {
-   "checked_at": "2026-12-06T04:25:00.491512+07:00"
+   "checked_at": "2026-12-06T04:25:00.491512+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:12:42.405266+00:00"
   },
   "gmaiklan": {
-   "checked_at": "2026-12-06T04:25:01.216611+07:00"
+   "checked_at": "2026-12-06T04:25:01.216611+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:12:53.889504+00:00"
   },
   "grouppulsa": {
-   "checked_at": "2026-12-06T04:25:01.942793+07:00"
+   "checked_at": "2026-12-06T04:25:01.942793+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:13:05.463431+00:00"
   },
   "santaiiklan1": {
-   "checked_at": "2026-12-06T04:25:02.666962+07:00"
+   "checked_at": "2026-12-06T04:25:02.666962+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:13:11.559332+00:00"
   },
   "gabenstorepubg": {
    "checked_at": "2026-12-06T04:25:03.391325+07:00"
   },
   "iklanrumahsewamelaka": {
-   "checked_at": "2026-12-06T04:25:04.115237+07:00"
+   "checked_at": "2026-12-06T04:25:04.115237+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:17:39.517573+00:00"
   },
   "resellersgroup1": {
-   "checked_at": "2026-12-06T04:25:04.840391+07:00"
+   "checked_at": "2026-12-06T04:25:04.840391+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:17:48.149316+00:00"
   },
   "jualbeliakunmlmurah": {
-   "checked_at": "2026-12-06T04:25:05.566049+07:00"
+   "checked_at": "2026-12-06T04:25:05.566049+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:18:01.219690+00:00"
   },
   "heavenmonster": {
-   "checked_at": "2026-12-06T04:25:06.767833+07:00"
+   "checked_at": "2026-12-06T04:25:06.767833+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:18:09.209491+00:00"
   },
   "bio_promot": {
-   "checked_at": "2026-12-06T04:25:07.945473+07:00"
+   "checked_at": "2026-12-06T04:25:07.945473+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:18:18.696613+00:00"
   },
   "buxxcommunity": {
    "checked_at": "2026-12-06T04:25:08.670017+07:00"
   },
   "tempatpencariakunterhapus": {
-   "checked_at": "2026-12-06T04:25:09.394420+07:00"
+   "checked_at": "2026-12-06T04:25:09.394420+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:22:52.289522+00:00"
   },
   "ydpromote": {
-   "checked_at": "2026-12-06T04:25:10.585653+07:00"
+   "checked_at": "2026-12-06T04:25:10.585653+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:23:00.420965+00:00"
   },
   "wrjinganpromotebebas": {
-   "checked_at": "2026-12-06T04:25:11.825949+07:00"
+   "checked_at": "2026-12-06T04:25:11.825949+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:23:11.850909+00:00"
   },
   "sellerbuyershopee": {
-   "checked_at": "2026-12-06T04:25:12.549567+07:00"
+   "checked_at": "2026-12-06T04:25:12.549567+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:23:23.990276+00:00"
   },
   "kanerental": {
-   "checked_at": "2026-12-06T04:25:13.273831+07:00"
+   "checked_at": "2026-12-06T04:25:13.273831+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:23:33.426257+00:00"
   },
   "rpipromote3": {
-   "checked_at": "2026-12-06T04:25:14.518250+07:00"
+   "checked_at": "2026-12-06T04:25:14.518250+07:00",
+   "joined": true,
+   "joined_at": "2026-12-06T05:23:42.827527+00:00"
   },
   "promote_dex": {
    "checked_at": "2026-12-06T04:25:15.243664+07:00"
@@ -304,6 +346,28 @@
     "date": "2026-12-06",
     "at": "2026-12-06T04:47:59.849247+00:00"
    }
+  },
+  "20:00": {
+   "kiwpromotegan": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T05:24:02.854178+00:00"
+   },
+   "qe_promotelink": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T05:24:33.675689+00:00"
+   },
+   "iklansukahati": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T05:25:21.719521+00:00"
+   },
+   "iklanusahaanda": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T05:26:05.609640+00:00"
+   },
+   "iklan_aje": {
+    "date": "2026-12-06",
+    "at": "2026-12-06T05:27:04.173917+00:00"
+   }
   }
  },
  "cursors": {
@@ -315,17 +379,20 @@
    "iklan_aje": 1
   },
   "buyer": {
-   "iklanusahaanda": 1,
-   "iklan_aje": 1,
+   "iklanusahaanda": 2,
+   "iklan_aje": 2,
    "nongkipromote": 1,
    "iklan24jams": 1,
-   "jualbeliakuninstagram": 1
+   "jualbeliakuninstagram": 1,
+   "kiwpromotegan": 1,
+   "qe_promotelink": 1,
+   "iklansukahati": 1
   }
  },
  "promo": {
-  "at": "2026-12-06T05:00:26.983704+00:00",
-  "stage": "antre",
-  "detail": "0 grup siap dikirimi"
+  "at": "2026-12-06T05:28:02.808278+00:00",
+  "stage": "floodwait-kirim",
+  "detail": "tunggu 61 detik"
  },
  "verify": {
   "Drakordramakoreasubindo": {
@@ -343,6 +410,10 @@
   "jualbeliakunfreefire": {
    "at": "2026-12-06T04:17:30.207515+00:00",
    "reason": "captcha atau verifikasi bot"
+  },
+  "grosirhijabflow": {
+   "at": "2026-12-06T05:25:15.047204+00:00",
+   "reason": "ChatWriteForbiddenError"
   }
  }
 }
