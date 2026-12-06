@@ -58,6 +58,13 @@ def save(name, data):
     (BASE / name).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def mark(state, stage, extra=""):
+    """Tulis tahap terakhir ke state.json, supaya run yang berhenti kelihatan sebabnya."""
+    state["promo"] = {"at": utcnow().isoformat(), "stage": stage, "detail": str(extra)[:200]}
+    save("state.json", state)
+    print(f"tahap: {stage}{' | ' + str(extra) if extra else ''}")
+
+
 def utcnow():
     return datetime.now(timezone.utc)
 
@@ -196,13 +203,6 @@ async def join_phase(client, queue, state, max_join):
 
 
 async def main():
-    api_id = os.getenv("TG_API_ID")
-    api_hash = os.getenv("TG_API_HASH")
-    session = os.getenv("TG_SESSION")
-    if not (api_id and api_hash and session):
-        print("kredensial TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
-        return 1
-
     state = load("state.json", {"enabled": True})
     for key in ("targets", "removed", "slots", "cursors", "daily"):
         if not isinstance(state.get(key), dict):
@@ -222,16 +222,30 @@ async def main():
     gap_pair = settings.get("gap_seconds") or DEFAULT_GAP
     gap_min, gap_max = int(gap_pair[0]), int(gap_pair[1])
 
+    api_id = os.getenv("TG_API_ID")
+    api_hash = os.getenv("TG_API_HASH")
+    session = os.getenv("TG_SESSION")
+    print(f"python {sys.version.split()[0]}, commit {os.getenv('GITHUB_SHA', 'lokal')[:7]}")
+    mark(state, "mulai", f"api_id={bool(api_id)} session={bool(session)} enabled={settings.get('enabled')}")
+    if not (api_id and api_hash and session):
+        mark(state, "kredensial-kosong")
+        print("kredensial TG_API_ID / TG_API_HASH / TG_SESSION belum diset")
+        return 1
+
     if not bool(settings.get("enabled", state.get("enabled", True))):
+        mark(state, "killswitch-mati")
         print("kill switch mati (settings.enabled=false), tidak ngirim apa pun")
         return 0
 
     slot, day = pick_slot(slots)
     if slot is None:
         jam = datetime.now(WIB).strftime("%H:%M")
+        mark(state, "bukan-jam-slot", jam)
         print(f"sekarang {jam} WIB, bukan jam slot ({', '.join(sorted(slots))}), tidak ada yang dikirim")
         return 0
+    mark(state, "slot", f"{slot} {slots.get(slot, 'buyer')}")
     kind, texts, images = slot_pool(campaign, slot, slots)
+    mark(state, "katalog", f"{len(texts)} teks {len(images)} gambar")
     per_run = plan_ramp(state, base, step, per_run_max, ramp_days)
     sent_today = int(state.get("daily", {}).get(day, 0))
     daily_ceiling = min(daily_cap, per_run * len(slots))
@@ -251,8 +265,10 @@ async def main():
     print(f"slot {slot} ({kind}), {len(texts)} teks {len(images)} gambar")
     print(f"target aktif {len(aktif)}, sudah anggota {len(anggota)}, belum join {len(belum_join)}")
 
+    mark(state, "sebelum-konek", f"aktif={len(aktif)} anggota={len(anggota)} belum_join={len(belum_join)}")
     client = TelegramClient(StringSession(session), int(api_id), api_hash)
     await client.connect()
+    mark(state, "konek", "session ok")
     if not await client.is_user_authorized():
         print("session tidak valid, login ulang pakai login.py")
         await client.disconnect()
@@ -288,6 +304,7 @@ async def main():
             anggota = [t for t in aktif if state["targets"].get(t["username"], {}).get("joined")]
             antre_kirim = [t for t in anggota if (done.get(t["username"]) or {}).get("date") != day]
 
+    mark(state, "antre", f"{len(antre_kirim)} grup siap dikirimi")
     if not antre_kirim:
         save("state.json", state)
         print("tidak ada grup yang siap dikirimi di slot ini")
