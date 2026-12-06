@@ -228,8 +228,9 @@
   }
  },
  "promo": {
-  "at": "2026-12-06T03:36:57.666720+00:00",
-  "stage": "selesai",
-  "detail": "terkirim=4 slot=08:00"
- }
+  "at": "2026-12-06T04:00:45.038823+00:00",
+  "stage": "bukan-jam-slot",
+  "detail": "11:00"
+ },
+ "verify": {}
 }
