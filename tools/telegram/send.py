@@ -237,7 +237,12 @@ async def main():
         print("kill switch mati (settings.enabled=false), tidak ngirim apa pun")
         return 0
 
-    slot, day = pick_slot(slots)
+    forced = (os.getenv("TG_FORCE_SLOT") or "").strip()
+    if forced and forced in slots:
+        slot, day = forced, datetime.now(WIB).strftime("%Y-%m-%d")
+        print(f"slot dipaksa ke {forced} untuk uji coba")
+    else:
+        slot, day = pick_slot(slots)
     if slot is None:
         jam = datetime.now(WIB).strftime("%H:%M")
         mark(state, "bukan-jam-slot", jam)

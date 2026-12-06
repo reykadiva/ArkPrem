@@ -14,6 +14,10 @@ on:
         description: 'Audit: cek semua target tanpa mengirim apa pun'
         type: boolean
         default: false
+      force_slot:
+        description: 'Paksa slot untuk uji, contoh 08:00. Kosongkan untuk normal'
+        type: string
+        default: ''
 
 concurrency:
   group: telegram-promo
@@ -50,6 +54,7 @@ jobs:
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
           TG_DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
+          TG_FORCE_SLOT: ${{ inputs.force_slot }}
         run: python tools/telegram/send.py
 
       - name: Simpan hasil audit
