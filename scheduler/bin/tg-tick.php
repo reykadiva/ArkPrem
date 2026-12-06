@@ -77,7 +77,16 @@ curl_setopt_array($handle, [
         'Content-Type: application/json',
         'User-Agent: arkprem-cron',
     ],
-    CURLOPT_POSTFIELDS => json_encode(['ref' => $branch], JSON_UNESCAPED_SLASHES),
+    CURLOPT_POSTFIELDS => json_encode([
+        'ref' => $branch,
+        // Sebutkan inputnya sendiri. Tanpa ini workflow memakai nilai bawaan,
+        // dan dulu bawaannya dry run, jadi jadwal otomatis tidak pernah kirim.
+        'inputs' => [
+            'dry_run' => false,
+            'audit' => false,
+            'force_slot' => '',
+        ],
+    ], JSON_UNESCAPED_SLASHES),
     CURLOPT_TIMEOUT => 25,
 ]);
 $body = (string) curl_exec($handle);

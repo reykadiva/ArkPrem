@@ -9,7 +9,10 @@ on:
       dry_run:
         description: 'Dry run: tampilkan target dan teks, tidak mengirim'
         type: boolean
-        default: true
+        # Bawaan harus false. Pemicu otomatis (cron cPanel) memanggil workflow
+        # tanpa input, dan nilai bawaan inilah yang dipakai, jadi kalau true
+        # setiap jadwal cuma jadi dry run.
+        default: false
       audit:
         description: 'Audit: cek semua target tanpa mengirim apa pun'
         type: boolean
