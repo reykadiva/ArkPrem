@@ -158,6 +158,23 @@ $total_orders = count($history);
             }
         }
     </script>
+    <style>
+        /* Tombol berisi teks putih: teal dan coral digelapkan sedikit supaya kontras teks lolos 4.5:1 */
+        .bg-deepTeal { background-color: #0B7B7A !important; }
+        .hover\:bg-deepTeal-hover:hover { background-color: #096A69 !important; }
+        .bg-poppyCoral { background-color: #C9411F !important; }
+        .hover\:bg-poppyCoral-hover:hover { background-color: #AE3719 !important; }
+
+        /* Skala teks layar sempit: label terkecil dinaikkan supaya tidak perlu diperbesar manual */
+        @media (max-width: 767px) {
+            .text-\[9px\] { font-size: 10.5px !important; line-height: 1.3 !important; }
+            .text-\[10px\] { font-size: 11.5px !important; line-height: 1.45 !important; }
+            .text-\[11px\] { font-size: 12.5px !important; line-height: 1.5 !important; }
+            .text-xs { font-size: 13px !important; line-height: 1.5 !important; }
+            header a, header button { min-height: 44px; min-width: 44px; }
+            .history-card button { min-height: 40px; }
+        }
+    </style>
 </head>
 <body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col">
 
@@ -201,7 +218,7 @@ $total_orders = count($history);
 
             <div class="flex items-center gap-3 self-start md:self-auto">
                 <div class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1E1E20] border border-[#323236] text-[11px] font-bold text-[#A1A1AA]">
-                    <i class="fa-solid fa-receipt text-[#71717A]"></i>
+                    <i class="fa-solid fa-receipt text-[#9A9AA3]"></i>
                     <span><?= $total_orders ?> pesanan selesai</span>
                 </div>
             </div>
@@ -210,12 +227,12 @@ $total_orders = count($history);
         <?php if ($total_orders > 0): ?>
         <div class="mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="relative flex-1">
-                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-xs text-[#71717A]"></i>
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-xs text-[#9A9AA3]"></i>
                 <input id="historySearch" type="search" autocomplete="off" oninput="filterHistory()"
                        placeholder="Cari nama produk..."
-                       class="w-full h-11 pl-10 pr-4 rounded-xl bg-[#1E1E20] border border-[#323236] text-sm font-medium text-white placeholder-[#71717A] focus:outline-none focus:border-deepTeal transition-colors">
+                       class="w-full h-11 pl-10 pr-4 rounded-xl bg-[#1E1E20] border border-[#323236] text-sm font-medium text-white placeholder-[#9A9AA3] focus:outline-none focus:border-deepTeal transition-colors">
             </div>
-            <span class="text-[11px] font-semibold text-[#71717A] sm:ml-auto">
+            <span class="text-[11px] font-semibold text-[#9A9AA3] sm:ml-auto">
                 Hanya terlihat oleh akun @<?= htmlspecialchars($reseller_username) ?>
             </span>
         </div>
@@ -223,7 +240,7 @@ $total_orders = count($history);
 
         <?php if ($total_orders === 0): ?>
         <div class="bg-[#1E1E20] border border-[#323236] rounded-2xl p-10 text-center">
-            <div class="w-14 h-14 rounded-2xl bg-[#27272A] text-[#71717A] flex items-center justify-center text-xl mx-auto mb-4">
+            <div class="w-14 h-14 rounded-2xl bg-[#27272A] text-[#9A9AA3] flex items-center justify-center text-xl mx-auto mb-4">
                 <i class="fa-solid fa-inbox"></i>
             </div>
             <h2 class="text-base font-extrabold mb-1">Belum ada pesanan selesai</h2>
@@ -238,7 +255,7 @@ $total_orders = count($history);
         <?php else: ?>
 
         <?php if ($limited): ?>
-        <p class="mb-4 text-[11px] font-semibold text-[#71717A]">
+        <p class="mb-4 text-[11px] font-semibold text-[#9A9AA3]">
             Menampilkan 200 pesanan terbaru. Hubungi admin kalau butuh data yang lebih lama.
         </p>
         <?php endif; ?>
@@ -250,7 +267,17 @@ $total_orders = count($history);
                 $searchKey = strtolower($order['label']);
             ?>
             <article class="history-card bg-[#1E1E20] border border-[#323236] rounded-2xl p-4 sm:p-5" data-name="<?= htmlspecialchars($searchKey) ?>">
-                <?php $multi = count($accounts) > 1; ?>
+                <?php
+                $multi = count($accounts) > 1;
+                $first = $accounts[0] ?? [];
+                $first_user = trim((string)($first['username'] ?? ''));
+                $first_pass = trim((string)($first['password'] ?? ''));
+                $first_raw  = trim((string)($first['raw'] ?? ''));
+                $single_copy = $order['label'] . "\n";
+                if ($first_user !== '') $single_copy .= 'User: ' . $first_user . "\n";
+                if ($first_pass !== '') $single_copy .= 'Pass: ' . $first_pass . "\n";
+                if ($first_raw !== '') $single_copy = $order['label'] . "\n" . $first_raw . "\n";
+                ?>
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="flex items-start gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-xl bg-deepTeal/15 text-deepTeal flex items-center justify-center shrink-0">
@@ -258,11 +285,20 @@ $total_orders = count($history);
                         </div>
                         <div class="min-w-0">
                             <h2 class="text-sm sm:text-base font-extrabold leading-snug break-words"><?= htmlspecialchars($order['label']) ?></h2>
-                            <p class="text-[11px] font-semibold text-[#71717A] mt-0.5">
+                            <p class="text-[11px] font-semibold text-[#9A9AA3] mt-0.5">
                                 <?= count($accounts) ?> akun &middot; <?= (int)$order['qty'] ?> unit
                             </p>
                         </div>
                     </div>
+                    <?php if (!$multi): ?>
+                    <button type="button"
+                            data-copy="<?= htmlspecialchars($single_copy, ENT_QUOTES) ?>"
+                            onclick="copyValue(this)"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#121212] hover:bg-[#27272A] border border-[#323236] hover:border-deepTeal text-[#A1A1AA] hover:text-white text-[10px] font-bold transition-colors shrink-0">
+                        <i class="fa-solid fa-copy text-[10px]"></i>
+                        <span>Salin</span>
+                    </button>
+                    <?php endif; ?>
                 </div>
 
                 <div class="space-y-3">
@@ -277,33 +313,33 @@ $total_orders = count($history);
                         if ($raw !== '') $copyText = $order['label'] . "\n" . $raw . "\n";
                     ?>
                     <div class="rounded-xl border border-[#323236] bg-[#121212] p-3.5 sm:p-4">
+                        <?php if ($multi): ?>
                         <div class="flex items-center justify-between gap-2 mb-3">
-                            <span class="text-[11px] font-bold text-white truncate <?= $multi ? '' : 'sr-only' ?>">
-                                <?= $multi ? htmlspecialchars($order['label']) : 'Data akun' ?>
-                                <?php if ($multi): ?>
-                                <span class="text-[10px] font-semibold text-[#71717A]">&middot; <?= (int)$index + 1 ?>/<?= count($accounts) ?></span>
-                                <?php endif; ?>
+                            <span class="text-[11px] font-bold text-white truncate">
+                                <?= htmlspecialchars($order['label']) ?>
+                                <span class="text-[10px] font-semibold text-[#9A9AA3]">&middot; <?= (int)$index + 1 ?>/<?= count($accounts) ?></span>
                             </span>
                             <button type="button"
                                     data-copy="<?= htmlspecialchars($copyText, ENT_QUOTES) ?>"
                                     onclick="copyValue(this)"
-                                    class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-deepTeal text-[#A1A1AA] hover:text-white text-[10px] font-bold transition-colors">
+                                    class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-deepTeal text-[#A1A1AA] hover:text-white text-[10px] font-bold transition-colors shrink-0">
                                 <i class="fa-solid fa-copy text-[10px]"></i>
                                 <span>Salin</span>
                             </button>
                         </div>
+                        <?php endif; ?>
 
                         <?php if ($raw !== ''): ?>
                         <div>
-                            <p class="text-[10px] font-bold tracking-wide text-[#71717A] mb-1">DATA AKUN</p>
+                            <p class="text-[10px] font-bold tracking-wide text-[#9A9AA3] mb-1">DATA AKUN</p>
                             <pre class="font-mono text-xs sm:text-sm font-semibold whitespace-pre-wrap break-all text-white"><?= htmlspecialchars($raw) ?></pre>
                         </div>
                         <?php else: ?>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div class="min-w-0">
-                                <p class="text-[10px] font-bold tracking-wide text-[#71717A] mb-1">USER / EMAIL</p>
+                                <p class="text-[10px] font-bold tracking-wide text-[#9A9AA3] mb-1">USER / EMAIL</p>
                                 <div class="flex items-center gap-2 rounded-lg bg-[#1E1E20] border border-[#323236] px-3 py-2">
-                                    <span class="flex-1 min-w-0 font-mono text-xs sm:text-sm font-semibold break-all select-all <?= $user === '' ? 'text-[#71717A]' : 'text-white' ?>">
+                                    <span class="flex-1 min-w-0 font-mono text-xs sm:text-sm font-semibold break-all select-all <?= $user === '' ? 'text-[#9A9AA3]' : 'text-white' ?>">
                                         <?= $user === '' ? 'Tidak tersedia' : htmlspecialchars($user) ?>
                                     </span>
                                     <?php if ($user !== ''): ?>
@@ -316,9 +352,9 @@ $total_orders = count($history);
                                 </div>
                             </div>
                             <div class="min-w-0">
-                                <p class="text-[10px] font-bold tracking-wide text-[#71717A] mb-1">PASSWORD</p>
+                                <p class="text-[10px] font-bold tracking-wide text-[#9A9AA3] mb-1">PASSWORD</p>
                                 <div class="flex items-center gap-2 rounded-lg bg-[#1E1E20] border border-[#323236] px-3 py-2">
-                                    <span class="flex-1 min-w-0 font-mono text-xs sm:text-sm font-semibold break-all select-all <?= $pass === '' ? 'text-[#71717A]' : 'text-white' ?>">
+                                    <span class="flex-1 min-w-0 font-mono text-xs sm:text-sm font-semibold break-all select-all <?= $pass === '' ? 'text-[#9A9AA3]' : 'text-white' ?>">
                                         <?= $pass === '' ? 'Tidak tersedia' : htmlspecialchars($pass) ?>
                                     </span>
                                     <?php if ($pass !== ''): ?>
@@ -345,12 +381,12 @@ $total_orders = count($history);
         </div>
         <?php endif; ?>
 
-        <p class="text-[11px] text-[#71717A] mt-8 leading-relaxed">
+        <p class="text-[11px] text-[#9A9AA3] mt-8 leading-relaxed">
             Data akun hanya bisa dibuka oleh akun reseller yang melakukan pembelian. Jangan bagikan akses login portal ke pihak lain.
         </p>
     </main>
 
-    <footer class="border-t border-[#323236] py-6 text-center text-[11px] font-semibold text-[#71717A]">
+    <footer class="border-t border-[#323236] py-6 text-center text-[11px] font-semibold text-[#9A9AA3]">
         &copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. Riwayat pesanan reseller.
     </footer>
 

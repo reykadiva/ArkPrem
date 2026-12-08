@@ -183,7 +183,7 @@ if (!isset($_SESSION['admin_logged'])) {
         <form method="post" class="bg-[#1E1E20] border border-[#323236] rounded-2xl p-6 sm:p-8 shadow-2xl">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
             <div class="flex items-start gap-3 mb-6">
-                <div class="w-10 h-10 rounded-xl bg-[#0E9594]/15 text-[#0E9594] flex items-center justify-center shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-[#0B7B7A]/15 text-[#0E9594] flex items-center justify-center shrink-0">
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
                 <div>
@@ -193,7 +193,7 @@ if (!isset($_SESSION['admin_logged'])) {
             </div>
 
             <?php if(isset($error_login)): ?>
-            <div class="mb-5 p-3.5 rounded-xl bg-[#ED5535]/10 border border-[#ED5535]/30 text-[#FF9B86] text-xs flex items-start gap-2.5" role="alert">
+            <div class="mb-5 p-3.5 rounded-xl bg-[#C9411F]/10 border border-[#ED5535]/30 text-[#FF9B86] text-xs flex items-start gap-2.5" role="alert">
                 <i class="fa-solid fa-triangle-exclamation text-sm shrink-0 mt-0.5"></i>
                 <span><?= htmlspecialchars($error_login) ?></span>
             </div>
@@ -201,8 +201,8 @@ if (!isset($_SESSION['admin_logged'])) {
 
             <label for="admin-pass" class="block text-xs font-bold text-[#D4D4D8] mb-1.5">Password Admin</label>
             <input id="admin-pass" type="password" name="pass" placeholder="Password..." required autocomplete="current-password"
-                   class="w-full h-11 bg-[#27272A] border border-[#323236] rounded-xl px-3.5 text-sm font-medium text-white placeholder-[#71717A] focus:outline-none focus:border-[#0E9594] focus:ring-1 focus:ring-[#0E9594] transition-colors">
-            <button class="w-full h-11 mt-4 rounded-xl bg-[#0E9594] hover:bg-[#0B7B7A] text-white font-bold transition-colors flex items-center justify-center gap-2 active:scale-[0.99]">
+                   class="w-full h-11 bg-[#27272A] border border-[#323236] rounded-xl px-3.5 text-sm font-medium text-white placeholder-[#9A9AA3] focus:outline-none focus:border-[#0E9594] focus:ring-1 focus:ring-[#0E9594] transition-colors">
+            <button class="w-full h-11 mt-4 rounded-xl bg-[#0B7B7A] hover:bg-[#096A69] text-white font-bold transition-colors flex items-center justify-center gap-2 active:scale-[0.99]">
                 Masuk <i class="fa-solid fa-arrow-right text-xs"></i>
             </button>
 
@@ -212,7 +212,7 @@ if (!isset($_SESSION['admin_logged'])) {
         </form>
     </main>
 
-    <footer class="py-6 text-center text-[11px] text-[#71717A] font-medium">
+    <footer class="py-6 text-center text-[11px] text-[#9A9AA3] font-medium">
         &copy; <?= date('Y') ?> <?= htmlspecialchars(WEB_NAME) ?>
     </footer>
 </body>
@@ -658,7 +658,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             --line-strong: #3F3F46;
             --ink: #FFFFFF;
             --muted: #A1A1AA;
-            --muted-2: #71717A;
+            --muted-2: #9A9AA3;
             --accent: #0E9594;
             --accent-strong: #0B7B7A;
             --accent-ink: #FFFFFF;
@@ -669,7 +669,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
         .brutal-border { border: 1px solid var(--line); }
         .shadow-brutal { box-shadow: 0 18px 40px -30px rgba(0, 0, 0, .95), 0 1px 0 rgba(255, 255, 255, .03) inset; }
         .shadow-brutal-sm { box-shadow: none; }
-        .tab-active { background-color: var(--accent) !important; color: var(--accent-ink) !important; border-color: var(--accent) !important; }
+        .tab-active { background-color: var(--accent-strong) !important; color: var(--accent-ink) !important; border-color: var(--accent-strong) !important; }
         input, select, textarea { background-color: #27272A; color: var(--ink); }
         input[type="text"], input[type="number"], input[type="password"], input[type="date"], select, textarea {
             border-width: 1px !important;
@@ -677,7 +677,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             border-color: #3F3F46 !important;
             border-radius: 12px;
         }
-        input::placeholder, textarea::placeholder { color: #71717A; }
+        input::placeholder, textarea::placeholder { color: #9A9AA3; }
         input:focus, select:focus, textarea:focus { outline: 2px solid rgba(14, 149, 148, .55); outline-offset: 1px; border-color: var(--accent) !important; }
         .status-select { border: 1px solid #3F3F46; border-radius: 12px; background: #27272A; color: #E4E4E7; font-weight: 800; cursor: pointer; }
         .status-select.st-wait { background: #27272A; color: #D4D4D8; border-color: #3F3F46; }
@@ -689,26 +689,48 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
         button { border-radius: 12px; }
         select, input:not([type="file"]), textarea { border-radius: 12px; }
         div[class*="bg-[#1E1E20]"], div[class*="overflow-x-auto"] { border-radius: 16px; }
-        a[class*="bg-[#0E9594]"], a[class*="bg-[#ED5535]"], a[class*="bg-[#1E1E20]"] { border-radius: 12px; }
+        a[class*="bg-[#0B7B7A]"], a[class*="bg-[#C9411F]"], a[class*="bg-[#1E1E20]"] { border-radius: 12px; }
         button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         label, button, a, select, summary { cursor: pointer; }
         input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="file"], textarea { cursor: text; }
+        input[type="file"] { color: var(--muted); font-size: 12.5px; }
+        input[type="file"]::file-selector-button {
+            margin-right: 10px; padding: 8px 12px; border-radius: 10px;
+            border: 1px solid var(--accent-strong); background: var(--accent-strong);
+            color: var(--accent-ink); font-weight: 700; font-family: inherit; cursor: pointer;
+        }
+        input[type="file"]::file-selector-button:hover { background: #096A69; }
+        select, option { color: var(--ink); }
+        option { background: var(--surface-2); }
 
         /* Tabel jadi kartu bertumpuk di layar sempit: tidak ada tabel 1000px yang dipaksa scroll */
-        @media (max-width: 767px) {
+        @media (max-width: 1023px) {
+            /* Skala teks mobile: label terkecil naik supaya tetap terbaca di layar HP */
+            .text-\[9px\] { font-size: 11px !important; line-height: 1.3 !important; }
+            .text-\[10px\] { font-size: 11.5px !important; line-height: 1.4 !important; }
+            .text-\[11px\] { font-size: 12.5px !important; line-height: 1.45 !important; }
+            .text-xs { font-size: 13px !important; line-height: 1.45 !important; }
+            header a, header button { min-height: 44px; }
+            .tab-content button, .tab-content select { min-height: 44px; }
+
             .rtable { min-width: 0 !important; width: 100%; }
             .rtable thead { display: none; }
-            .rtable tbody tr { display: block; padding: 14px; border-bottom: 1px solid #27272A; }
+            .rtable tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 13px; border-bottom: 1px solid #27272A; }
             .rtable tbody tr:last-child { border-bottom: 0; }
-            .rtable tbody td { display: block; padding: 6px 0; border: 0 !important; text-align: left !important; }
-            .rtable tbody td::before { content: attr(data-label); display: block; font-size: 9px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #71717A; margin-bottom: 3px; }
+            .rtable tbody td { display: block; padding: 0; border: 0 !important; text-align: left !important; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+            .rtable tbody td::before { content: attr(data-label); display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-2); margin-bottom: 3px; }
             .rtable tbody td[data-label=""]::before { display: none; }
-            .rtable tbody td[colspan] { display: block; }
+            .rtable tbody td[colspan] { display: block; grid-column: 1 / -1; }
             .rtable tbody td[colspan]::before { display: none; }
             .rtable tbody td > form { width: 100%; }
-            .rtable tbody td select { width: 100%; }
+            .rtable tbody td select { width: 100%; min-height: 44px; }
+            .rtable tbody td button, .rtable tbody td > a { min-height: 42px; min-width: 42px; }
+
+            /* Kartu pesanan: pasangan field pendek duduk sebaris supaya kartu tidak memanjang */
+            .rtable tbody td[data-label="Waktu & ID Pesanan"],
+            .rtable tbody td[data-label="Produk"] { grid-column: 1 / -1; }
         }
     </style>
 </head>
@@ -727,59 +749,59 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <a href="index.php" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors">
                     <i class="fa-solid fa-store text-xs"></i> <span class="hidden md:inline">Cek Web</span>
                 </a>
-                <a href="logout.php?type=admin" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#ED5535]/10 hover:bg-[#ED5535]/20 text-[#FF9B86] border border-[#ED5535]/20 text-xs font-bold transition-colors">
+                <a href="logout.php?type=admin" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#C9411F]/10 hover:bg-[#C9411F]/20 text-[#FF9B86] border border-[#ED5535]/20 text-xs font-bold transition-colors">
                     <i class="fa-solid fa-power-off text-xs"></i> <span class="hidden md:inline">Keluar</span>
                 </a>
             </div>
         </div>
     </header>
 
-    <div class="max-w-[1400px] mx-auto p-4 md:p-8">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
-            <div class="bg-[#1E1E20] border border-[#323236] p-5">
-                <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA] mb-1">Estimasi Cuan</p>
-                <h2 class="text-xl md:text-2xl font-bold">Rp <?= number_format((float)$total_cuan, 0, ',', '.') ?></h2>
-                <p class="text-[10px] font-bold text-[#71717A] mt-1">Dihitung dari markup reseller</p>
+    <div class="max-w-[1400px] mx-auto p-3.5 md:p-8">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-6 mb-5 md:mb-8">
+            <div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
+                <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA]">Estimasi Cuan</p>
+                <h2 class="text-lg md:text-2xl font-bold leading-tight">Rp <?= number_format((float)$total_cuan, 0, ',', '.') ?></h2>
+                <p class="text-[10px] font-bold text-[#9A9AA3]">Dihitung dari markup reseller</p>
             </div>
-            <div class="bg-[#1E1E20] border border-[#323236] p-5">
-                <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA] mb-1">Transaksi Sukses</p>
-                <h2 class="text-xl md:text-2xl font-bold"><?= number_format((float)$total_trx) ?></h2>
-                <p class="text-[10px] font-bold text-[#71717A] mt-1">Status COMPLETED</p>
+            <div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
+                <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA]">Transaksi Sukses</p>
+                <h2 class="text-lg md:text-2xl font-bold leading-tight"><?= number_format((float)$total_trx) ?></h2>
+                <p class="text-[10px] font-bold text-[#9A9AA3]">Status COMPLETED</p>
             </div>
-            <div class="bg-[#1E1E20] border border-[#0E9594]/40 p-5">
-                <p class="font-bold text-[10px] tracking-wide text-[#5EEAD4] mb-1">Status API Premku</p>
-                <div class="border border-[#115E59] bg-[#121212] text-[#5EEAD4] inline-block px-2.5 py-1 font-bold text-xs">
-                    <i class="fa-solid fa-satellite-dish"></i> <?= !empty($api_products) ? 'Terhubung' : 'Tidak Merespons' ?>
+            <div class="bg-[#1E1E20] border border-[#0E9594]/40 p-3.5 md:p-5 flex flex-col gap-1">
+                <p class="font-bold text-[10px] tracking-wide text-[#5EEAD4]">Status API Premku</p>
+                <div class="border border-[#115E59] bg-[#121212] text-[#5EEAD4] inline-flex items-center gap-1.5 self-start px-2 py-0.5 font-bold text-xs leading-snug">
+                    <i class="fa-solid fa-satellite-dish" aria-hidden="true"></i> <?= !empty($api_products) ? 'Terhubung' : 'Tidak Merespons' ?>
                 </div>
-                <p class="text-[10px] font-bold text-[#A1A1AA] mt-2"><?= count($api_products) ?> produk terbaca</p>
+                <p class="text-[10px] font-bold text-[#A1A1AA]"><?= count($api_products) ?> produk terbaca</p>
             </div>
-            <div class="bg-[#1E1E20] border border-[#323236] p-5">
-                <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA] mb-1">Saldo Premku</p>
-                <h2 class="text-xl md:text-2xl font-bold">Rp <?= number_format((float)$premku_saldo, 0, ',', '.') ?></h2>
-                <p class="text-[10px] font-bold text-[#71717A] mt-1">Akun: <?= htmlspecialchars($premku_user) ?></p>
+            <div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
+                <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA]">Saldo Premku</p>
+                <h2 class="text-lg md:text-2xl font-bold leading-tight">Rp <?= number_format((float)$premku_saldo, 0, ',', '.') ?></h2>
+                <p class="text-[10px] font-bold text-[#9A9AA3]">Akun: <?= htmlspecialchars($premku_user) ?></p>
             </div>
         </div>
 
-        <div class="flex flex-wrap gap-2 mb-8 border-b-2 border-[#323236] pb-4" role="tablist" aria-label="Bagian Command Center">
-            <button type="button" role="tab" onclick="switchTab('orders')" id="tab-orders" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Orders</button>
-            <button type="button" role="tab" onclick="switchTab('resellers')" id="tab-resellers" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Reseller & Tracker</button>
-            <button type="button" role="tab" onclick="switchTab('products')" id="tab-products" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Harga</button>
-            <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
-            <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
-            <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn px-4 sm:px-6 py-2.5 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
+        <div class="flex md:flex-wrap gap-2 mb-5 md:mb-8 border-b-2 border-[#323236] pb-3 md:pb-4 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 md:mx-0 md:px-0 md:overflow-visible" role="tablist" aria-label="Bagian Command Center">
+            <button type="button" role="tab" onclick="switchTab('orders')" id="tab-orders" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Orders</button>
+            <button type="button" role="tab" onclick="switchTab('resellers')" id="tab-resellers" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Reseller & Tracker</button>
+            <button type="button" role="tab" onclick="switchTab('products')" id="tab-products" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Harga</button>
+            <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
+            <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
+            <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
         </div>
 
         <!-- ================= ORDERS ================= -->
         <div id="orders" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-orders">
-            <div class="mb-6 flex">
+            <div class="mb-4 md:mb-6 flex">
                 <form method="GET" action="" class="flex w-full md:w-2/3 rounded-xl overflow-hidden border border-[#323236] bg-[#27272A]">
                     <input type="hidden" name="tab" value="orders">
                     <label for="orderSearch" class="sr-only">Cari order</label>
-                    <input id="orderSearch" type="text" name="search_order" value="<?= htmlspecialchars($search_val) ?>" placeholder="Cari ID lokal, WA, ID provider, atau nama produk..."
-                           class="w-full py-3 px-4 font-medium text-sm outline-none border-0 bg-transparent">
-                    <button type="submit" class="rounded-none bg-[#0E9594] hover:bg-[#0B7B7A] text-[#FFFFFF] px-5 font-bold transition-colors"><i class="fa-solid fa-search"></i></button>
+                    <input id="orderSearch" type="text" name="search_order" value="<?= htmlspecialchars($search_val) ?>" placeholder="Cari ID, WA, atau produk..."
+                           class="w-full py-2.5 md:py-3 px-3.5 md:px-4 font-medium text-sm outline-none border-0 bg-transparent min-w-0">
+                    <button type="submit" aria-label="Cari pesanan" class="rounded-none bg-[#0B7B7A] hover:bg-[#096A69] text-[#FFFFFF] px-4 md:px-5 font-bold transition-colors shrink-0"><i class="fa-solid fa-search" aria-hidden="true"></i></button>
                     <?php if($search_val): ?>
-                        <a href="?tab=orders" class="rounded-none bg-[#ED5535] hover:bg-[#D44425] text-[#FFFFFF] px-4 flex items-center justify-center font-bold transition-colors" aria-label="Reset pencarian"><i class="fa-solid fa-times"></i></a>
+                        <a href="?tab=orders" class="rounded-none bg-[#C9411F] hover:bg-[#AE3719] text-[#FFFFFF] px-3.5 md:px-4 flex items-center justify-center font-bold transition-colors shrink-0" aria-label="Reset pencarian"><i class="fa-solid fa-times" aria-hidden="true"></i></a>
                     <?php endif; ?>
                 </form>
             </div>
@@ -832,10 +854,10 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             </td>
                             <td class="px-5 py-4">
                                 <?php if($is_buyer): ?>
-                                    <span class="inline-block bg-[#ED5535]/15 text-[#FF9B86] border border-[#7F2C22] px-2 py-0.5 text-[10px] font-bold">Buyer</span>
+                                    <span class="inline-block bg-[#C9411F]/15 text-[#FF9B86] border border-[#7F2C22] px-2 py-0.5 text-[10px] font-bold">Buyer</span>
                                     <div class="text-[10px] text-[#A1A1AA] font-bold mt-1">Pembeli umum</div>
                                 <?php else: ?>
-                                    <span class="inline-block bg-[#0E9594]/15 text-[#5EEAD4] border border-[#115E59] px-2 py-0.5 text-[10px] font-bold">Reseller</span>
+                                    <span class="inline-block bg-[#0B7B7A]/15 text-[#5EEAD4] border border-[#115E59] px-2 py-0.5 text-[10px] font-bold">Reseller</span>
                                     <div class="text-[11px] font-bold mt-1">@<?= htmlspecialchars((string)$r['reseller_username']) ?></div>
                                     <div class="text-[10px] text-[#A1A1AA] font-bold"><?= htmlspecialchars((string)$r['reseller_name']) ?></div>
                                 <?php endif; ?>
@@ -880,7 +902,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <nav class="mt-6 flex gap-2 justify-center" aria-label="Navigasi halaman pesanan">
                 <a href="?page=<?= max(1, $page - 1) ?>&tab=orders<?= $search_val ? '&search_order=' . urlencode($search_val) : '' ?>" class="px-3 py-1 bg-[#1E1E20] brutal-border font-bold" aria-label="Halaman sebelumnya">&lt;</a>
                 <?php for($i=$start_page; $i<=$end_page; $i++): ?>
-                    <a href="?page=<?= $i ?>&tab=orders<?= $search_val ? '&search_order=' . urlencode($search_val) : '' ?>" class="px-3 py-1 <?= $page == $i ? 'bg-[#0E9594] text-[#FFFFFF]' : 'bg-[#1E1E20]' ?> brutal-border font-bold"><?= $i ?></a>
+                    <a href="?page=<?= $i ?>&tab=orders<?= $search_val ? '&search_order=' . urlencode($search_val) : '' ?>" class="px-3 py-1 <?= $page == $i ? 'bg-[#0B7B7A] text-[#FFFFFF]' : 'bg-[#1E1E20]' ?> brutal-border font-bold"><?= $i ?></a>
                 <?php endfor; ?>
                 <a href="?page=<?= min($total_pages, $page + 1) ?>&tab=orders<?= $search_val ? '&search_order=' . urlencode($search_val) : '' ?>" class="px-3 py-1 bg-[#1E1E20] brutal-border font-bold" aria-label="Halaman berikutnya">&gt;</a>
             </nav>
@@ -895,7 +917,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     <p class="text-[11px] font-bold text-[#A1A1AA] mt-1">Calon reseller menghubungi WhatsApp? Salin format pendaftaran ini lalu kirim.</p>
                 </div>
                 <button type="button" onclick="copyResellerForm()"
-                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0E9594] text-[#FFFFFF] font-bold text-[11px] shrink-0">
+                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0B7B7A] text-[#FFFFFF] font-bold text-[11px] shrink-0">
                     <i class="fa-regular fa-copy"></i> Salin Form Pendaftaran
                 </button>
             </div>
@@ -919,7 +941,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             <label for="res-wa" class="text-[10px] font-bold tracking-wide">Nomor WhatsApp Reseller</label>
                             <input id="res-wa" type="text" name="whatsapp" required placeholder="Contoh: 08123456789" class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
                         </div>
-                        <button type="submit" name="add_reseller" class="w-full bg-[#0E9594] text-[#FFFFFF] font-bold py-3 mt-2 hover:brightness-110 transition-colors">
+                        <button type="submit" name="add_reseller" class="w-full bg-[#0B7B7A] text-[#FFFFFF] font-bold py-3 mt-2 hover:brightness-110 transition-colors">
                             Buat Akun Reseller
                         </button>
                     </form>
@@ -958,11 +980,11 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                     while($res = mysqli_fetch_assoc($q_res)):
                                         $is_act = ($res['status'] === 'active');
                                 ?>
-                                <tr class="hover:bg-[#27272A] <?= !$is_act ? 'bg-[#ED5535]/5' : '' ?>">
+                                <tr class="hover:bg-[#27272A] <?= !$is_act ? 'bg-[#C9411F]/5' : '' ?>">
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-xs"><?= htmlspecialchars($res['name']) ?></div>
                                         <div class="text-[11px] text-[#93C5FD] font-bold">@<?= htmlspecialchars($res['username']) ?></div>
-                                        <div class="text-[9px] text-[#71717A] font-medium">Gabung: <?= date('d M Y', strtotime($res['created_at'])) ?></div>
+                                        <div class="text-[9px] text-[#9A9AA3] font-medium">Gabung: <?= date('d M Y', strtotime($res['created_at'])) ?></div>
                                     </td>
                                     <td class="px-4 py-3 text-xs">
                                         <a href="https://wa.me/<?= preg_replace('/\D+/', '', $res['whatsapp']) ?>" target="_blank" rel="noopener" class="text-[#5EEAD4] hover:underline">
@@ -973,7 +995,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                     <td class="px-4 py-3 text-center font-bold text-xs text-[#5EEAD4] border-x-2 border-[#323236]"><?= number_format((float)$res['completed_orders']) ?></td>
                                     <td class="px-4 py-3 font-bold text-xs">Rp <?= number_format((float)($res['total_spent'] ?? 0), 0, ',', '.') ?></td>
                                     <td class="px-4 py-3 text-center">
-                                        <span class="px-2 py-0.5 text-[9px] font-bold <?= $is_act ? 'bg-[#0E9594] text-[#FFFFFF]' : 'bg-[#ED5535] text-[#FFFFFF]' ?>">
+                                        <span class="px-2 py-0.5 text-[9px] font-bold <?= $is_act ? 'bg-[#0B7B7A] text-[#FFFFFF]' : 'bg-[#C9411F] text-[#FFFFFF]' ?>">
                                             <?= $is_act ? 'Aktif' : 'Nonaktif' ?>
                                         </span>
                                     </td>
@@ -984,19 +1006,19 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                                 <input type="hidden" name="reseller_id" value="<?= (int)$res['id'] ?>">
                                                 <input type="hidden" name="status" value="<?= $is_act ? 'inactive' : 'active' ?>">
                                                 <button type="submit" title="<?= $is_act ? 'Nonaktifkan akun' : 'Aktifkan akun' ?>"
-                                                        class="px-2 py-1 text-[10px] font-bold <?= $is_act ? 'bg-[#27272A]' : 'bg-[#0E9594]' ?> text-[#FFFFFF] hover:brightness-110">
+                                                        class="px-2 py-1 text-[10px] font-bold <?= $is_act ? 'bg-[#27272A]' : 'bg-[#0B7B7A]' ?> text-[#FFFFFF] hover:brightness-110">
                                                     <?= $is_act ? 'Off' : 'On' ?>
                                                 </button>
                                             </form>
                                             <button type="button" onclick="promptResetPassword(<?= (int)$res['id'] ?>, '<?= htmlspecialchars($res['username'], ENT_QUOTES) ?>')"
-                                                    class="px-2 py-1 bg-[#0E9594] text-[#FFFFFF] text-[10px] font-bold hover:brightness-110" title="Reset password">
+                                                    class="px-2 py-1 bg-[#0B7B7A] text-[#FFFFFF] text-[10px] font-bold hover:brightness-110" title="Reset password">
                                                 <i class="fa-solid fa-key"></i>
                                             </button>
                                         </div>
                                     </td>
                                 </tr>
                                 <?php endwhile; else: ?>
-                                <tr><td colspan="7" class="px-4 py-8 text-center font-bold text-[#71717A] text-xs">Belum ada reseller terdaftar.</td></tr>
+                                <tr><td colspan="7" class="px-4 py-8 text-center font-bold text-[#9A9AA3] text-xs">Belum ada reseller terdaftar.</td></tr>
                                 <?php endif; ?>
                             </tbody>
                         </table>
@@ -1030,7 +1052,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     <div class="lg:col-span-4">
                         <label for="mp-images" class="text-[10px] font-bold tracking-wide block mb-1">Foto Pratinjau (1 sampai 5)</label>
                         <input id="mp-images" type="file" name="manual_images[]" accept="image/*" multiple class="w-full text-xs font-bold">
-                        <p class="text-[10px] text-[#71717A] mt-1">JPG, PNG, WEBP, atau GIF. Maksimal 3MB per foto.</p>
+                        <p class="text-[10px] text-[#9A9AA3] mt-1">JPG, PNG, WEBP, atau GIF. Maksimal 3MB per foto.</p>
                     </div>
                     <div class="lg:col-span-12">
                         <label for="mp-desc" class="text-[10px] font-bold tracking-wide block mb-1">Deskripsi Produk</label>
@@ -1046,7 +1068,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         <div id="addPackages" class="package-list space-y-2"></div>
                     </div>
                     <div class="lg:col-span-12">
-                        <button type="submit" name="add_manual_product" class="w-full bg-[#0E9594] hover:bg-[#0B7B7A] text-white font-bold py-3 rounded-xl transition-colors">
+                        <button type="submit" name="add_manual_product" class="w-full bg-[#0B7B7A] hover:bg-[#096A69] text-white font-bold py-3 rounded-xl transition-colors">
                             Tambah Produk Manual
                         </button>
                     </div>
@@ -1111,8 +1133,8 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         <?php endif; ?>
 
                         <div class="flex flex-wrap gap-2 justify-end">
-                            <button type="submit" name="update_manual_product" class="bg-[#0E9594] hover:bg-[#0B7B7A] text-white px-4 py-2 rounded-xl text-[11px] font-bold transition-colors" title="Simpan perubahan">Simpan Perubahan</button>
-                            <button type="submit" name="delete_manual_product" onclick="return confirm('Hapus produk manual ini beserta paket dan fotonya?')" class="bg-[#ED5535] hover:bg-[#D44425] text-white px-3 py-2 rounded-xl text-[11px] font-bold transition-colors" title="Hapus produk">
+                            <button type="submit" name="update_manual_product" class="bg-[#0B7B7A] hover:bg-[#096A69] text-white px-4 py-2 rounded-xl text-[11px] font-bold transition-colors" title="Simpan perubahan">Simpan Perubahan</button>
+                            <button type="submit" name="delete_manual_product" onclick="return confirm('Hapus produk manual ini beserta paket dan fotonya?')" class="bg-[#C9411F] hover:bg-[#D44425] text-white px-3 py-2 rounded-xl text-[11px] font-bold transition-colors" title="Hapus produk">
                                 <i class="fa-solid fa-trash"></i>
                             </button>
                         </div>
@@ -1141,7 +1163,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 </div>
                 <form method="post" action="?tab=products">
                     <button name="reset_all_prices" onclick="return confirm('Hapus semua harga manual produk sinkron dan kembalikan ke Auto Markup? Produk Manual Order tetap aman.')"
-                            class="bg-[#ED5535] text-[#FFFFFF] px-4 py-2.5 font-bold hover:brightness-110 transition-colors text-[11px]">
+                            class="bg-[#C9411F] text-[#FFFFFF] px-4 py-2.5 font-bold hover:brightness-110 transition-colors text-[11px]">
                         <i class="fa-solid fa-rotate-left"></i> Reset Harga Sync
                     </button>
                 </form>
@@ -1195,7 +1217,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                         <label for="pb-<?= $id ?>" class="sr-only">Harga buyer produk <?= $id ?></label>
                                         <input id="pb-<?= $id ?>" type="number" name="price_buyer" value="<?= $custom_buy ?>" placeholder="Auto" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
                                     </div>
-                                    <button name="save_prices" class="bg-[#0E9594] text-[#FFFFFF] px-3 py-1.5 font-bold text-[10px] hover:bg-[#0B7B7A] transition-colors">Simpan</button>
+                                    <button name="save_prices" class="bg-[#0B7B7A] text-[#FFFFFF] px-3 py-1.5 font-bold text-[10px] hover:bg-[#096A69] transition-colors">Simpan</button>
                                 </form>
                             </td>
                         </tr>
@@ -1243,7 +1265,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             <label for="cp-exp" class="text-[10px] font-bold tracking-wide">Expired Date</label>
                             <input id="cp-exp" type="date" name="expired_at" required class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
                         </div>
-                        <button type="submit" name="add_coupon" class="w-full bg-[#0E9594] text-[#FFFFFF] font-bold py-3 mt-2 hover:bg-[#0B7B7A] transition-colors">Tambah Kupon</button>
+                        <button type="submit" name="add_coupon" class="w-full bg-[#0B7B7A] text-[#FFFFFF] font-bold py-3 mt-2 hover:bg-[#096A69] transition-colors">Tambah Kupon</button>
                     </form>
                 </div>
 
@@ -1268,7 +1290,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             ?>
                             <tr class="hover:bg-[#27272A] <?= !$is_active ? 'opacity-50' : '' ?>">
                                 <td class="px-4 py-3 font-bold text-[#93C5FD]"><?= htmlspecialchars($c['code']) ?></td>
-                                <td class="px-4 py-3 text-center bg-[#0E9594]/15 text-[#5EEAD4] border-x border-[#323236] font-bold"><?= (int)$c['discount_percent'] ?>%</td>
+                                <td class="px-4 py-3 text-center bg-[#0B7B7A]/15 text-[#5EEAD4] border-x border-[#323236] font-bold"><?= (int)$c['discount_percent'] ?>%</td>
                                 <td class="px-4 py-3">
                                     <div class="text-xs">Max: Rp <?= number_format((float)$c['max_discount'], 0, ',', '.') ?></div>
                                     <div class="text-[9px] text-[#A1A1AA] mt-0.5">Min: Rp <?= number_format((float)$c['min_order'], 0, ',', '.') ?></div>
@@ -1278,12 +1300,12 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 <td class="px-4 py-3 text-center">
                                     <form method="post" action="?tab=coupons" class="m-0">
                                         <input type="hidden" name="coupon_id" value="<?= (int)$c['id'] ?>">
-                                        <button name="delete_coupon" onclick="return confirm('Hapus kupon ini?')" class="bg-[#ED5535] text-[#FFFFFF] px-3 py-1 font-bold text-[10px] hover:brightness-110">Hapus</button>
+                                        <button name="delete_coupon" onclick="return confirm('Hapus kupon ini?')" class="bg-[#C9411F] text-[#FFFFFF] px-3 py-1 font-bold text-[10px] hover:brightness-110">Hapus</button>
                                     </form>
                                 </td>
                             </tr>
                             <?php endwhile; else: ?>
-                            <tr><td colspan="6" class="px-4 py-8 text-center font-bold text-[#71717A] text-xs">Belum ada kupon.</td></tr>
+                            <tr><td colspan="6" class="px-4 py-8 text-center font-bold text-[#9A9AA3] text-xs">Belum ada kupon.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -1381,7 +1403,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <div class="bg-[#1E1E20] border border-[#323236] p-6 mt-6">
                 <h2 class="text-lg font-bold border-b-2 border-[#323236] pb-2 mb-4">Simpan Perubahan</h2>
                 <p class="text-[11px] font-bold text-[#A1A1AA] mb-4">Menyimpan sekaligus memperbarui markup reseller, markup buyer, template WhatsApp, dan ketentuan reseller di halaman Join.</p>
-                <button name="save_settings" class="w-full bg-[#0E9594] text-[#FFFFFF] font-bold py-4 hover:bg-[#0B7B7A] transition-colors tracking-wide">
+                <button name="save_settings" class="w-full bg-[#0B7B7A] text-[#FFFFFF] font-bold py-4 hover:bg-[#096A69] transition-colors tracking-wide">
                     Simpan Semua Setting
                 </button>
             </div>
@@ -1393,11 +1415,11 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     <button type="button" onclick="runCron('depo')" class="bg-[#27272A] text-[#FFFFFF] px-3 py-2 font-bold text-[10px] hover:brightness-110 transition-colors">
                         <i class="fa-solid fa-money-bill"></i> Cek Depo
                     </button>
-                    <button type="button" onclick="runCron('order')" class="bg-[#0E9594] text-[#FFFFFF] px-3 py-2 font-bold text-[10px] hover:brightness-110 transition-colors">
+                    <button type="button" onclick="runCron('order')" class="bg-[#0B7B7A] text-[#FFFFFF] px-3 py-2 font-bold text-[10px] hover:brightness-110 transition-colors">
                         <i class="fa-solid fa-truck-fast"></i> Cek Order
                     </button>
                 </div>
-                <p class="text-[10px] font-bold text-[#71717A] mt-3">Tombol ini hanya memicu skrip cron, tidak mengubah setting apa pun.</p>
+                <p class="text-[10px] font-bold text-[#9A9AA3] mt-3">Tombol ini hanya memicu skrip cron, tidak mengubah setting apa pun.</p>
             </div>
             </form>
         </div>
@@ -1483,7 +1505,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     '<input type="number" name="package_price_buyer[]" value="' + packageEsc(item.price_buyer) + '" min="0" placeholder="0" class="w-full min-w-0 border border-[#323236] px-2 py-1.5 font-bold text-xs">' +
                 '</label>' +
                 '<div class="sm:col-span-1">' +
-                    '<button type="button" onclick="removePackageRow(this)" title="Hapus paket" aria-label="Hapus paket" class="w-full h-[34px] rounded-lg bg-[#27272A] hover:bg-[#ED5535]/20 border border-[#323236] text-[#FF9B86] flex items-center justify-center">' +
+                    '<button type="button" onclick="removePackageRow(this)" title="Hapus paket" aria-label="Hapus paket" class="w-full h-[34px] rounded-lg bg-[#27272A] hover:bg-[#C9411F]/20 border border-[#323236] text-[#FF9B86] flex items-center justify-center">' +
                         '<i class="fa-solid fa-trash text-[10px]"></i>' +
                     '</button>' +
                 '</div>';
@@ -1560,6 +1582,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             if (activeBtn) {
                 activeBtn.classList.add('tab-active');
                 activeBtn.setAttribute('aria-selected', 'true');
+                activeBtn.scrollIntoView({ block: 'nearest', inline: 'center' });
             }
             const url = new URL(window.location);
             url.searchParams.set('tab', tabId);

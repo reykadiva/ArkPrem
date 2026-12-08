@@ -97,6 +97,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             }
         }
     </script>
+    <style>
+        /* Tombol berisi teks putih: teal dan coral digelapkan sedikit supaya kontras teks lolos 4.5:1 */
+        .bg-deepTeal { background-color: #0B7B7A !important; }
+        .hover\:bg-deepTeal-hover:hover { background-color: #096A69 !important; }
+        .bg-poppyCoral { background-color: #C9411F !important; }
+        .hover\:bg-poppyCoral-hover:hover { background-color: #AE3719 !important; }
+
+        /* Skala teks layar sempit: label terkecil dinaikkan supaya tidak perlu diperbesar manual */
+        @media (max-width: 767px) {
+            .text-\[9px\] { font-size: 10.5px !important; line-height: 1.3 !important; }
+            .text-\[10px\] { font-size: 11.5px !important; line-height: 1.45 !important; }
+            .text-\[11px\] { font-size: 12.5px !important; line-height: 1.5 !important; }
+            .text-xs { font-size: 13px !important; line-height: 1.5 !important; }
+        }
+    </style>
 </head>
 <body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col">
     <div class="flex-1 flex items-center justify-center p-4">

@@ -343,6 +343,21 @@ uasort($library, function($a, $b) {
             background-color: #0E9594;
             border-color: #0E9594;
         }
+
+        /* Tombol berisi teks putih: teal dan coral digelapkan sedikit supaya kontras teks lolos 4.5:1 */
+        .bg-deepTeal { background-color: #0B7B7A !important; }
+        .hover\:bg-deepTeal-hover:hover { background-color: #096A69 !important; }
+        .bg-poppyCoral { background-color: #C9411F !important; }
+        .hover\:bg-poppyCoral-hover:hover { background-color: #AE3719 !important; }
+
+        /* Skala teks layar sempit: label terkecil dinaikkan supaya tidak perlu diperbesar manual */
+        @media (max-width: 767px) {
+            .text-\[9px\] { font-size: 10.5px !important; line-height: 1.3 !important; }
+            .text-\[10px\] { font-size: 11.5px !important; line-height: 1.45 !important; }
+            .text-\[11px\] { font-size: 12.5px !important; line-height: 1.5 !important; }
+            .text-xs { font-size: 13px !important; line-height: 1.5 !important; }
+            .hero-copy { max-width: 34rem; }
+        }
     </style>
 </head>
 <body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col">
@@ -485,17 +500,17 @@ uasort($library, function($a, $b) {
             $count_auto = count(array_filter($library, fn($b) => ($b['order_type'] ?? 'automatic') === 'automatic'));
             $count_manual = $count_all - $count_auto;
             ?>
-            <div class="flex flex-wrap items-center gap-2 py-3 border-b border-[#323236] mb-5" role="tablist" aria-label="Kategori produk">
+            <div class="flex gap-2 py-3 border-b border-[#323236] mb-5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible" role="tablist" aria-label="Kategori produk">
                 <button type="button" onclick="filterOrder('all')" data-order="all" role="tab" aria-selected="true"
-                        class="order-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white">
+                        class="order-btn active shrink-0 px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white">
                     Semua Produk <span class="opacity-70">(<?= $count_all ?>)</span>
                 </button>
                 <button type="button" onclick="filterOrder('automatic')" data-order="automatic" role="tab" aria-selected="false"
-                        class="order-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
+                        class="order-btn shrink-0 px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
                     Automatic Order <span class="opacity-70">(<?= $count_auto ?>)</span>
                 </button>
                 <button type="button" onclick="filterOrder('manual')" data-order="manual" role="tab" aria-selected="false"
-                        class="order-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
+                        class="order-btn shrink-0 px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
                     Manual Order <span class="opacity-70">(<?= $count_manual ?>)</span>
                 </button>
             </div>
@@ -536,6 +551,8 @@ uasort($library, function($a, $b) {
                     $jsonItems = htmlspecialchars(json_encode($brand['products']), ENT_QUOTES, 'UTF-8');
                     $variantNames = implode(' ', array_column($brand['products'], 'name'));
                     $searchKeywords = htmlspecialchars(strtolower($brand['brand_name'] . ' ' . $variantNames), ENT_QUOTES, 'UTF-8');
+                    $initial = mb_strtoupper(mb_substr(trim((string)$brand['brand_name']), 0, 1));
+                    $fallback_img = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#151517"/><text x="48" y="62" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="36" font-weight="800" fill="#0E9594" text-anchor="middle">' . $initial . '</text></svg>');
                     $card_class = 'card-item group block text-left h-full w-full';
                     if (!$is_ready) $card_class .= ' opacity-60 cursor-not-allowed';
                 ?>
@@ -557,7 +574,8 @@ uasort($library, function($a, $b) {
                         
                         <!-- Thumbnail Area -->
                         <div class="py-5 sm:py-6 px-4 flex items-center justify-center relative bg-[#151517] border-b border-[#34343A]">
-                            <img src="<?= htmlspecialchars($brand['image']) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" width="96" height="96" loading="lazy"
+                            <img src="<?= htmlspecialchars($brand['image'] ?: $fallback_img) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" width="96" height="96" loading="lazy"
+                                 onerror="this.onerror=null;this.src='<?= htmlspecialchars($fallback_img, ENT_QUOTES) ?>';"
                                  class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl <?= $is_manual ? 'object-contain bg-[#121212]' : 'object-cover' ?> <?= $is_ready ? 'group-hover:scale-105' : 'grayscale-[35%]' ?> transition-transform duration-200">
                             
                             <!-- Stock Status -->
@@ -572,7 +590,7 @@ uasort($library, function($a, $b) {
                             <?php endif; ?>
 
                             <?php if($is_manual): ?>
-                            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-poppyCoral/15 text-poppyCoral border border-poppyCoral/30">
+                            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-poppyCoral/15 text-[#FFB1A0] border border-poppyCoral/30">
                                 Manual
                             </span>
                             <?php else: ?>
@@ -599,12 +617,12 @@ uasort($library, function($a, $b) {
                                 <?php endif; ?>
                             </div>
                             
-                            <div class="flex items-center justify-between gap-1 pt-2 border-t border-[#34343A]">
-                                <span class="text-xs sm:text-sm font-extrabold <?= $is_ready ? 'text-white' : 'text-gray-500' ?> font-mono">
+                            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#34343A]">
+                                <span class="text-xs sm:text-sm font-extrabold <?= $is_ready ? 'text-white' : 'text-gray-400' ?> font-mono whitespace-nowrap">
                                     Rp <?= number_format($brand['min_price'], 0, ',', '.') ?>
                                 </span>
                                 <?php if($is_ready): ?>
-                                <span class="h-7 px-2.5 rounded-lg bg-white/10 text-white group-hover:bg-deepTeal group-hover:text-white transition-colors flex items-center gap-1 text-[11px] font-bold">
+                                <span class="h-7 px-2.5 rounded-lg bg-white/10 text-white group-hover:bg-deepTeal group-hover:text-white transition-colors flex items-center gap-1 text-[11px] font-bold shrink-0">
                                     <span><?= $is_manual ? 'Order' : 'Beli' ?></span>
                                     <?php if($is_manual): ?>
                                     <i class="fa-brands fa-whatsapp text-[11px]"></i>
@@ -613,7 +631,7 @@ uasort($library, function($a, $b) {
                                     <?php endif; ?>
                                 </span>
                                 <?php else: ?>
-                                <span class="h-7 px-2 rounded-lg bg-[#27272A] text-gray-400 border border-[#34343A] text-[10px] font-bold flex items-center gap-1">
+                                <span class="h-7 px-2 rounded-lg bg-[#27272A] text-gray-400 border border-[#34343A] text-[10px] font-bold flex items-center gap-1 shrink-0">
                                     <i class="fa-solid fa-ban text-[9px]"></i>
                                     <span>Kosong</span>
                                 </span>
