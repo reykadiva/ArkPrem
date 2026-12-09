@@ -130,6 +130,33 @@ if (!function_exists('ark_rupiah')) {
     }
 }
 
+if (!function_exists('ark_week_bounds')) {
+    /**
+     * Rentang minggu berjalan: Senin 00:00 sampai Senin berikutnya, zona Asia/Jakarta.
+     * Dipakai tracker target penjualan mingguan reseller.
+     */
+    function ark_week_bounds() {
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $now = new DateTime('now', $tz);
+        $start = (clone $now)->modify('-' . ((int)$now->format('N') - 1) . ' days')->setTime(0, 0, 0);
+        $end = (clone $start)->modify('+7 days');
+        return [$start, $end];
+    }
+}
+
+if (!function_exists('ark_week_label')) {
+    function ark_week_label(DateTime $start) {
+        $bulan = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $akhir = (clone $start)->modify('+6 days');
+        if ($start->format('n') !== $akhir->format('n')) {
+            $rentang = $start->format('j') . ' ' . $bulan[(int)$start->format('n')] . ' - ' . $akhir->format('j') . ' ' . $bulan[(int)$akhir->format('n')];
+        } else {
+            $rentang = $start->format('j') . ' - ' . $akhir->format('j') . ' ' . $bulan[(int)$start->format('n')];
+        }
+        return $rentang . ' ' . $akhir->format('Y');
+    }
+}
+
 // ============================================================
 // MIGRASI ADITIF (aman untuk data lama)
 // ============================================================

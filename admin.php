@@ -511,17 +511,21 @@ if(isset($_POST['add_reseller'])) {
     $name = trim(mysqli_real_escape_string($conn, $_POST['name']));
     $username = trim(strtolower(mysqli_real_escape_string($conn, $_POST['username'])));
     $pass = $_POST['password'] ?? '';
-    $wa = trim(mysqli_real_escape_string($conn, $_POST['whatsapp']));
+    $wa = preg_replace('/\D+/', '', (string)($_POST['whatsapp'] ?? ''));
 
     if($name !== '' && $username !== '' && $pass !== '') {
-        $hash = password_hash($pass, PASSWORD_DEFAULT);
-        try {
-            $sql = "INSERT INTO resellers (name, username, password, whatsapp, status) VALUES ('$name', '$username', '$hash', '$wa', 'active')";
-            if(mysqli_query($conn, $sql)) {
-                $alert = ['type' => 'success', 'title' => 'Akun reseller dibuat', 'text' => '@' . $username . ' bisa langsung login dengan sesi 7 hari.'];
+        if (!preg_match('/^628[0-9]{7,11}$/', $wa)) {
+            $alert = ['type' => 'error', 'title' => 'Nomor WA ditolak', 'text' => 'Nomor WhatsApp wajib diawali 628, bukan 08. Contoh: 628123456789. Perbaiki dulu lalu simpan lagi.'];
+        } else {
+            $hash = password_hash($pass, PASSWORD_DEFAULT);
+            try {
+                $sql = "INSERT INTO resellers (name, username, password, whatsapp, status) VALUES ('$name', '$username', '$hash', '$wa', 'active')";
+                if(mysqli_query($conn, $sql)) {
+                    $alert = ['type' => 'success', 'title' => 'Akun reseller dibuat', 'text' => '@' . $username . ' tersimpan dengan WA ' . ark_format_wa($wa) . ' dan bisa langsung login dengan sesi 7 hari.'];
+                }
+            } catch(Throwable $e) {
+                $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Username reseller sudah terdaftar. Gunakan username lain.'];
             }
-        } catch(Throwable $e) {
-            $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Username reseller sudah terdaftar. Gunakan username lain.'];
         }
     } else {
         $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Nama, username, dan password wajib diisi.'];
@@ -563,6 +567,7 @@ if(isset($_POST['save_settings'])) {
         'markup_type_buyer'   => $_POST['markup_type_buyer'] ?? 'percent',
         'wa_template_reseller_join' => $_POST['wa_template_reseller_join'] ?? '',
         'wa_template_manual_order'  => $_POST['wa_template_manual_order'] ?? '',
+        'reseller_weekly_target'    => $_POST['reseller_weekly_target'] ?? '4',
     ];
     for ($i = 1; $i <= 4; $i++) {
         $texts['reseller_term_' . $i . '_title'] = $_POST['reseller_term_' . $i . '_title'] ?? '';
@@ -921,6 +926,96 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     <i class="fa-regular fa-copy"></i> Salin Form Pendaftaran
                 </button>
             </div>
+            <?php
+            list($week_start_dt, $week_end_dt) = ark_week_bounds();
+            $week_target = max(1, (int)ark_setting('reseller_weekly_target', 4));
+            $week_start_sql = $week_start_dt->format('Y-m-d H:i:s');
+            $week_end_sql = $week_end_dt->format('Y-m-d H:i:s');
+            $reseller_stats = [];
+            $q_res = mysqli_query($conn, "SELECT r.*,
+                COUNT(t.id) AS total_orders,
+                SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_orders,
+                SUM(CASE WHEN t.status = 'COMPLETED' THEN t.amount_pay ELSE 0 END) AS total_spent,
+                SUM(CASE WHEN t.status = 'COMPLETED' AND t.created_at >= '$week_start_sql' AND t.created_at < '$week_end_sql' THEN 1 ELSE 0 END) AS week_sales
+                FROM resellers r
+                LEFT JOIN transactions t ON r.id = t.reseller_id
+                GROUP BY r.id
+                ORDER BY r.id DESC");
+            if ($q_res) {
+                while ($rr = mysqli_fetch_assoc($q_res)) {
+                    $rr['week_sales'] = (int)$rr['week_sales'];
+                    $reseller_stats[] = $rr;
+                }
+            }
+
+            // Urutan tracker mingguan: penjualan terbanyak dulu
+            $week_rows = $reseller_stats;
+            usort($week_rows, function ($a, $b) {
+                if ((int)$a['week_sales'] !== (int)$b['week_sales']) {
+                    return (int)$b['week_sales'] <=> (int)$a['week_sales'];
+                }
+                return strcasecmp((string)$a['name'], (string)$b['name']);
+            });
+            $week_qualified = 0;
+            foreach ($week_rows as $wr) {
+                if ((int)$wr['week_sales'] >= $week_target) $week_qualified++;
+            }
+            ?>
+            <div class="bg-[#1E1E20] border border-[#323236] mb-6">
+                <div class="bg-[#27272A] border-b border-[#323236] p-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold">Target Mingguan Reseller</h2>
+                        <p class="text-[10px] font-bold text-[#A1A1AA] mt-0.5">
+                            Senin sampai Minggu &middot; <?= htmlspecialchars(ark_week_label($week_start_dt)) ?> &middot; target <?= $week_target ?> transaksi selesai
+                        </p>
+                    </div>
+                    <span class="px-2.5 py-1 text-[10px] font-bold border <?= $week_qualified > 0 ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3F3512] text-[#FACC15] border-[#713F12]' ?>">
+                        <?= $week_qualified ?> dari <?= count($week_rows) ?> sudah qualified
+                    </span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="rtable w-full text-left font-bold min-w-[560px]">
+                        <caption class="sr-only">Target penjualan mingguan tiap reseller, Senin sampai Minggu</caption>
+                        <thead class="bg-[#27272A] text-[#E4E4E7] text-[10px] tracking-wide border-b border-[#323236]">
+                            <tr>
+                                <th scope="col" class="px-4 py-3">Reseller</th>
+                                <th scope="col" class="px-4 py-3 text-center">Jual Minggu Ini</th>
+                                <th scope="col" class="px-4 py-3">Progres</th>
+                                <th scope="col" class="px-4 py-3 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#27272A] text-sm">
+                            <?php foreach ($week_rows as $wr): ?>
+                            <?php
+                                $week_pct = min(100, (int)round($wr['week_sales'] / $week_target * 100));
+                                $week_ok = $wr['week_sales'] >= $week_target;
+                            ?>
+                            <tr class="hover:bg-[#27272A]">
+                                <td class="px-4 py-3">
+                                    <div class="font-bold text-xs"><?= htmlspecialchars((string)$wr['name']) ?></div>
+                                    <div class="text-[11px] text-[#93C5FD] font-bold">@<?= htmlspecialchars((string)$wr['username']) ?></div>
+                                </td>
+                                <td class="px-4 py-3 text-center font-bold text-xs whitespace-nowrap"><?= $wr['week_sales'] ?> / <?= $week_target ?></td>
+                                <td class="px-4 py-3">
+                                    <div class="h-2 w-full max-w-[180px] bg-[#27272A] overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $week_target ?>" aria-valuenow="<?= $wr['week_sales'] ?>" aria-label="Progres mingguan <?= htmlspecialchars((string)$wr['username']) ?>">
+                                        <div class="h-full <?= $week_ok ? 'bg-[#0B7B7A]' : 'bg-[#FACC15]' ?>" style="width: <?= $week_pct ?>%"></div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="inline-block px-2 py-0.5 text-[9px] font-bold border <?= $week_ok ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3F3512] text-[#FACC15] border-[#713F12]' ?>">
+                                        <?= $week_ok ? 'Qualified' : 'Belum qualified' ?>
+                                    </span>
+                                </td>
+                            </tr>
+                            <?php endforeach; ?>
+                            <?php if (empty($week_rows)): ?>
+                            <tr><td colspan="4" class="px-4 py-8 text-center font-bold text-[#9A9AA3] text-xs">Belum ada reseller terdaftar.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
                 <div class="xl:col-span-1 bg-[#1E1E20] border border-[#323236] p-6 self-start">
                     <h2 class="text-lg font-bold mb-4 border-b-2 border-[#323236] pb-2"><i class="fa-solid fa-user-plus"></i> Tambah Reseller</h2>
@@ -939,9 +1034,14 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         </div>
                         <div>
                             <label for="res-wa" class="text-[10px] font-bold tracking-wide">Nomor WhatsApp Reseller</label>
-                            <input id="res-wa" type="text" name="whatsapp" required placeholder="Contoh: 08123456789" class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
+                            <input id="res-wa" type="tel" inputmode="numeric" name="whatsapp" required maxlength="15"
+                                   pattern="628[0-9]{7,11}" autocomplete="tel" aria-describedby="res-wa-hint res-wa-error"
+                                   placeholder="628123456789"
+                                   class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
+                            <p id="res-wa-hint" class="text-[10px] font-bold text-[#9A9AA3] mt-1 leading-relaxed">Wajib diawali 628, bukan 08. Contoh: 628123456789.</p>
+                            <p id="res-wa-error" class="text-[10px] font-bold text-[#FF9B86] mt-1 hidden" role="alert">Nomor ditolak. Harus diawali 628, bukan 08.</p>
                         </div>
-                        <button type="submit" name="add_reseller" class="w-full bg-[#0B7B7A] text-[#FFFFFF] font-bold py-3 mt-2 hover:brightness-110 transition-colors">
+                        <button id="btn-add-reseller" type="submit" name="add_reseller" class="w-full bg-[#0B7B7A] text-[#FFFFFF] font-bold py-3 mt-2 hover:brightness-110 transition-colors">
                             Buat Akun Reseller
                         </button>
                     </form>
@@ -967,19 +1067,9 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-[#27272A] text-sm">
-                                <?php
-                                $q_res = mysqli_query($conn, "SELECT r.*,
-                                    COUNT(t.id) as total_orders,
-                                    SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END) as completed_orders,
-                                    SUM(CASE WHEN t.status = 'COMPLETED' THEN t.amount_pay ELSE 0 END) as total_spent
-                                    FROM resellers r
-                                    LEFT JOIN transactions t ON r.id = t.reseller_id
-                                    GROUP BY r.id
-                                    ORDER BY r.id DESC");
-                                if($q_res && mysqli_num_rows($q_res) > 0):
-                                    while($res = mysqli_fetch_assoc($q_res)):
-                                        $is_act = ($res['status'] === 'active');
-                                ?>
+                                <?php if(!empty($reseller_stats)): ?>
+                                    <?php foreach($reseller_stats as $res): ?>
+                                        <?php $is_act = ($res['status'] === 'active'); ?>
                                 <tr class="hover:bg-[#27272A] <?= !$is_act ? 'bg-[#C9411F]/5' : '' ?>">
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-xs"><?= htmlspecialchars($res['name']) ?></div>
@@ -987,8 +1077,8 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                         <div class="text-[9px] text-[#9A9AA3] font-medium">Gabung: <?= date('d M Y', strtotime($res['created_at'])) ?></div>
                                     </td>
                                     <td class="px-4 py-3 text-xs">
-                                        <a href="https://wa.me/<?= preg_replace('/\D+/', '', $res['whatsapp']) ?>" target="_blank" rel="noopener" class="text-[#5EEAD4] hover:underline">
-                                            <i class="fa-brands fa-whatsapp"></i> <?= htmlspecialchars($res['whatsapp']) ?>
+                                        <a href="https://wa.me/<?= htmlspecialchars(ark_wa_digits($res['whatsapp'])) ?>" target="_blank" rel="noopener" class="text-[#5EEAD4] hover:underline">
+                                            <i class="fa-brands fa-whatsapp"></i> <?= htmlspecialchars(ark_format_wa($res['whatsapp']) ?: (string)$res['whatsapp']) ?>
                                         </a>
                                     </td>
                                     <td class="px-4 py-3 text-center font-bold text-xs"><?= number_format((float)$res['total_orders']) ?></td>
@@ -1017,7 +1107,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                         </div>
                                     </td>
                                 </tr>
-                                <?php endwhile; else: ?>
+                                <?php endforeach; else: ?>
                                 <tr><td colspan="7" class="px-4 py-8 text-center font-bold text-[#9A9AA3] text-xs">Belum ada reseller terdaftar.</td></tr>
                                 <?php endif; ?>
                             </tbody>
@@ -1153,12 +1243,26 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
 
         <!-- ================= PRODUCTS ================= -->
         <div id="products" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-products">
+            <?php
+            $manual_price_count = 0;
+            foreach ($api_products as $p) {
+                $sid = (int)$p['id'];
+                if ((float)($service_rows[$sid]['price_reseller'] ?? 0) > 0 || (float)($service_rows[$sid]['price_buyer'] ?? 0) > 0) $manual_price_count++;
+            }
+            ?>
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
                 <div>
                     <h2 class="text-lg font-bold">Harga Produk Sinkron Premku</h2>
                     <p class="text-[11px] text-[#A1A1AA] font-bold mt-1">
                         Auto Markup Reseller: <?= $mk_res_val ?><?= $mk_res_type === 'nominal' ? ' (Rp)' : '%' ?> &middot;
                         Auto Markup Buyer: <?= $mk_buy_val ?><?= $mk_buy_type === 'nominal' ? ' (Rp)' : '%' ?>
+                    </p>
+                    <p class="text-[11px] font-bold mt-1 <?= $manual_price_count > 0 ? 'text-[#FF9B86]' : 'text-[#5EEAD4]' ?>">
+                        <?php if ($manual_price_count > 0): ?>
+                        <?= $manual_price_count ?> produk masih pakai harga manual, jadi tidak ikut Auto Markup. Kosongkan kolom harganya lalu Simpan untuk kembali auto.
+                        <?php else: ?>
+                        Semua produk ikut Auto Markup otomatis.
+                        <?php endif; ?>
                     </p>
                 </div>
                 <form method="post" action="?tab=products">
@@ -1190,9 +1294,9 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             $modal = (double)$p['price'];
                             $custom_res = isset($service_rows[$id]['price_reseller']) && (float)$service_rows[$id]['price_reseller'] > 0 ? (float)$service_rows[$id]['price_reseller'] : '';
                             $custom_buy = isset($service_rows[$id]['price_buyer']) && (float)$service_rows[$id]['price_buyer'] > 0 ? (float)$service_rows[$id]['price_buyer'] : '';
-                            $bundle = ark_price_bundle($modal, $custom_res !== '' ? $custom_res : null, null);
-                            $auto_res = $bundle['reseller'];
-                            $auto_buy = $bundle['buyer'];
+                            // Auto selalu dihitung murni dari modal + markup, harga manual tidak boleh menimpa angka ini
+                            $auto_res = ark_auto_price($modal, 'reseller');
+                            $auto_buy = ark_markup_on($auto_res, 'buyer');
                             $badge = ($p['status'] == 'available' && $p['stock'] > 0) ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3A1B1B] text-[#FF9B86] border-[#7F2C22]';
                         ?>
                         <tr class="hover:bg-[#27272A]">
@@ -1211,13 +1315,16 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                     <input type="hidden" name="id" value="<?= $id ?>">
                                     <div>
                                         <label for="pr-<?= $id ?>" class="sr-only">Harga reseller produk <?= $id ?></label>
-                                        <input id="pr-<?= $id ?>" type="number" name="price_reseller" value="<?= $custom_res ?>" placeholder="Auto" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
+                                        <input id="pr-<?= $id ?>" type="number" name="price_reseller" value="<?= $custom_res ?>" placeholder="<?= number_format($auto_res, 0, ',', '.') ?>" title="Kosongkan untuk ikut Auto Reseller" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
                                     </div>
                                     <div>
                                         <label for="pb-<?= $id ?>" class="sr-only">Harga buyer produk <?= $id ?></label>
-                                        <input id="pb-<?= $id ?>" type="number" name="price_buyer" value="<?= $custom_buy ?>" placeholder="Auto" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
+                                        <input id="pb-<?= $id ?>" type="number" name="price_buyer" value="<?= $custom_buy ?>" placeholder="<?= number_format($auto_buy, 0, ',', '.') ?>" title="Kosongkan untuk ikut Auto Buyer" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
                                     </div>
                                     <button name="save_prices" class="bg-[#0B7B7A] text-[#FFFFFF] px-3 py-1.5 font-bold text-[10px] hover:bg-[#096A69] transition-colors">Simpan</button>
+                                    <?php if ($custom_res !== '' || $custom_buy !== ''): ?>
+                                    <span class="text-[9px] font-bold text-[#FF9B86] w-full">Harga manual aktif</span>
+                                    <?php endif; ?>
                                 </form>
                             </td>
                         </tr>
@@ -1383,6 +1490,15 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         <textarea id="waManual" name="wa_template_manual_order" rows="7" class="w-full border border-[#323236] px-3 py-2 font-bold text-xs"><?= htmlspecialchars(ark_setting('wa_template_manual_order', ARK_MANUAL_ORDER_TEMPLATE)) ?></textarea>
                     </div>
                 </div>
+            </div>
+
+            <div class="bg-[#1E1E20] border border-[#323236] p-6 mt-6">
+                <h2 class="text-lg font-bold border-b-2 border-[#323236] pb-2 mb-4">Target Mingguan Reseller</h2>
+                <p class="text-[11px] font-bold text-[#A1A1AA] mb-4 leading-relaxed">Dipakai tracker Target Mingguan di tab Reseller. Hitungan Senin sampai Minggu, hanya transaksi berstatus COMPLETED. Samakan angkanya dengan teks Syarat &amp; Ketentuan reseller kalau perlu.</p>
+                <label for="weeklyTarget" class="text-[10px] font-bold tracking-wide block mb-1">Jumlah transaksi selesai per minggu</label>
+                <input id="weeklyTarget" type="number" min="1" max="99" name="reseller_weekly_target"
+                       value="<?= (int)ark_setting('reseller_weekly_target', 4) ?>"
+                       class="w-full sm:w-40 border border-[#323236] px-3 py-2 font-bold text-xs">
             </div>
 
             <div class="bg-[#1E1E20] border border-[#323236] p-6 mt-6">
@@ -1604,6 +1720,32 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 });
             });
         });
+
+        // Nomor WA reseller wajib 628: input 08 ditolak sebelum form terkirim.
+        (function () {
+            const input = document.getElementById('res-wa');
+            const form = input ? input.closest('form') : null;
+            const error = document.getElementById('res-wa-error');
+            if (!input || !form) return;
+            const valid = function (value) { return /^628[0-9]{7,11}$/.test(value); };
+            const refresh = function () {
+                input.value = input.value.replace(/[^0-9]/g, '');
+                const value = input.value;
+                const ok = valid(value);
+                const empty = value === '';
+                if (error) error.classList.toggle('hidden', ok || empty);
+                input.style.borderColor = (ok || empty) ? '' : '#C9411F';
+                return ok;
+            };
+            input.addEventListener('input', refresh);
+            input.addEventListener('blur', refresh);
+            form.addEventListener('submit', function (event) {
+                if (!refresh()) {
+                    event.preventDefault();
+                    input.focus();
+                }
+            });
+        })();
     </script>
 </body>
 </html>

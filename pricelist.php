@@ -66,17 +66,48 @@ if(isset($res_api['success']) && $res_api['success']) {
             'price_jual' => $price_jual,
             'price_formatted' => 'Rp ' . number_format($price_jual, 0, ',', '.'),
             'image' => $image,
+            'manual' => false,
+            'package_count' => 0,
         ];
     }
-
-    // Urutkan produk agar stok ready (> 0) berada di atas, diikuti stok kosong
-    usort($product_list, function($a, $b) {
-        if ($a['is_ready'] !== $b['is_ready']) {
-            return $b['is_ready'] <=> $a['is_ready'];
-        }
-        return strcasecmp($a['name'], $b['name']);
-    });
 }
+
+// Produk Manual Order ikut tampil di pricelist reseller, harga diambil dari paket terendah
+foreach (ark_manual_catalog() as $mp) {
+    $pkg_prices = [];
+    foreach ((array)($mp['packages'] ?? []) as $pkg) {
+        $pkg_prices[] = (float)ark_variant_price([
+            'price' => 0,
+            'price_reseller' => $pkg['price_reseller'] ?? 0,
+            'price_buyer' => $pkg['price_buyer'] ?? 0,
+            'price_jual' => $pkg['price_reseller'] ?? 0,
+            'order_type' => 'manual',
+        ], $role);
+    }
+    $manual_price = $pkg_prices ? min($pkg_prices) : (float)($mp['price_reseller'] ?? 0);
+    $manual_stock = (int)($mp['stock'] ?? 0);
+    $manual_images = (array)($mp['images'] ?? []);
+    $product_list[] = [
+        'id' => (int)$mp['id'],
+        'name' => (string)$mp['name'],
+        'stock' => $manual_stock,
+        'status' => (string)($mp['status'] ?? 'available'),
+        'is_ready' => $manual_stock > 0,
+        'price_jual' => $manual_price,
+        'price_formatted' => 'Rp ' . number_format($manual_price, 0, ',', '.'),
+        'image' => !empty($manual_images[0]['file_path']) ? $manual_images[0]['file_path'] : 'logo_kit/masters/arkprem-symbol.svg',
+        'manual' => true,
+        'package_count' => count((array)($mp['packages'] ?? [])),
+    ];
+}
+
+// Urutkan produk agar stok ready (> 0) berada di atas, diikuti stok kosong
+usort($product_list, function($a, $b) {
+    if ($a['is_ready'] !== $b['is_ready']) {
+        return $b['is_ready'] <=> $a['is_ready'];
+    }
+    return strcasecmp($a['name'], $b['name']);
+});
 ?>
 <!DOCTYPE html>
 <html lang="id" class="dark scroll-smooth">
@@ -137,6 +168,15 @@ if(isset($res_api['success']) && $res_api['success']) {
             .text-\[10px\] { font-size: 11.5px !important; line-height: 1.45 !important; }
             .text-\[11px\] { font-size: 12.5px !important; line-height: 1.5 !important; }
             .text-xs { font-size: 13px !important; line-height: 1.5 !important; }
+
+            /* Baris pricelist jadi kartu dua tingkat: nama di atas, status dan harga sebaris */
+            .plist thead { display: none; }
+            .plist tbody tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px 14px; align-items: center; }
+            .plist tbody td { padding: 0 !important; border: 0 !important; }
+            .plist tbody td:nth-child(1) { grid-area: 1 / 1 / 2 / 3; }
+            .plist tbody td:nth-child(2) { grid-area: 2 / 1 / 3 / 2; text-align: left !important; }
+            .plist tbody td:nth-child(3) { grid-area: 2 / 2 / 3 / 3; text-align: right !important; }
+            .plist tbody td[colspan] { grid-area: 1 / 1 / 2 / 3; text-align: center !important; }
         }
     </style>
 </head>
@@ -223,7 +263,7 @@ if(isset($res_api['success']) && $res_api['success']) {
         <!-- Pricelist Table Container -->
         <div class="bg-[#1E1E20] border border-[#323236] rounded-2xl overflow-hidden shadow-2xl">
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs sm:text-sm">
+                <table class="plist w-full text-left text-xs sm:text-sm">
                     <thead class="bg-[#27272A] border-b border-[#323236] text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#A1A1AA]">
                         <tr>
                             <th class="py-3.5 px-4 sm:px-6">Nama Layanan</th>
@@ -234,6 +274,10 @@ if(isset($res_api['success']) && $res_api['success']) {
                     <tbody class="divide-y divide-[#323236]" id="pricelistTableBody">
                         <?php if(!empty($product_list)): ?>
                             <?php foreach($product_list as $item): ?>
+                            <?php
+                            $initial = mb_strtoupper(mb_substr(trim((string)$item['name']), 0, 1));
+                            $fallback_img = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#27272A"/><text x="48" y="62" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="36" font-weight="800" fill="#5EEAD4" text-anchor="middle">' . $initial . '</text></svg>');
+                            ?>
                             <tr class="item-row hover:bg-[#27272A]/70 transition-colors <?= !$item['is_ready'] ? 'opacity-60' : '' ?>" 
                                 data-name="<?= htmlspecialchars(strtolower($item['name'])) ?>"
                                 data-ready="<?= $item['is_ready'] ? '1' : '0' ?>"
@@ -243,13 +287,20 @@ if(isset($res_api['success']) && $res_api['success']) {
                                 <td class="py-3 px-4 sm:px-6">
                                     <div class="flex items-center gap-3">
                                         <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shadow-sm shrink-0 bg-[#27272A] p-0.5">
-                                            <img src="<?= htmlspecialchars($item['image']) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="w-full h-full object-cover rounded-lg <?= !$item['is_ready'] ? 'grayscale-[20%]' : '' ?>">
+                                            <img src="<?= htmlspecialchars($item['image'] ?: $fallback_img) ?>" alt="<?= htmlspecialchars($item['name']) ?>" class="w-full h-full object-cover rounded-lg <?= !$item['is_ready'] ? 'grayscale-[20%]' : '' ?>"
+                                                 onerror="this.onerror=null;this.src='<?= htmlspecialchars($fallback_img, ENT_QUOTES) ?>';">
                                         </div>
                                         <div class="min-w-0">
                                             <div class="font-bold text-white text-xs sm:text-sm truncate max-w-xs sm:max-w-md">
                                                 <?= htmlspecialchars($item['name']) ?>
                                             </div>
-                                            <div class="text-[10px] text-[#A1A1AA] font-mono mt-0.5">ID: <?= $item['id'] ?></div>
+                                            <div class="text-[10px] text-[#A1A1AA] font-mono mt-0.5">
+                                                <?php if (!empty($item['manual'])): ?>
+                                                Manual Order &middot; <?= (int)$item['package_count'] ?> paket
+                                                <?php else: ?>
+                                                ID: <?= $item['id'] ?>
+                                                <?php endif; ?>
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
