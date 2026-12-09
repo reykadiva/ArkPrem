@@ -123,7 +123,9 @@ $status_tone = $arb_completed ? 'ok' : ($arb_failed ? 'bad' : 'wait');
                     <div class="min-w-0">
                         <p class="text-[10.5px] font-bold uppercase tracking-widest text-[#9A9AA3]">Produk</p>
                         <p class="text-[14px] font-bold leading-tight mt-0.5"><?= htmlspecialchars($arb_product) ?></p>
+                        <?php if ($arb_target !== ''): ?>
                         <p class="text-[11.5px] text-[#8B8B93] mt-1">Tujuan: <span class="mono text-[#C7C7CE]"><?= htmlspecialchars($arb_target) ?></span></p>
+                        <?php endif; ?>
                     </div>
                     <div class="text-right shrink-0">
                         <p class="text-[10.5px] font-bold uppercase tracking-widest text-[#9A9AA3]">Total</p>

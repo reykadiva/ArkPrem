@@ -360,6 +360,13 @@ uasort($library, function($a, $b) {
                     <?php endif; ?>
                 </p>
 
+                <!-- Pintasan katalog stok baru -->
+                <a href="premium-arb.php" class="mt-4 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0E9594]/10 border border-[#0E9594]/35 text-[#5EEAD4] text-[11.5px] font-bold hover:bg-[#0E9594]/20 transition-colors">
+                    <i class="fa-solid fa-bolt text-[10px]" aria-hidden="true"></i>
+                    Stok akun premium baru, kirim otomatis
+                    <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                </a>
+
                 <!-- Bar: Cari Layanan -->
                 <div class="mt-6 sm:mt-8 max-w-3xl mx-auto px-2">
                     <div class="bg-[#1E1E20] border border-[#323236] rounded-2xl shadow-xl p-2 sm:p-2.5 flex items-center gap-2">
