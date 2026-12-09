@@ -779,6 +779,9 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <a href="index.php" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors">
                     <i class="fa-solid fa-store text-xs"></i> <span class="hidden md:inline">Cek Web</span>
                 </a>
+                <a href="admin_arbakti.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0E9594]/10 hover:bg-[#0E9594]/20 border border-[#0E9594]/30 text-[#5EEAD4] text-xs font-bold transition-colors">
+                    <i class="fa-solid fa-plug text-xs"></i> <span class="hidden md:inline">Arbakti</span>
+                </a>
                 <a href="logout.php?type=admin" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#C9411F]/10 hover:bg-[#C9411F]/20 text-[#FF9B86] border border-[#ED5535]/20 text-xs font-bold transition-colors">
                     <i class="fa-solid fa-power-off text-xs"></i> <span class="hidden md:inline">Keluar</span>
                 </a>
