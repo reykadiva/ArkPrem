@@ -480,12 +480,67 @@ if (!function_exists('arb_bill_status')) {
 // ============================================================
 // PRODUK
 // ============================================================
+if (!function_exists('arb_rows_from')) {
+    /**
+     * Ambil daftar baris dari balasan JSON apa pun bentuk pembungkusnya.
+     * Menerima {data:[...]}, {data:{data:[...]}}, {products:[...]}, atau larik langsung.
+     */
+    function arb_rows_from($data, array $keys = ['data', 'products', 'items', 'result']) {
+        $node = $data;
+        $list = null;
+        for ($depth = 0; $depth < 3; $depth++) {
+            if (!is_array($node)) return [];
+            if (isset($node[0]) && is_array($node[0])) { $list = $node; break; }
+            $next = null;
+            foreach ($keys as $k) {
+                if (isset($node[$k]) && is_array($node[$k])) { $next = $node[$k]; break; }
+            }
+            if ($next === null) return [];
+            $node = $next;
+        }
+        if (!is_array($list)) return [];
+
+        $flat = [];
+        foreach ($list as $row) {
+            if (!is_array($row)) continue;
+            if (isset($row['products']) && is_array($row['products']) && isset($row['products'][0])) {
+                foreach ($row['products'] as $sub) {
+                    if (!is_array($sub)) continue;
+                    foreach (['brand', 'category', 'image'] as $carry) {
+                        if (!isset($sub[$carry]) && isset($row[$carry])) $sub[$carry] = $row[$carry];
+                    }
+                    $flat[] = $sub;
+                }
+                continue;
+            }
+            $flat[] = $row;
+        }
+        return $flat;
+    }
+}
+
+if (!function_exists('arb_shape_hint')) {
+    /** Ringkasan bentuk balasan supaya admin tahu kenapa nol baris. */
+    function arb_shape_hint($data) {
+        if (!is_array($data)) return is_scalar($data) ? substr((string)$data, 0, 120) : 'kosong';
+        $keys = array_slice(array_keys($data), 0, 6);
+        $hint = json_encode($keys, JSON_UNESCAPED_SLASHES);
+        $first = reset($data);
+        if (is_array($first)) {
+            $hint .= ' → ' . json_encode(array_slice(array_keys($first), 0, 6), JSON_UNESCAPED_SLASHES);
+        } elseif (is_scalar($first)) {
+            $hint .= ' → ' . substr((string)$first, 0, 80);
+        }
+        return substr($hint, 0, 220);
+    }
+}
+
 if (!function_exists('arb_sync_products')) {
     /**
      * Tarik katalog dari Arbakti lalu simpan ke arbakti_products.
-     * Sumber: topup, premium, otp, sosmed (opsional lewat $sources).
+     * Sumber: topup, otp, sosmed (opsional lewat $sources).
      */
-    function arb_sync_products(array $sources = ['topup', 'premium']) {
+    function arb_sync_products(array $sources = ['topup']) {
         $c = arb_cfg();
         $result = [];
 
@@ -494,68 +549,31 @@ if (!function_exists('arb_sync_products')) {
             $message = '';
             if ($source === 'topup') {
                 $r = arb_get('/api/v1/products');
-                if ($r['ok'] && isset($r['data']['data']) && is_array($r['data']['data'])) {
-                    foreach ($r['data']['data'] as $p) {
+                $list = $r['ok'] ? arb_rows_from($r['data'], ['data', 'products', 'items', 'result']) : [];
+                if ($list) {
+                    foreach ($list as $p) {
+                        if (!is_array($p)) continue;
                         $rows[] = [
-                            'ext_id' => (string)($p['sku'] ?? ''),
+                            'ext_id' => (string)($p['sku'] ?? $p['id'] ?? ''),
                             'variant' => '',
-                            'name' => (string)($p['product_name'] ?? ''),
+                            'name' => (string)($p['product_name'] ?? $p['name'] ?? ''),
                             'category' => (string)($p['category'] ?? ''),
                             'brand' => (string)($p['brand'] ?? ''),
                             'image' => '',
-                            'price' => (float)($p['price'] ?? 0),
+                            'price' => (float)($p['price'] ?? $p['price_seller'] ?? 0),
                             'stock' => 0,
-                            'status' => (!empty($p['seller_product_status']) && !empty($p['buyer_product_status'])) ? 1 : 0,
-                            'note' => (string)($p['desc'] ?? ''),
+                            'status' => (!isset($p['seller_product_status']) || !empty($p['seller_product_status']))
+                                && (!isset($p['buyer_product_status']) || !empty($p['buyer_product_status'])) ? 1 : 0,
+                            'note' => (string)($p['desc'] ?? $p['description'] ?? ''),
                         ];
                     }
-                } else {
-                    $message = $r['error'];
-                }
-            } elseif ($source === 'premium') {
-                $r = arb_get('/api/v1/premium/products');
-                if ($r['ok'] && isset($r['data']['data']) && is_array($r['data']['data'])) {
-                    foreach ($r['data']['data'] as $p) {
-                        $variants = is_array($p['variants'] ?? null) ? $p['variants'] : [];
-                        $image = (string)($p['image'] ?? '');
-                        if ($image !== '' && strpos($image, 'http') !== 0) {
-                            $image = $c['base'] . '/' . ltrim($image, '/');
-                        }
-                        $desc = trim((string)($p['description'] ?? ''));
-                        if (empty($variants)) {
-                            $rows[] = [
-                                'ext_id' => (string)($p['id'] ?? ''),
-                                'variant' => '',
-                                'name' => (string)($p['name'] ?? ''),
-                                'category' => 'Premium',
-                                'brand' => (string)($p['name'] ?? ''),
-                                'image' => $image,
-                                'price' => 0,
-                                'stock' => 0,
-                                'status' => 0,
-                                'note' => $desc,
-                            ];
-                        }
-                        foreach ($variants as $v) {
-                            $rows[] = [
-                                'ext_id' => (string)($p['id'] ?? ''),
-                                'variant' => (string)($v['label'] ?? ''),
-                                'name' => trim((string)($p['name'] ?? '') . ' ' . (string)($v['label'] ?? '')),
-                                'category' => 'Premium',
-                                'brand' => (string)($p['name'] ?? ''),
-                                'image' => $image,
-                                'price' => (float)($v['price'] ?? 0),
-                                'stock' => (int)($v['stock'] ?? 0),
-                                'status' => ((int)($v['stock'] ?? 0) > 0) ? 1 : 0,
-                                'note' => $desc,
-                            ];
-                        }
-                    }
+                } elseif ($r['ok']) {
+                    $message = 'Balasan Arbakti tidak dikenali. Kunci teratas: ' . arb_shape_hint($r['data']);
                 } else {
                     $message = $r['error'];
                 }
             } else {
-                $message = 'Sumber belum didukung.';
+                $message = 'Sumber ' . $source . ' belum diaktifkan.';
             }
 
             $ins = 0;
@@ -760,15 +778,6 @@ if (!function_exists('arb_place_order')) {
 
         if ($source === '' || $ref === '') {
             return ['ok' => false, 'error' => 'Transaksi belum dipetakan ke produk Arbakti.', 'ref' => '', 'data' => null];
-        }
-
-        if ($source === 'premium') {
-            $body = ['product_id' => (string)$trx['arb_ext_id'], 'quantity' => $qty];
-            if ((string)($trx['arb_variant'] ?? '') !== '') $body['variant'] = (string)$trx['arb_variant'];
-            $r = arb_post('/api/v1/premium/order', $body);
-            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null];
-            $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
-            return ['ok' => true, 'error' => '', 'ref' => (string)($data['ref_id'] ?? ''), 'data' => $data];
         }
 
         if ($source === 'topup') {

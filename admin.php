@@ -148,6 +148,13 @@ if (!isset($_SESSION['admin_logged'])) {
         }
     }
 
+    // pintasan ke panel Arbakti setelah masuk
+    if (isset($_SESSION['admin_logged']) && (string)($_GET['next'] ?? '') === 'arbakti') {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Location: admin_arbakti.php', true, 303);
+        exit;
+    }
+
     if (!isset($_SESSION['admin_logged'])) {
         $q_logo = mysqli_fetch_assoc(mysqli_query($conn, "SELECT setting_value FROM settings WHERE setting_key='web_logo'"))['setting_value'] ?? '';
         $fav = $q_logo ? $q_logo : 'https://cdn-icons-png.flaticon.com/512/3003/3003149.png';
@@ -814,6 +821,15 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <p class="text-[10px] font-bold text-[#9A9AA3]">Akun: <?= htmlspecialchars($premku_user) ?></p>
             </div>
         </div>
+
+        <a href="admin_arbakti.php" class="flex items-center gap-3 mb-5 md:mb-8 px-3.5 md:px-4 py-3 bg-[#1E1E20] border border-[#0E9594]/35 hover:border-[#0E9594]/70 hover:bg-[#232326] transition-colors">
+            <span class="w-9 h-9 shrink-0 bg-[#0E9594]/15 border border-[#0E9594]/35 flex items-center justify-center text-[#5EEAD4]"><i class="fa-solid fa-plug-circle-bolt text-sm" aria-hidden="true"></i></span>
+            <span class="min-w-0 flex-1">
+                <span class="block text-[12.5px] font-bold text-white leading-tight">Integrasi Arbakti</span>
+                <span class="block text-[11px] text-[#9A9AA3] leading-snug mt-0.5">Kunci API, saldo, dan sinkron katalog top up</span>
+            </span>
+            <span class="shrink-0 text-[#5EEAD4] text-[11.5px] font-bold flex items-center gap-1.5"><span class="hidden sm:inline">Buka</span> <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i></span>
+        </a>
 
         <div class="flex md:flex-wrap gap-2 mb-5 md:mb-8 border-b-2 border-[#323236] pb-3 md:pb-4 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 md:mx-0 md:px-0 md:overflow-visible" role="tablist" aria-label="Bagian Command Center">
             <button type="button" role="tab" onclick="switchTab('orders')" id="tab-orders" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Orders</button>

@@ -10,15 +10,19 @@
 
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
+
+if (session_status() === PHP_SESSION_NONE) session_start();
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+if (empty($_SESSION['admin_logged'])) {
+    header('Location: admin.php?next=arbakti', true, 302);
+    exit;
+}
+
 require __DIR__ . '/arbakti.php';
 require __DIR__ . '/arbakti-webhook.php';
 arb_migrate();
 
-if (session_status() === PHP_SESSION_NONE) session_start();
-if (empty($_SESSION['admin_logged'])) {
-    header('Location: admin.php');
-    exit;
-}
 if (empty($_SESSION['admin_csrf'])) {
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(16));
 }
@@ -84,10 +88,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
 
         if ($action === 'sync') {
-            $res = arb_sync_products(['topup', 'premium']);
+            $res = arb_sync_products(['topup']);
             foreach ($res as $source => $row) {
-                if (!empty($row['ok'])) {
+                if (!empty($row['ok']) && (int)$row['total'] > 0) {
                     $flash[] = ['ok', ucfirst($source) . ': ' . (int)$row['total'] . ' produk (' . (int)$row['inserted'] . ' baru, ' . (int)$row['updated'] . ' diperbarui).'];
+                } elseif (!empty($row['ok'])) {
+                    $flash[] = ['err', ucfirst($source) . ': nol produk terbaca. ' . $row['error']];
                 } else {
                     $flash[] = ['err', ucfirst($source) . ' gagal: ' . $row['error']];
                 }
@@ -124,10 +130,10 @@ $q = mysqli_query($conn, "SELECT reference_id, channel, channel_code, amount_gro
 if ($q) while ($r = mysqli_fetch_assoc($q)) $payments[] = $r;
 
 $synced = [];
-$q = mysqli_query($conn, "SELECT source, total, inserted, updated, ok, message, created_at FROM arbakti_syncs ORDER BY id DESC LIMIT 6");
+$q = mysqli_query($conn, "SELECT source, total, inserted, updated, ok, message, created_at FROM arbakti_syncs WHERE source='topup' ORDER BY id DESC LIMIT 6");
 if ($q) while ($r = mysqli_fetch_assoc($q)) $synced[] = $r;
 
-$productCounts = ['topup' => 0, 'premium' => 0];
+$productCounts = ['topup' => 0];
 $q = mysqli_query($conn, "SELECT source, COUNT(*) c FROM arbakti_products GROUP BY source");
 if ($q) while ($r = mysqli_fetch_assoc($q)) $productCounts[$r['source']] = (int)$r['c'];
 
@@ -377,7 +383,7 @@ $channelLabels = [
                         <button class="btn btn-ghost" type="submit"><i class="fa-solid fa-arrows-rotate text-[11px]"></i> Sinkron produk</button>
                     </form>
                 </div>
-                <p class="hint mt-2">Sinkronisasi menarik katalog top up dan aplikasi premium, lalu menghitung harga jual dari markup.</p>
+                <p class="hint mt-2">Sinkronisasi menarik katalog top up game dari Arbakti, lalu menghitung harga jual dari markup.</p>
             </div>
         </section>
 
@@ -408,12 +414,12 @@ $channelLabels = [
                 <h2 class="text-[13px] font-extrabold tracking-wide uppercase text-[#9A9AA3] mb-3">Katalog tersinkron</h2>
                 <div class="grid grid-cols-2 gap-2">
                     <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
-                        <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Top up</div>
+                        <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Top up game</div>
                         <div class="money text-lg font-extrabold"><?= (int)($productCounts['topup'] ?? 0) ?></div>
                     </div>
                     <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
-                        <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Premium</div>
-                        <div class="money text-lg font-extrabold"><?= (int)($productCounts['premium'] ?? 0) ?></div>
+                        <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Terpetakan</div>
+                        <div class="money text-lg font-extrabold"><?= (int)$mapped ?></div>
                     </div>
                 </div>
                 <ul class="mt-3 space-y-1.5">
@@ -421,16 +427,20 @@ $channelLabels = [
                     <li class="hint">Belum ada sinkronisasi.</li>
                     <?php endif; ?>
                     <?php foreach ($synced as $s): ?>
-                    <li class="flex items-center justify-between gap-2 text-[11.5px]">
-                        <span class="truncate">
-                            <span class="text-white font-semibold"><?= htmlspecialchars($s['source']) ?></span>
-                            <span class="text-[#8B8B93]">· <?= (int)$s['total'] ?> baris</span>
+                    <li class="text-[11.5px] leading-snug">
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="truncate">
+                                <span class="text-white font-semibold"><?= htmlspecialchars($s['source']) ?></span>
+                                <span class="text-[#8B8B93]">· <?= (int)$s['total'] ?> baris</span>
+                            </span>
+                            <span class="<?= $s['ok'] ? 'text-emerald-300' : 'text-[#FFB1A0]' ?> font-semibold shrink-0"><?= date('d/m H:i', strtotime($s['created_at'])) ?></span>
                         </span>
-                        <span class="<?= $s['ok'] ? 'text-emerald-300' : 'text-[#FFB1A0]' ?> font-semibold shrink-0"><?= date('d/m H:i', strtotime($s['created_at'])) ?></span>
+                        <?php if (empty($s['ok']) || (int)$s['total'] === 0): ?>
+                        <span class="block mt-0.5 text-[#FFB1A0]"><?= htmlspecialchars(mb_substr((string)$s['message'], 0, 220)) ?></span>
+                        <?php endif; ?>
                     </li>
                     <?php endforeach; ?>
                 </ul>
-                <p class="hint mt-3">Produk yang sudah dipetakan ke katalog toko: <span class="text-white font-semibold"><?= $mapped ?></span></p>
             </section>
         </div>
     </div>

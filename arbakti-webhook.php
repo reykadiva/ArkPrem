@@ -41,10 +41,6 @@ if (!function_exists('arb_webhook_process')) {
             case 'order.failed':
                 return arb_handle_topup($event, $data, $ref);
 
-            case 'premium.success':
-            case 'premium.failed':
-                return arb_handle_premium($event, $data, $ref);
-
             case 'otp.received':
                 return arb_handle_otp_received($data, $ref);
 
@@ -192,24 +188,6 @@ if (!function_exists('arb_handle_topup')) {
 
         arb_trx_set_status($localRef, 'FAILED', $msg !== '' ? $msg : 'Transaksi gagal di supplier.', $supplierStatus !== '' ? $supplierStatus : 'Gagal');
         return ['ok' => true, 'note' => 'topup gagal'];
-    }
-}
-
-if (!function_exists('arb_handle_premium')) {
-    function arb_handle_premium($event, array $data, $ref) {
-        $trx = arb_find_trx($ref, $data);
-        if (!$trx) return ['ok' => true, 'note' => 'ref premium tidak dikenal'];
-        $localRef = (string)$trx['trx_local'];
-
-        if ($event === 'premium.success') {
-            $items = arb_order_items_text($data);
-            arb_trx_set_status($localRef, 'COMPLETED', $items !== '' ? $items : 'Pesanan premium selesai.', 'success');
-            return ['ok' => true, 'note' => 'premium sukses'];
-        }
-
-        $msg = trim((string)($data['message'] ?? ''));
-        arb_trx_set_status($localRef, 'FAILED', $msg !== '' ? $msg : 'Pesanan premium gagal.', 'failed');
-        return ['ok' => true, 'note' => 'premium gagal'];
     }
 }
 

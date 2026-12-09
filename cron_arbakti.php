@@ -148,7 +148,7 @@ if ($lastSync) {
 }
 
 if ($needSync) {
-    $sync = arb_sync_products(['topup', 'premium']);
+    $sync = arb_sync_products(['topup']);
     foreach ($sync as $source => $row) {
         if (!empty($row['ok'])) {
             $synced += (int)$row['total'];
