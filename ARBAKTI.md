@@ -2,20 +2,30 @@
 
 Arbakti dipakai sebagai supplier produk sekaligus payment gateway. Toko tetap mengatur tampilan, katalog, dan harga jual.
 
+Cakupan layanan Arbakti di ArkPrem: **top up game**, **nomor kosong (OTP)**, dan **sosmed booster**. Akun premium tetap dari premku lewat `appspremium.php`.
+
 ## Berkas
 
 | Berkas | Fungsi |
 | --- | --- |
-| `arbakti.php` | Klien REST dua kunci, migrasi tabel, tagihan, saldo, sinkron katalog, pesanan supplier |
-| `arbakti-webhook.php` | Pemroses event webhook per jenis pesanan |
+| `includes/arbakti/init.php` | Pemuat semua modul, dipakai halaman dengan satu `require` |
+| `includes/arbakti/core.php` | Konfigurasi, log, migrasi tabel, HTTP, signature webhook |
+| `includes/arbakti/pay.php` | Saldo, tagihan, channel, penarikan saldo |
+| `includes/arbakti/catalog.php` | Sinkron katalog, blokir merek, harga jual |
+| `includes/arbakti/order.php` | Transaksi lokal dan pesanan ke supplier |
+| `includes/arbakti/otp.php` | Nomor kosong: layanan, negara, operator |
+| `includes/arbakti/sosmed.php` | Sosmed booster |
+| `includes/arbakti/idgame.php` | Validasi ID game |
+| `includes/arbakti/webhook.php` | Pemroses event per jenis pesanan |
 | `webhook.php` | Endpoint publik, verifikasi HMAC, idempoten, balas 200 lalu proses |
-| `admin_arbakti.php` | Panel admin: kunci, uji koneksi, sinkron, saldo, riwayat |
-| `topup.php` | Katalog top up game, daftar paket, form ID tujuan |
-| `topup-order.php` | Buat transaksi top up dan tagihan QRIS |
-| `pay-arbakti.php` | Invoice QRIS/VA, countdown, polling status |
+| `admin_arbakti.php` | Panel admin: kunci, uji koneksi, sinkron, blokir merek, tarik saldo, riwayat |
+| `topup.php`, `topup-order.php` | Katalog top up game dan pembuatan tagihan |
+| `nomor-kosong.php`, `nomor-kosong-order.php` | Sewa nomor untuk OTP |
+| `sosmed.php`, `sosmed-order.php` | Jasa suntik sosmed |
+| `pay-arbakti.php` | Invoice QRIS/VA, hitung mundur, polling status |
 | `cron_arbakti.php` | Jaring pengaman webhook dan sinkron katalog |
 
-Arbakti hanya mengisi tiga kategori: top up game, nomor kosong (OTP), dan sosmed booster. Akun premium tetap dari premku lewat `appspremium.php`.
+Peta lengkap ada di `ARSITEKTUR.md`.
 
 ## Kunci dan pengaturan
 
@@ -34,14 +44,25 @@ Semua kunci disimpan di tabel `settings`, bukan di berkas repo. Isi lewat `admin
 | `arbakti_markup` | markup harga buyer (persen) |
 | `arbakti_markup_reseller` | markup harga reseller (persen) |
 | `arbakti_timeout` | timeout request ke Arbakti |
+| `arbakti_block_brands` | daftar merek yang tidak dijual, format JSON larik |
+| `arbakti_idgame` | `1` untuk mengaktifkan validasi ID game |
+| `arbakti_idgame_path` | jalur endpoint validasi, bawaan `/api/v1/idgame/check` |
+
+## Blokir merek
+
+Merek yang tidak dijual diatur di panel, satu merek per baris. Aturannya:
+
+- pencocokan tidak peduli huruf besar, titik, strip, atau awalan `Top Up`;
+- produk dibuang saat sinkron, dan sisa sinkron sebelumnya ikut dibersihkan;
+- daftar bawaan sudah memuat pulsa, tagihan, e-wallet, voucher toko, dan TV prabayar supaya katalog hanya berisi game.
 
 ## Langkah aktivasi di server
 
-1. Buka `admin.php`, login, lalu masuk ke tombol **Arbakti**.
+1. Buka `admin.php`, login, lalu masuk ke **Integrasi Arbakti**.
 2. Isi base URL, kunci produk & order, kunci payment gateway, dan signing secret. Simpan.
 3. Tekan **Uji koneksi**. Harus muncul nama akun, saldo PG, dan jumlah channel.
 4. Salin URL webhook dari panel, tempel di halaman Webhook Setting Arbakti.
-5. Tekan **Sinkron produk** untuk menarik katalog top up.
+5. Tekan **Sinkron produk** untuk menarik top up game, nomor kosong, dan sosmed.
 6. Pasang cron tiap 5 menit: `php /path/public_html/cron_arbakti.php`.
 
 IP server hosting harus sudah masuk whitelist Arbakti, kalau tidak semua request dibalas 403.
@@ -49,11 +70,19 @@ IP server hosting harus sudah masuk whitelist Arbakti, kalau tidak semua request
 ## Alur transaksi
 
 1. Pembeli memilih produk. Harga jual = harga modal supplier ditambah markup.
-2. `topup-order.php` menyimpan transaksi lokal berstatus `WAITING` dan meminta tagihan ke payment gateway.
+2. Halaman order menyimpan transaksi lokal berstatus `WAITING` dan meminta tagihan ke payment gateway.
 3. Halaman `pay.php?trx=...` menampilkan QRIS atau nomor VA beserta hitung mundur.
 4. Pembeli membayar. Arbakti mengirim `payment.succeeded` ke `webhook.php`.
 5. Webhook diverifikasi, transaksi jadi `PAID`, lalu pesanan dikirim ke supplier.
-6. Status akhir masuk lewat `order.success`/`order.failed`, hasilnya tampil di invoice.
+6. Status akhir masuk lewat `order.success`/`order.failed`, `otp.received`, atau `sosmed.success`, hasilnya tampil di invoice.
+
+## Penarikan saldo
+
+Form **Tarik saldo** di panel mengirim permintaan ke `/api/v1/withdrawals` memakai kunci payment gateway. Minimal Rp 10.000. Riwayat lokal disimpan di tabel `arbakti_withdrawals` dan statusnya disegarkan dari Arbakti, baik lewat tombol segarkan maupun webhook `withdrawal.succeeded`/`withdrawal.failed`.
+
+## Validasi ID game
+
+Butuh cakupan `idgame` pada kunci. Bila aktif, halaman order memanggil endpoint validasi sebelum membuat tagihan. Bila kunci belum punya cakupan itu atau endpoint menolak, pesanan tetap lanjut tanpa validasi supaya pembeli tidak terhalang. Jalur endpoint bisa diubah lewat setting `arbakti_idgame_path`.
 
 ## Pemetaan event
 
@@ -66,7 +95,8 @@ IP server hosting harus sudah masuk whitelist Arbakti, kalau tidak semua request
 | `otp.received`, `otp.completed`, `otp.canceled` | Kode OTP dan status sewa nomor |
 | `sosmed.success`, `sosmed.partial`, `sosmed.failed` | Status suntik sosmed |
 | `manual.success`, `manual.shipped`, `manual.failed` | Produk manual termasuk resi |
-| `deposit.*`, `withdrawal.*`, `report.*` | Dicatat tanpa aksi lokal |
+| `withdrawal.succeeded`, `withdrawal.failed` | Status penarikan di `arbakti_withdrawals` |
+| `deposit.*`, `report.*` | Dicatat tanpa aksi lokal |
 
 ## Keamanan
 
@@ -78,7 +108,5 @@ IP server hosting harus sudah masuk whitelist Arbakti, kalau tidak semua request
 
 ## Batasan saat ini
 
-- Validasi ID game otomatis belum dipakai karena butuh cakupan `idgame` pada kunci.
-- Penarikan saldo belum punya antarmuka, masih lewat dashboard Arbakti.
-- Nomor kosong dan sosmed booster belum punya halaman toko, meski pesanan dan webhook-nya sudah siap di `arbakti.php`.
-- Kunci Arbakti harus punya cakupan `topup`; kalau sinkron menghasilkan nol baris, panel menampilkan bentuk balasan API supaya cepat dilacak.
+- Kunci Arbakti harus punya cakupan `topup`, `otp`, dan `sosmed`. Kalau sinkron menghasilkan nol baris, panel menampilkan bentuk balasan API supaya cepat dilacak.
+- Penarikan saldo langsung diproses Arbakti; status akhir tetap mengikuti persetujuan di sisi mereka.

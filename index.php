@@ -66,11 +66,11 @@ $services = [
     [
         'code' => '03',
         'name' => 'Nomor Kosong',
-        'desc' => 'Nomor WhatsApp dan Telegram baru, siap dipakai untuk akun cadangan atau verifikasi.',
+        'desc' => 'Nomor baru untuk verifikasi OTP, kode masuk otomatis dan tampil di halaman invoice.',
         'art'  => 'assets/services/nomor-kosong.webp',
-        'live' => false,
-        'href' => '',
-        'cta'  => 'Dalam pengembangan',
+        'live' => true,
+        'href' => 'nomor-kosong.php',
+        'cta'  => 'Sewa nomor',
     ],
     [
         'code' => '04',
@@ -86,9 +86,9 @@ $services = [
         'name' => 'Sosmed Booster',
         'desc' => 'Followers, likes, views, dan komentar untuk akun sosial media kamu atau klien.',
         'art'  => 'assets/services/sosmed-booster.webp',
-        'live' => false,
-        'href' => '',
-        'cta'  => 'Dalam pengembangan',
+        'live' => true,
+        'href' => 'sosmed.php',
+        'cta'  => 'Lihat layanan',
     ],
 ];
 
@@ -350,7 +350,7 @@ foreach ($services as $svc) {
                     Pilih layanan ArkPrem.
                 </h1>
                 <p class="mt-3 text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl">
-                    Akun premium, top up game, dan bot WhatsApp/Telegram sudah bisa dipesan sekarang. Nomor kosong serta sosmed booster menyusul di halaman yang sama.
+                    Semua layanan sudah bisa dipesan sekarang: akun premium, top up game, nomor kosong untuk OTP, sosmed booster, dan bot WhatsApp/Telegram. Pembayaran QRIS otomatis, pesanan jalan 24 jam.
                 </p>
                 <p class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1B1B1E] border border-[#34343A] text-[11px] font-bold text-[#C7C7CE]">
                     <i class="fa-solid fa-tag text-deepTeal" aria-hidden="true"></i>

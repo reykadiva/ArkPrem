@@ -10,8 +10,7 @@
 
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
-require __DIR__ . '/arbakti.php';
-require __DIR__ . '/arbakti-webhook.php';
+require __DIR__ . '/includes/arbakti/init.php';
 arb_migrate();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
@@ -52,6 +51,16 @@ $role = ark_role();
 $is_reseller = $role === 'reseller';
 $reseller = ark_reseller();
 $web_name = ark_setting('web_name', 'ArkPrem');
+
+// Validasi ID game. Kalau kunci belum punya cakupan idgame, pesanan tetap lanjut.
+$gate = arb_idgame_gate($sku, $target);
+if (empty($gate['pass'])) {
+    $why = $gate['error'] !== '' ? $gate['error'] : 'ID tidak ditemukan di server game.';
+    header('Location: ' . $back . '&err=' . urlencode($why));
+    exit;
+}
+$nick = (string)($gate['name'] ?? '');
+
 $price = $is_reseller ? (float)$product['price_reseller'] : (float)$product['price_buyer'];
 if ($price <= 0) $price = (float)$product['price_buyer'];
 if ($price <= 0) {

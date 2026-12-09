@@ -7,7 +7,7 @@
 
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
-require __DIR__ . '/arbakti.php';
+require __DIR__ . '/includes/arbakti/init.php';
 arb_migrate();
 
 $ready = arb_ready();

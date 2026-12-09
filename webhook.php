@@ -15,8 +15,7 @@
 
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
-require __DIR__ . '/arbakti.php';
-require __DIR__ . '/arbakti-webhook.php';
+require __DIR__ . '/includes/arbakti/init.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Robots-Tag: noindex');

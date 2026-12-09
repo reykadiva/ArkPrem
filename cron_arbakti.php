@@ -20,8 +20,7 @@ if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
 
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
-require __DIR__ . '/arbakti.php';
-require __DIR__ . '/arbakti-webhook.php';
+require __DIR__ . '/includes/arbakti/init.php';
 arb_migrate();
 
 $lockFile = __DIR__ . '/_cron_arbakti.lock';
@@ -149,6 +148,8 @@ if ($lastSync) {
 
 if ($needSync) {
     $sync = arb_sync_products(['topup']);
+    $sync['otp'] = arb_otp_sync();
+    $sync['sosmed'] = arb_sosmed_sync();
     foreach ($sync as $source => $row) {
         if (!empty($row['ok'])) {
             $synced += (int)$row['total'];

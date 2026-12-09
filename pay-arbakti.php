@@ -7,7 +7,7 @@
  * ====================================================================
  */
 
-require_once __DIR__ . '/arbakti.php';
+require_once __DIR__ . '/includes/arbakti/init.php';
 
 if (!isset($d) || !is_array($d)) {
     header('Location: index.php');

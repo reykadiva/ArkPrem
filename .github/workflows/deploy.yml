@@ -64,7 +64,7 @@ jobs:
             --exclude-glob storage/logs/** \
             ./ /
           # mirror tidak menghapus berkas di server, jadi berkas usang dibersihkan manual
-          rm -f premium-arb.php premium-order.php
+          rm -f premium-arb.php premium-order.php arbakti.php arbakti-webhook.php
           quit
           EOF
 

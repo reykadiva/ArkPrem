@@ -69,7 +69,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'arb_status') {
         echo json_encode(['ok' => false, 'error' => 'not_found']);
         exit;
     }
-    require_once __DIR__ . '/arbakti.php';
+    require_once __DIR__ . '/includes/arbakti/init.php';
     $bill = arb_payment_find($d_ajax['trx_local']);
     echo json_encode([
         'ok' => true,

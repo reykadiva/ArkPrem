@@ -19,8 +19,7 @@ if (empty($_SESSION['admin_logged'])) {
     exit;
 }
 
-require __DIR__ . '/arbakti.php';
-require __DIR__ . '/arbakti-webhook.php';
+require __DIR__ . '/includes/arbakti/init.php';
 arb_migrate();
 
 if (empty($_SESSION['admin_csrf'])) {
@@ -89,15 +88,48 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         if ($action === 'sync') {
             $res = arb_sync_products(['topup']);
+            $otp = arb_otp_sync();
+            $sosmed = arb_sosmed_sync();
+            $res['otp'] = $otp;
+            $res['sosmed'] = $sosmed;
+            $labels = ['topup' => 'Top up', 'otp' => 'Nomor kosong', 'sosmed' => 'Sosmed'];
             foreach ($res as $source => $row) {
+                $label = $labels[$source] ?? ucfirst($source);
                 if (!empty($row['ok']) && (int)$row['total'] > 0) {
-                    $flash[] = ['ok', ucfirst($source) . ': ' . (int)$row['total'] . ' produk (' . (int)$row['inserted'] . ' baru, ' . (int)$row['updated'] . ' diperbarui).'];
+                    $extra = !empty($row['skipped']) ? ', ' . (int)$row['skipped'] . ' merek diblokir dilewati' : '';
+                    $flash[] = ['ok', $label . ': ' . (int)$row['total'] . ' produk (' . (int)$row['inserted'] . ' baru, ' . (int)$row['updated'] . ' diperbarui' . $extra . ').'];
                 } elseif (!empty($row['ok'])) {
-                    $flash[] = ['err', ucfirst($source) . ': nol produk terbaca. ' . $row['error']];
+                    $flash[] = ['err', $label . ': nol produk terbaca. ' . $row['error']];
                 } else {
-                    $flash[] = ['err', ucfirst($source) . ' gagal: ' . $row['error']];
+                    $flash[] = ['err', $label . ' gagal: ' . $row['error']];
                 }
             }
+        }
+
+        if ($action === 'block') {
+            $lines = preg_split('/[\r\n]+/', (string)($_POST['blocked'] ?? '')) ?: [];
+            $clean = [];
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if ($line !== '') $clean[] = $line;
+            }
+            ark_save_setting('arbakti_block_brands', json_encode(array_values(array_unique($clean)), JSON_UNESCAPED_SLASHES));
+            $purged = arb_purge_blocked();
+            $flash[] = ['ok', count($clean) . ' merek diblokir. ' . $purged . ' produk dibersihkan dari katalog.'];
+        }
+
+        if ($action === 'withdraw') {
+            $res = arb_withdraw_create($_POST['amount'] ?? 0, $_POST['bank'] ?? '', $_POST['account'] ?? '', $_POST['holder'] ?? '');
+            if (!empty($res['ok'])) {
+                $flash[] = ['ok', 'Penarikan Rp ' . number_format((int)($_POST['amount'] ?? 0), 0, ',', '.') . ' diajukan ke Arbakti.'];
+            } else {
+                $flash[] = ['err', 'Penarikan gagal: ' . $res['error']];
+            }
+        }
+
+        if ($action === 'withdraw_sync') {
+            $n = arb_withdraw_sync();
+            $flash[] = ['ok', 'Status penarikan disegarkan (' . (int)$n . ' perubahan).'];
         }
 
         if ($action === 'renew') {
@@ -130,12 +162,15 @@ $q = mysqli_query($conn, "SELECT reference_id, channel, channel_code, amount_gro
 if ($q) while ($r = mysqli_fetch_assoc($q)) $payments[] = $r;
 
 $synced = [];
-$q = mysqli_query($conn, "SELECT source, total, inserted, updated, ok, message, created_at FROM arbakti_syncs WHERE source='topup' ORDER BY id DESC LIMIT 6");
+$q = mysqli_query($conn, "SELECT source, total, inserted, updated, ok, message, created_at FROM arbakti_syncs WHERE source IN ('topup','otp','sosmed') ORDER BY id DESC LIMIT 9");
 if ($q) while ($r = mysqli_fetch_assoc($q)) $synced[] = $r;
 
-$productCounts = ['topup' => 0];
+$productCounts = ['topup' => 0, 'otp' => 0, 'sosmed' => 0];
 $q = mysqli_query($conn, "SELECT source, COUNT(*) c FROM arbakti_products GROUP BY source");
 if ($q) while ($r = mysqli_fetch_assoc($q)) $productCounts[$r['source']] = (int)$r['c'];
+
+$blockList = arb_block_brands();
+$withdrawals = arb_withdrawals(8);
 
 $mapped = 0;
 $q = mysqli_query($conn, "SELECT COUNT(*) c FROM services WHERE arb_product_id IS NOT NULL");
@@ -383,7 +418,22 @@ $channelLabels = [
                         <button class="btn btn-ghost" type="submit"><i class="fa-solid fa-arrows-rotate text-[11px]"></i> Sinkron produk</button>
                     </form>
                 </div>
-                <p class="hint mt-2">Sinkronisasi menarik katalog top up game dari Arbakti, lalu menghitung harga jual dari markup.</p>
+                <p class="hint mt-2">Sinkronisasi menarik top up game, nomor kosong, dan sosmed booster sekaligus. Merek pada daftar blokir tidak akan masuk katalog.</p>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-[#323236]">
+                <h3 class="text-[11px] font-extrabold tracking-widest uppercase text-[#9A9AA3] mb-1">Merek yang tidak dijual</h3>
+                <p class="hint mb-3">Satu merek per baris. Produk dengan merek ini dibuang setiap sinkron, termasuk sisa sinkron sebelumnya.</p>
+                <form method="post">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                    <input type="hidden" name="action" value="block">
+                    <label class="sr-only" for="blocked">Daftar merek diblokir</label>
+                    <textarea id="blocked" name="blocked" rows="6" class="field font-mono text-[12px] leading-relaxed" spellcheck="false"><?= htmlspecialchars(implode("\n", $blockList)) ?></textarea>
+                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                        <button class="btn btn-ghost" type="submit"><i class="fa-solid fa-ban text-[11px]"></i> Simpan daftar</button>
+                        <span class="hint"><?= count($blockList) ?> merek aktif diblokir</span>
+                    </div>
+                </form>
             </div>
         </section>
 
@@ -418,6 +468,14 @@ $channelLabels = [
                         <div class="money text-lg font-extrabold"><?= (int)($productCounts['topup'] ?? 0) ?></div>
                     </div>
                     <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
+                        <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Nomor kosong</div>
+                        <div class="money text-lg font-extrabold"><?= (int)($productCounts['otp'] ?? 0) ?></div>
+                    </div>
+                    <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
+                        <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Sosmed</div>
+                        <div class="money text-lg font-extrabold"><?= (int)($productCounts['sosmed'] ?? 0) ?></div>
+                    </div>
+                    <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
                         <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Terpetakan</div>
                         <div class="money text-lg font-extrabold"><?= (int)$mapped ?></div>
                     </div>
@@ -441,6 +499,55 @@ $channelLabels = [
                     </li>
                     <?php endforeach; ?>
                 </ul>
+            </section>
+
+            <section class="card p-5">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <h2 class="text-[13px] font-extrabold tracking-wide uppercase text-[#9A9AA3]">Tarik saldo</h2>
+                    <form method="post">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                        <input type="hidden" name="action" value="withdraw_sync">
+                        <button class="btn btn-ghost !min-h-0 !py-2 !px-2.5 text-[11px]" type="submit" aria-label="Segarkan status penarikan"><i class="fa-solid fa-rotate text-[10px]"></i></button>
+                    </form>
+                </div>
+                <form method="post" class="space-y-2.5">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                    <input type="hidden" name="action" value="withdraw">
+                    <div>
+                        <label class="label" for="wd_amount">Nominal (Rp)</label>
+                        <input id="wd_amount" name="amount" type="number" min="10000" step="1000" class="field" placeholder="100000" required>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="label" for="wd_bank">Bank</label>
+                            <input id="wd_bank" name="bank" class="field" placeholder="BCA" required maxlength="20">
+                        </div>
+                        <div>
+                            <label class="label" for="wd_acc">No rekening</label>
+                            <input id="wd_acc" name="account" class="field" placeholder="1234567890" inputmode="numeric" required maxlength="30">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="label" for="wd_holder">Nama pemilik</label>
+                        <input id="wd_holder" name="holder" class="field" placeholder="Nama sesuai rekening" required maxlength="80">
+                    </div>
+                    <button class="btn btn-primary w-full" type="submit"><i class="fa-solid fa-money-bill-transfer text-[11px]"></i> Ajukan penarikan</button>
+                    <p class="hint">Dana dikirim ke rekening sesuai data di atas. Cek ulang nama pemilik sebelum mengajukan.</p>
+                </form>
+
+                <?php if (!empty($withdrawals)): ?>
+                <ul class="mt-3 pt-3 border-t border-[#323236] space-y-1.5">
+                    <?php foreach ($withdrawals as $w): ?>
+                    <li class="flex items-center justify-between gap-2 text-[11.5px]">
+                        <span class="min-w-0">
+                            <span class="money font-bold text-white">Rp <?= number_format((int)$w['amount'], 0, ',', '.') ?></span>
+                            <span class="text-[#8B8B93]">· <?= htmlspecialchars($w['bank_code']) ?> <?= htmlspecialchars($w['account_number']) ?></span>
+                        </span>
+                        <span class="shrink-0 font-semibold <?= strtoupper((string)$w['status']) === 'SUCCEEDED' ? 'text-emerald-300' : (strtoupper((string)$w['status']) === 'FAILED' ? 'text-[#FFB1A0]' : 'text-[#C7C7CE]') ?>"><?= htmlspecialchars(strtolower((string)$w['status'])) ?></span>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php endif; ?>
             </section>
         </div>
     </div>
