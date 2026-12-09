@@ -167,6 +167,8 @@ if (!function_exists('arb_product_save')) {
         $stock = (int)($row['stock'] ?? 0);
         $status = !empty($row['status']) ? 1 : 0;
         $note = mysqli_real_escape_string($conn, mb_substr((string)($row['note'] ?? ''), 0, 255));
+        $min = max(1, (int)($row['min'] ?? 1));
+        $max = max(0, (int)($row['max'] ?? 0));
 
         $exists = mysqli_query($conn, "SELECT id FROM arbakti_products WHERE source='$src' AND ext_id='$ext' AND variant='$var' LIMIT 1");
         $has = $exists && mysqli_num_rows($exists) > 0;
@@ -175,16 +177,17 @@ if (!function_exists('arb_product_save')) {
             $id = (int)mysqli_fetch_assoc($exists)['id'];
             mysqli_query($conn, "UPDATE arbakti_products SET name='$name', category='$cat', brand='$brand', image='$img',
                                  price_modal=$modal, price_buyer=$buyer, price_reseller=$reseller, stock=$stock,
-                                 status=$status, note='$note' WHERE id=$id LIMIT 1");
+                                 status=$status, note='$note', min_qty=$min, max_qty=$max WHERE id=$id LIMIT 1");
             return 'update';
         }
 
         mysqli_query($conn, "INSERT INTO arbakti_products (source, ext_id, variant, name, category, brand, image,
-                             price_modal, price_buyer, price_reseller, stock, status, note)
-                             VALUES ('$src','$ext','$var','$name','$cat','$brand','$img',$modal,$buyer,$reseller,$stock,$status,'$note')
+                             price_modal, price_buyer, price_reseller, stock, status, note, min_qty, max_qty)
+                             VALUES ('$src','$ext','$var','$name','$cat','$brand','$img',$modal,$buyer,$reseller,$stock,$status,'$note',$min,$max)
                              ON DUPLICATE KEY UPDATE name=VALUES(name), price_modal=VALUES(price_modal),
                              price_buyer=VALUES(price_buyer), price_reseller=VALUES(price_reseller),
-                             stock=VALUES(stock), status=VALUES(status), note=VALUES(note)");
+                             stock=VALUES(stock), status=VALUES(status), note=VALUES(note),
+                             min_qty=VALUES(min_qty), max_qty=VALUES(max_qty)");
         return mysqli_affected_rows($conn) === 1 ? 'insert' : 'update';
     }
 }

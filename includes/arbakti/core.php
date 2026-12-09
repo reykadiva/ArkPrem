@@ -7,7 +7,7 @@
 
 if (!defined('ARB_LIB_LOADED')) {
     define('ARB_LIB_LOADED', true);
-    define('ARB_SCHEMA_VERSION', '4');
+    define('ARB_SCHEMA_VERSION', '5');
     define('ARB_DEFAULT_BASE', 'https://arbakti.id');
     define('ARB_ROOT', dirname(__DIR__, 2));
     define('ARB_LOG_FILE', ARB_ROOT . '/storage/arbakti.log');
@@ -186,6 +186,9 @@ if (!function_exists('arb_migrate')) {
         ark_add_column('transactions', 'arb_bill', "VARCHAR(80) NULL DEFAULT NULL");
         ark_add_column('transactions', 'paid_at', "DATETIME NULL DEFAULT NULL");
         ark_add_column('transactions', 'supplier_status', "VARCHAR(32) NULL DEFAULT NULL");
+
+        ark_add_column('arbakti_products', 'min_qty', "INT NOT NULL DEFAULT 1");
+        ark_add_column('arbakti_products', 'max_qty', "INT NOT NULL DEFAULT 0");
 
         ark_add_column('services', 'arb_product_id', "INT NULL DEFAULT NULL");
         ark_add_column('services', 'arb_source', "VARCHAR(16) NULL DEFAULT NULL");

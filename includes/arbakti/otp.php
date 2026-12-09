@@ -38,6 +38,9 @@ if (!function_exists('arb_otp_services')) {
             ];
         }
         arb_cache_set($key, $items, 900);
+        if (empty($items)) {
+            return ['ok' => false, 'error' => 'Layanan OTP kosong. Bentuk balasan: ' . arb_shape_hint($r['data']), 'items' => []];
+        }
         return ['ok' => true, 'error' => '', 'items' => $items];
     }
 }
@@ -139,16 +142,12 @@ if (!function_exists('arb_otp_sync')) {
 }
 
 if (!function_exists('arb_otp_pick')) {
-    /**
-     * Ambil satu layanan OTP dari katalog lokal.
-     */
+    /** Ambil satu layanan OTP langsung dari tabel. */
     function arb_otp_pick($productId) {
+        global $conn;
         $productId = (int)$productId;
-        if ($productId <= 0) return null;
-        $rows = arb_products('otp', true);
-        foreach ($rows as $row) {
-            if ((int)$row['id'] === $productId) return $row;
-        }
-        return null;
+        if ($productId <= 0 || !$conn) return null;
+        $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$productId AND source='otp' LIMIT 1");
+        return $q ? mysqli_fetch_assoc($q) : null;
     }
 }

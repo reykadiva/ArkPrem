@@ -20,33 +20,29 @@ if (!arb_ready()) {
     exit;
 }
 
-$serviceId = (int)($_POST['service_id'] ?? 0);
+$productId = (int)($_POST['product_id'] ?? $_POST['service_id'] ?? 0);
 $target = trim((string)($_POST['target'] ?? ''));
 $qty = (int)($_POST['qty'] ?? 0);
-$serviceName = trim((string)($_POST['service_name'] ?? ''));
 
-$back = 'sosmed.php?service=' . $serviceId;
-if ($serviceId <= 0) {
+if ($productId <= 0) {
     header('Location: sosmed.php?err=' . urlencode('Layanan tidak dikenal.'));
     exit;
 }
+
+$back = 'sosmed.php?service=' . $productId;
+$product = arb_sosmed_pick($productId);
+if (!$product) {
+    header('Location: sosmed.php?err=' . urlencode('Layanan tidak tersedia lagi. Muat ulang halaman.'));
+    exit;
+}
+
 if (mb_strlen($target) < 3 || mb_strlen($target) > 180) {
     header('Location: ' . $back . '&err=' . urlencode('Target wajib diisi 3 sampai 180 karakter.'));
     exit;
 }
 
-$list = arb_sosmed_services();
-$service = null;
-foreach ($list['items'] as $item) {
-    if ((int)$item['id'] === $serviceId) { $service = $item; break; }
-}
-if (!$service) {
-    header('Location: sosmed.php?err=' . urlencode('Layanan tidak tersedia lagi. Muat ulang halaman.'));
-    exit;
-}
-
-$min = max(1, (int)$service['min']);
-$max = (int)$service['max'];
+$min = max(1, (int)($product['min_qty'] ?? 1));
+$max = max(0, (int)($product['max_qty'] ?? 0));
 if ($qty < $min) {
     header('Location: ' . $back . '&err=' . urlencode('Jumlah minimal ' . $min . ' unit.'));
     exit;
@@ -56,21 +52,22 @@ if ($max > 0 && $qty > $max) {
     exit;
 }
 
-$sellPer1000 = arb_price_for((float)$service['price']);
-$price = (int)ceil($sellPer1000 * $qty / 1000);
-if ($price < 1) {
-    header('Location: ' . $back . '&err=' . urlencode('Harga layanan belum diatur admin.'));
-    exit;
-}
-
 $role = ark_role();
 $is_reseller = $role === 'reseller';
 $reseller = ark_reseller();
 $web_name = ark_setting('web_name', 'ArkPrem');
 
+$per1000 = $is_reseller ? (float)$product['price_reseller'] : (float)$product['price_buyer'];
+if ($per1000 <= 0) $per1000 = (float)$product['price_buyer'];
+$price = (int)ceil($per1000 * $qty / 1000);
+if ($price < 1) {
+    header('Location: ' . $back . '&err=' . urlencode('Harga layanan belum diatur admin.'));
+    exit;
+}
+
 $trx = 'SMD-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
-$productName = mb_substr(($serviceName !== '' ? $serviceName : $service['name']) . ' · ' . $qty . ' unit', 0, 190);
-$meta = json_encode(['service' => $serviceId]);
+$productName = mb_substr($product['name'] . ' · ' . $qty . ' unit', 0, 190);
+$meta = json_encode(['service' => (int)$product['ext_id']]);
 
 $cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_variant', 'arb_target'];
 $vals = [
@@ -85,7 +82,7 @@ $vals = [
     'automatic',
     $is_reseller ? (string)(int)$reseller['id'] : 'NULL',
     'sosmed',
-    (string)$serviceId,
+    mysqli_real_escape_string($conn, (string)$product['ext_id']),
     mysqli_real_escape_string($conn, $meta),
     mysqli_real_escape_string($conn, mb_substr($target, 0, 96)),
 ];

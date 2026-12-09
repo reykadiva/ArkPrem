@@ -10,16 +10,14 @@
  */
 
 if (!function_exists('arb_sosmed_services')) {
+    /**
+     * Tarik daftar layanan sosmed. Tidak di-cache karena isinya puluhan
+     * ribu baris; katalog toko membaca tabel arbakti_products.
+     */
     function arb_sosmed_services($refresh = false) {
-        $key = 'sosmed_services';
-        if (!$refresh) {
-            $hit = arb_cache_get($key);
-            if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
-        }
         $r = arb_get('/api/v1/sosmed/services');
         if (!$r['ok']) {
-            $cached = arb_cache_get($key, true);
-            return ['ok' => false, 'error' => $r['error'] ?: 'Layanan sosmed tidak terbaca.', 'items' => is_array($cached) ? $cached : []];
+            return ['ok' => false, 'error' => $r['error'] ?: 'Layanan sosmed tidak terbaca.', 'items' => []];
         }
         $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result']);
         $items = [];
@@ -37,7 +35,6 @@ if (!function_exists('arb_sosmed_services')) {
                 'note' => (string)($row['desc'] ?? $row['description'] ?? ''),
             ];
         }
-        arb_cache_set($key, $items, 1800);
         return ['ok' => true, 'error' => '', 'items' => $items];
     }
 }
@@ -60,6 +57,8 @@ if (!function_exists('arb_sosmed_sync')) {
                 'brand' => $item['platform'] !== '' ? $item['platform'] : 'Sosmed',
                 'image' => '',
                 'price' => (float)$item['price'],
+                'min' => (int)$item['min'],
+                'max' => (int)$item['max'],
                 'stock' => 0,
                 'status' => 1,
                 'note' => trim(($item['min'] ? 'min ' . $item['min'] : '') . ($item['max'] ? ' maks ' . $item['max'] : '') . ' ' . $item['note']),
@@ -74,12 +73,12 @@ if (!function_exists('arb_sosmed_sync')) {
 }
 
 if (!function_exists('arb_sosmed_pick')) {
+    /** Ambil satu layanan sosmed langsung dari tabel, tanpa batas daftar. */
     function arb_sosmed_pick($productId) {
+        global $conn;
         $productId = (int)$productId;
-        if ($productId <= 0) return null;
-        foreach (arb_products('sosmed', true) as $row) {
-            if ((int)$row['id'] === $productId) return $row;
-        }
-        return null;
+        if ($productId <= 0 || !$conn) return null;
+        $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$productId AND source='sosmed' LIMIT 1");
+        return $q ? mysqli_fetch_assoc($q) : null;
     }
 }
