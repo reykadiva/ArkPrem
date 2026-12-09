@@ -236,7 +236,7 @@ if(!$d) {
        . '<body style="background:#121212;color:#F4F4F0;font-family:system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center">'
        . '<div><h1 style="font-size:20px;margin:0 0 8px">Invoice tidak ditemukan</h1>'
        . '<p style="font-size:13px;color:#A1A1AA;margin:0 0 16px">Link invoice tidak valid untuk sesi ini. Jika kamu reseller, login dulu lalu buka link dari riwayat order.</p>'
-       . '<a href="katalog.php" style="color:#0E9594;font-weight:700;text-decoration:none">Kembali ke katalog</a></div></body></html>';
+       . '<a href="appspremium.php" style="color:#0E9594;font-weight:700;text-decoration:none">Kembali ke katalog</a></div></body></html>';
     exit;
 }
 
@@ -437,7 +437,7 @@ if($status == 'WAITING') {
 
                     <div class="flex flex-col gap-2.5">
                         <?php if($is_completed): ?>
-                            <a href="katalog.php" class="w-full py-3 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
+                            <a href="appspremium.php" class="w-full py-3 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
                                 Belanja Produk Lainnya
                             </a>
                             <?php if(!$is_buyer_order): ?>
@@ -656,10 +656,9 @@ if($status == 'WAITING') {
                 </div>
             </div>
 
-            <!-- Copyright & Mandatory Original Author Attribution -->
+            <!-- Copyright -->
             <div class="border-t border-gray-100 dark:border-darkSlate-border pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-[11px] text-gray-500 dark:text-[#A1A1AA] font-medium text-left sm:text-center">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-                <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
             </div>
         </footer>
     </div>

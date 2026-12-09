@@ -419,7 +419,6 @@ $compare_ready = count(array_filter($compare, fn($r) => $r['ready']));
     <footer class="border-t border-[#323236] py-5">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-gray-500 font-medium">
             <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-            <span>Original Script Engine by <strong class="text-white">MARSHEP OLLO</strong> &copy; 2026</span>
         </div>
     </footer>
 

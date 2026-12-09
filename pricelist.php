@@ -192,7 +192,7 @@ usort($product_list, function($a, $b) {
 
             <!-- Navigation Links -->
             <div class="flex items-center gap-2 sm:gap-3">
-                <a href="katalog.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none">
+                <a href="appspremium.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none">
                     <i class="fa-solid fa-store text-xs"></i>
                     <span>Katalog</span>
                 </a>
@@ -552,11 +552,10 @@ usort($product_list, function($a, $b) {
             </div>
         </div>
 
-        <!-- Copyright & Mandatory Original Author Attribution -->
+        <!-- Copyright -->
         <div class="border-t border-[#323236] py-4 text-[11px] text-[#A1A1AA] font-medium">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-left sm:text-center">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-                <span>Original Script Engine by <strong class="text-white">MARSHEP OLLO</strong> &copy; 2026</span>
             </div>
         </div>
     </footer>

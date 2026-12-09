@@ -266,7 +266,7 @@ uasort($library, function($a, $b) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Katalog Akun Premium - <?= htmlspecialchars($web_name) ?></title>
+    <title>Apps Premium - <?= htmlspecialchars($web_name) ?></title>
     
     <meta name="description" content="Katalog akun premium <?= htmlspecialchars($web_name) ?>: langganan aplikasi digital, harga buyer dan reseller, proses otomatis 24 jam.">
     <meta name="keywords" content="beli akun premium, netflix murah, spotify premium, canva pro, youtube premium, akun digital murah, arkprem">

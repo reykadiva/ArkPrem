@@ -200,7 +200,6 @@ $wa_link = ark_wa_link("Halo Admin " . $web_name . ", saya butuh bantuan akun re
     <footer class="py-6 text-center text-[11px] text-gray-500 font-medium border-t border-[#1B1B1E] px-4">
         <div class="max-w-md mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5">
             <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-            <span>Original Script Engine by <strong class="text-white">MARSHEP OLLO</strong> &copy; 2026</span>
         </div>
     </footer>
 

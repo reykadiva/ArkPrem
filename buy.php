@@ -329,11 +329,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             </div>
         </div>
 
-        <!-- Copyright & Mandatory Original Author Attribution -->
+        <!-- Copyright -->
         <div class="border-t border-gray-100 dark:border-darkSlate-border py-4 text-[11px] text-gray-500 dark:text-[#A1A1AA] font-medium">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-left sm:text-center">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-                <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
             </div>
         </div>
     </footer>

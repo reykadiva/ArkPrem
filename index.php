@@ -8,7 +8,7 @@
  * @license     : STRICT ATTRIBUTION (Wajib Cantumkan Credit)
  * ====================================================================
  * Halaman utama: pemilih kategori layanan ArkPrem.
- * Katalog akun premium ada di katalog.php.
+ * Katalog akun premium ada di appspremium.php.
  */
 require 'config.php';
 require 'core.php';
@@ -51,7 +51,7 @@ $services = [
         'desc' => 'Langganan aplikasi hiburan dan produktivitas siap pakai, harga buyer dan reseller terpisah.',
         'icon' => '<svg ' . $icon_attr . '><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>',
         'live' => true,
-        'href' => 'katalog.php',
+        'href' => 'appspremium.php',
         'cta'  => 'Buka katalog',
     ],
     [
@@ -281,7 +281,7 @@ foreach ($services as $svc) {
                 <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-deepTeal/10 border border-deepTeal/30 text-deepTeal text-[11px] font-bold">
                     <?= htmlspecialchars($current_reseller['username']) ?>
                 </span>
-                <a href="katalog.php"
+                <a href="appspremium.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
                     <i class="fa-solid fa-store text-xs" aria-hidden="true"></i>
                     <span class="hidden sm:inline">Katalog</span>
@@ -416,7 +416,7 @@ foreach ($services as $svc) {
                     <h4 class="text-xs font-extrabold uppercase tracking-widest text-white mb-3 sm:mb-4">LAYANAN</h4>
                     <ul class="space-y-2.5 text-xs font-semibold text-gray-300">
                         <li>
-                            <a href="katalog.php" class="hover:text-white transition-colors flex items-center gap-2 text-left">
+                            <a href="appspremium.php" class="hover:text-white transition-colors flex items-center gap-2 text-left">
                                 <i class="fa-solid fa-chevron-right text-[10px] text-white shrink-0" aria-hidden="true"></i>
                                 <span>Katalog Akun Premium</span>
                             </a>
@@ -468,7 +468,6 @@ foreach ($services as $svc) {
         <div class="border-t border-[#323236] py-4 text-[11px] text-[#A1A1AA] font-medium">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-left sm:text-center">
                 <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-                <span>Original Script Engine by <strong class="text-white">MARSHEP OLLO</strong> &copy; 2026</span>
             </div>
         </div>
     </footer>
