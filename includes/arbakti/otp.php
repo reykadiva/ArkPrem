@@ -5,9 +5,23 @@
  * ====================================================================
  * Katalog layanan disimpan di arbakti_products sumber 'otp'.
  * Daftar negara dan operator di-cache di arbakti_cache.
+ * Jalur endpoint bisa diubah lewat setting arbakti_otp_path_<jenis>.
  * ====================================================================
  */
 
+if (!function_exists('arb_otp_path')) {
+    function arb_otp_path($kind) {
+        $defaults = [
+            'services' => '/api/v1/otp/services',
+            'countries' => '/api/v1/otp/countries',
+            'operators' => '/api/v1/otp/operators',
+            'order' => '/api/v1/otp/order',
+        ];
+        $default = $defaults[$kind] ?? ('/api/v1/otp/' . $kind);
+        $saved = trim((string)ark_setting('arbakti_otp_path_' . $kind, ''));
+        return $saved !== '' ? $saved : $default;
+    }
+}
 if (!function_exists('arb_otp_services')) {
     /**
      * Tarik layanan OTP dari Arbakti. $refresh memaksa lewat cache.
@@ -18,29 +32,46 @@ if (!function_exists('arb_otp_services')) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
         }
-        $r = arb_get('/api/v1/otp/services');
-        if (!$r['ok']) {
-            $cached = arb_cache_get($key, true);
-            return ['ok' => false, 'error' => $r['error'] ?: 'Layanan OTP tidak terbaca.', 'items' => is_array($cached) ? $cached : []];
+
+        $paths = [arb_otp_path('services')];
+        foreach (['/api/v1/otp/service', '/api/v1/otp/products', '/api/v1/otp/list'] as $alt) {
+            if (!in_array($alt, $paths, true)) $paths[] = $alt;
         }
-        $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result']);
+
         $items = [];
-        foreach ($rows as $row) {
-            if (!is_array($row)) continue;
-            $id = (int)($row['id'] ?? $row['service_id'] ?? 0);
-            if ($id <= 0) continue;
-            $items[] = [
-                'id' => $id,
-                'name' => (string)($row['name'] ?? $row['service'] ?? ('Layanan ' . $id)),
-                'price' => (int)($row['price'] ?? $row['price_seller'] ?? 0),
-                'stock' => (int)($row['stock'] ?? 0),
-                'note' => (string)($row['desc'] ?? $row['description'] ?? ''),
-            ];
+        $tried = [];
+        $hint = '';
+        foreach ($paths as $path) {
+            $r = arb_get($path);
+            if (!$r['ok']) {
+                $tried[] = $path . ' (' . $r['error'] . ')';
+                continue;
+            }
+            $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result']);
+            foreach ($rows as $row) {
+                if (!is_array($row)) continue;
+                $id = (int)($row['id'] ?? $row['service_id'] ?? 0);
+                if ($id <= 0) continue;
+                $items[] = [
+                    'id' => $id,
+                    'name' => (string)($row['name'] ?? $row['service'] ?? ('Layanan ' . $id)),
+                    'price' => (int)($row['price'] ?? $row['price_seller'] ?? 0),
+                    'stock' => (int)($row['stock'] ?? 0),
+                    'note' => (string)($row['desc'] ?? $row['description'] ?? ''),
+                ];
+            }
+            if (!empty($items)) {
+                ark_save_setting('arbakti_otp_path_services', $path);
+                break;
+            }
+            $tried[] = $path . ' (kosong: ' . arb_shape_hint($r['data']) . ')';
+            $hint = arb_shape_hint($r['data']);
+        }
+
+        if (empty($items)) {
+            return ['ok' => false, 'error' => mb_substr('Layanan OTP kosong. Dicoba: ' . implode('; ', $tried), 0, 250), 'items' => []];
         }
         arb_cache_set($key, $items, 900);
-        if (empty($items)) {
-            return ['ok' => false, 'error' => 'Layanan OTP kosong. Bentuk balasan: ' . arb_shape_hint($r['data']), 'items' => []];
-        }
         return ['ok' => true, 'error' => '', 'items' => $items];
     }
 }
@@ -53,7 +84,7 @@ if (!function_exists('arb_otp_countries')) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
         }
-        $r = arb_get('/api/v1/otp/countries', ['service_id' => $serviceId]);
+        $r = arb_get(arb_otp_path('countries'), ['service_id' => $serviceId]);
         if (!$r['ok']) {
             return ['ok' => false, 'error' => $r['error'] ?: 'Daftar negara tidak terbaca.', 'items' => []];
         }
@@ -84,7 +115,7 @@ if (!function_exists('arb_otp_operators')) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
         }
-        $r = arb_get('/api/v1/otp/operators', ['service_id' => $serviceId, 'number_id' => $numberId]);
+        $r = arb_get(arb_otp_path('operators'), ['service_id' => $serviceId, 'number_id' => $numberId]);
         if (!$r['ok']) {
             return ['ok' => false, 'error' => $r['error'] ?: 'Daftar operator tidak terbaca.', 'items' => []];
         }

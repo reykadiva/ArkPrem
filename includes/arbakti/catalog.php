@@ -23,8 +23,16 @@ if (!function_exists('arb_rows_from')) {
             foreach ($keys as $k) {
                 if (isset($node[$k]) && is_array($node[$k])) { $next = $node[$k]; break; }
             }
-            if ($next === null) return [];
+            if ($next === null) break;
             $node = $next;
+        }
+        if (!is_array($list)) {
+            // kunci berupa peta id => ambil nilainya
+            if (is_array($node) && !empty($node)) {
+                $allArrays = true;
+                foreach ($node as $v) { if (!is_array($v)) { $allArrays = false; break; } }
+                if ($allArrays) $list = array_values($node);
+            }
         }
         if (!is_array($list)) return [];
 
