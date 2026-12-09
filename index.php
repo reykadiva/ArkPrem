@@ -40,16 +40,16 @@ $join_wa_link = ark_wa_link(ark_wa_fill(
 
 // ============================================================
 // DAFTAR KATEGORI LAYANAN
-// Ikon ditulis langsung supaya tidak bergantung pada font ikon.
+// Tiap kartu memakai poster (lapisan bawah) dan potongan subjek
+// (lapisan atas) yang di-zoom saat hover. Kedua gambar sebangun
+// supaya subjek menempel persis di atas poster ketika diam.
 // ============================================================
-$icon_attr = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-
 $services = [
     [
         'code' => '01',
         'name' => 'Akun Premium',
         'desc' => 'Langganan aplikasi hiburan dan produktivitas siap pakai, harga buyer dan reseller terpisah.',
-        'icon' => '<svg ' . $icon_attr . '><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>',
+        'art'  => 'assets/services/apps-premium.webp',
         'live' => true,
         'href' => 'appspremium.php',
         'cta'  => 'Buka katalog',
@@ -58,7 +58,7 @@ $services = [
         'code' => '02',
         'name' => 'Top Up Game',
         'desc' => 'Diamond, UC, dan voucher game diproses otomatis setelah pembayaran terverifikasi.',
-        'icon' => '<svg ' . $icon_attr . '><rect x="3" y="7" width="18" height="10" rx="4"/><path d="M7.5 10v4M5.5 12h4"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13" r="1"/></svg>',
+        'art'  => 'assets/services/topup-game.webp',
         'live' => false,
         'href' => '',
         'cta'  => 'Dalam pengembangan',
@@ -67,7 +67,7 @@ $services = [
         'code' => '03',
         'name' => 'Nomor Kosong',
         'desc' => 'Nomor WhatsApp dan Telegram baru, siap dipakai untuk akun cadangan atau verifikasi.',
-        'icon' => '<svg ' . $icon_attr . '><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>',
+        'art'  => 'assets/services/nomor-kosong.webp',
         'live' => false,
         'href' => '',
         'cta'  => 'Dalam pengembangan',
@@ -76,7 +76,7 @@ $services = [
         'code' => '04',
         'name' => 'Bot WA & Telegram',
         'desc' => 'Bot pesan otomatis untuk jualan, CS, dan notifikasi order di WhatsApp atau Telegram.',
-        'icon' => '<svg ' . $icon_attr . '><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9.5 16.5h5"/></svg>',
+        'art'  => 'assets/services/bot-wa.webp',
         'live' => true,
         'href' => 'botwa.php',
         'cta'  => 'Lihat produk',
@@ -85,7 +85,7 @@ $services = [
         'code' => '05',
         'name' => 'Sosmed Booster',
         'desc' => 'Followers, likes, views, dan komentar untuk akun sosial media kamu atau klien.',
-        'icon' => '<svg ' . $icon_attr . '><path d="M4 17l5-5 3 3 7-7"/><path d="M14 8h6v6"/></svg>',
+        'art'  => 'assets/services/sosmed-booster.webp',
         'live' => false,
         'href' => '',
         'cta'  => 'Dalam pengembangan',
@@ -158,72 +158,95 @@ foreach ($services as $svc) {
             border: 1px solid #323236;
             border-radius: 18px;
             overflow: hidden;
-            transition: border-color .18s ease, transform .18s ease;
+            transition: border-color .25s ease, transform .25s ease;
         }
-        a.svc-tile:hover { border-color: #0E9594; transform: translateY(-2px); }
+        a.svc-tile:hover { border-color: #0E9594; transform: translateY(-3px); }
         a.svc-tile:focus-visible { outline: 2px solid #0E9594; outline-offset: 2px; }
+
         .svc-art {
             position: relative;
-            height: 7rem;
+            aspect-ratio: 3 / 4;
             background: #151517;
             border-bottom: 1px solid #323236;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            overflow: hidden;
         }
-        @media (min-width: 640px) { .svc-art { height: 9rem; } }
-        .svc-art::after {
-            content: attr(data-code);
+        .svc-art img {
             position: absolute;
-            right: .7rem;
-            bottom: .2rem;
-            font-size: 3.5rem;
-            line-height: 1;
-            font-weight: 800;
-            letter-spacing: -.05em;
-            color: #242428;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: 50% 42%;
+            z-index: 1;
+        }
+        /* Lapisan subjek: hanya diunduh dan diaktifkan pada perangkat ber-hover.
+           Posternya 3:4 sama seperti kanvas, jadi subjek menempel persis saat diam. */
+        @media (hover: hover) and (pointer: fine) {
+            a.svc-tile .svc-art::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                z-index: 2;
+                background-image: var(--subject);
+                background-size: cover;
+                background-position: 50% 42%;
+                opacity: 1;
+                transform: scale(1);
+                transform-origin: 50% 58%;
+                transition: transform .65s cubic-bezier(.22, .61, .36, 1);
+                will-change: transform;
+                pointer-events: none;
+            }
+            a.svc-tile:hover .svc-art::before,
+            a.svc-tile:focus-visible .svc-art::before {
+                transform: scale(1.08);
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            a.svc-tile .svc-art::before { transition: none; }
+            a.svc-tile:hover .svc-art::before { transform: none; }
+        }
+        /* bayangan bawah supaya tepi poster menyatu dengan badan kartu */
+        .svc-art::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0 0;
+            height: 42%;
+            z-index: 3;
+            background: linear-gradient(to top, rgba(18, 18, 18, .82), rgba(18, 18, 18, 0));
             pointer-events: none;
-            user-select: none;
         }
-        .svc-icon {
-            position: relative;
-            width: 3.5rem;
-            height: 3.5rem;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(14, 149, 148, .12);
-            border: 1px solid rgba(14, 149, 148, .45);
-            color: #5EEAD4;
-            transition: background-color .18s ease;
-        }
-        .svc-icon svg { width: 1.6rem; height: 1.6rem; }
-        a.svc-tile:hover .svc-icon { background: rgba(14, 149, 148, .22); }
-        .svc-tile--soon .svc-icon {
-            background: #1B1B1E;
-            border-color: #3F3F46;
-            color: #A1A1AA;
-        }
-        .svc-tile--soon .svc-art::after { color: #1F1F22; }
+        .svc-tile--soon .svc-art img { filter: brightness(.72) saturate(.88); }
         .svc-chip {
             position: absolute;
             top: .6rem;
             left: .6rem;
+            z-index: 4;
             padding: 2px 7px;
             border-radius: 6px;
             font-size: 10.5px;
             font-weight: 800;
             letter-spacing: .05em;
             text-transform: uppercase;
-            background: #27272A;
+            background: rgba(18, 18, 18, .72);
             color: #C7C7CE;
             border: 1px solid #3F3F46;
+            backdrop-filter: blur(6px);
         }
         .svc-chip--live {
-            background: rgba(14, 149, 148, .14);
+            background: rgba(14, 149, 148, .22);
             color: #5EEAD4;
-            border-color: #115E59;
+            border-color: rgba(17, 94, 89, .9);
+        }
+        .svc-num {
+            position: absolute;
+            right: .7rem;
+            bottom: .5rem;
+            z-index: 4;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: .12em;
+            color: rgba(255, 255, 255, .68);
         }
         .svc-body {
             padding: .85rem .9rem 1rem;
@@ -346,14 +369,16 @@ foreach ($services as $svc) {
 
             <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
                 <?php foreach ($services as $svc): ?>
+                <?php $subject = preg_replace('/\.webp$/', '-subject.webp', $svc['art']); ?>
                 <?php if (!empty($svc['live'])): ?>
                 <a href="<?= htmlspecialchars($svc['href']) ?>" class="svc-tile group">
                 <?php else: ?>
                 <div class="svc-tile svc-tile--soon">
                 <?php endif; ?>
-                    <div class="svc-art" data-code="<?= $svc['code'] ?>">
+                    <div class="svc-art"<?php if (!empty($svc['live'])): ?> style="--subject:url('<?= htmlspecialchars($subject) ?>')"<?php endif; ?>>
+                        <img src="<?= htmlspecialchars($svc['art']) ?>" alt="" width="520" height="693" loading="lazy" decoding="async">
                         <span class="svc-chip<?= !empty($svc['live']) ? ' svc-chip--live' : '' ?>"><?= !empty($svc['live']) ? 'Tersedia' : 'Segera' ?></span>
-                        <span class="svc-icon"><?= $svc['icon'] ?></span>
+                        <span class="svc-num"><?= $svc['code'] ?></span>
                     </div>
                     <div class="svc-body">
                         <h3 class="svc-name"><?= htmlspecialchars($svc['name']) ?></h3>
