@@ -43,6 +43,7 @@ if (!function_exists('arb_sosmed_sync')) {
     function arb_sosmed_sync() {
         $res = arb_sosmed_services(true);
         if (empty($res['ok'])) {
+            arb_sync_log('sosmed', 0, 0, 0, false, $res['error']);
             return ['ok' => false, 'error' => $res['error'], 'total' => 0, 'inserted' => 0, 'updated' => 0];
         }
         $c = arb_cfg();

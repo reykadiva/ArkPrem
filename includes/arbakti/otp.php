@@ -114,6 +114,7 @@ if (!function_exists('arb_otp_sync')) {
     function arb_otp_sync() {
         $res = arb_otp_services(true);
         if (empty($res['ok'])) {
+            arb_sync_log('otp', 0, 0, 0, false, $res['error']);
             return ['ok' => false, 'error' => $res['error'], 'total' => 0, 'inserted' => 0, 'updated' => 0];
         }
         $c = arb_cfg();
