@@ -192,7 +192,7 @@ usort($product_list, function($a, $b) {
 
             <!-- Navigation Links -->
             <div class="flex items-center gap-2 sm:gap-3">
-                <a href="index.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none">
+                <a href="katalog.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none">
                     <i class="fa-solid fa-store text-xs"></i>
                     <span>Katalog</span>
                 </a>

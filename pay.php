@@ -236,7 +236,7 @@ if(!$d) {
        . '<body style="background:#121212;color:#F4F4F0;font-family:system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center">'
        . '<div><h1 style="font-size:20px;margin:0 0 8px">Invoice tidak ditemukan</h1>'
        . '<p style="font-size:13px;color:#A1A1AA;margin:0 0 16px">Link invoice tidak valid untuk sesi ini. Jika kamu reseller, login dulu lalu buka link dari riwayat order.</p>'
-       . '<a href="index.php" style="color:#0E9594;font-weight:700;text-decoration:none">Kembali ke katalog</a></div></body></html>';
+       . '<a href="katalog.php" style="color:#0E9594;font-weight:700;text-decoration:none">Kembali ke katalog</a></div></body></html>';
     exit;
 }
 
@@ -437,7 +437,7 @@ if($status == 'WAITING') {
 
                     <div class="flex flex-col gap-2.5">
                         <?php if($is_completed): ?>
-                            <a href="index.php" class="w-full py-3 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
+                            <a href="katalog.php" class="w-full py-3 rounded-lg bg-deepTeal hover:bg-deepTeal-hover dark:bg-white dark:hover:bg-gray-100 text-white dark:text-[#121212] text-xs font-bold transition-all shadow-sm">
                                 Belanja Produk Lainnya
                             </a>
                             <?php if(!$is_buyer_order): ?>
