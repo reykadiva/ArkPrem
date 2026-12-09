@@ -63,6 +63,8 @@ jobs:
             --exclude-glob storage/logs/ \
             --exclude-glob storage/logs/** \
             ./ /
+          # mirror tidak menghapus berkas di server, jadi berkas usang dibersihkan manual
+          rm -f premium-arb.php premium-order.php
           quit
           EOF
 
