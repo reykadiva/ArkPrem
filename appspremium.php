@@ -170,86 +170,6 @@ if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['product
     unset($brand);
 }
 
-// ============================================================
-// 3. KATALOG MANUAL ORDER (dikelola admin, tidak disentuh sinkronisasi Premku)
-// ============================================================
-foreach (ark_manual_catalog() as $mp) {
-    $manual_id = (int)$mp['id'];
-    $manual_name = trim((string)$mp['name']);
-    if ($manual_name === '') continue;
-    $manual_stock = max(0, (int)($mp['stock'] ?? 0));
-    $manual_description = trim((string)($mp['description'] ?? ''));
-    $manual_images = array_values(array_map(function ($img) { return $img['file_path']; }, $mp['images'] ?? []));
-    $manual_cover = $manual_images[0] ?? 'logo_kit/masters/arkprem-symbol.svg';
-
-    $variants = [];
-    $min_price = null;
-    foreach (($mp['packages'] ?? []) as $pkg) {
-        $pkg_name = trim((string)$pkg['name']);
-        if ($pkg_name === '') $pkg_name = $manual_name;
-        $pkg_price = (float)ark_variant_price([
-            'price' => 0,
-            'price_reseller' => $pkg['price_reseller'] ?? 0,
-            'price_buyer' => $pkg['price_buyer'] ?? 0,
-            'price_jual' => 0,
-            'order_type' => 'manual',
-        ], $role);
-        if ($pkg_price <= 0) continue;
-
-        $variants[] = [
-            'id' => (int)$pkg['id'],
-            'name' => $pkg_name,
-            'description' => 'Proses manual via WhatsApp admin.',
-            'price_jual' => $pkg_price,
-            'stock' => $manual_stock,
-            'status' => $manual_stock > 0 ? 'available' : 'unavailable',
-            'is_ready' => $manual_stock > 0,
-            'order_type' => 'manual',
-            'product_name' => $manual_name,
-            'package_name' => $pkg_name,
-            'product_description' => $manual_description,
-            'images' => $manual_images,
-        ];
-        if ($min_price === null || $pkg_price < $min_price) $min_price = $pkg_price;
-    }
-
-    if (empty($variants)) {
-        $fallback_price = (float)ark_variant_price([
-            'price' => (float)($mp['price_modal'] ?? 0),
-            'price_reseller' => $mp['price_reseller'] ?? 0,
-            'price_buyer' => $mp['price_buyer'] ?? 0,
-            'price_jual' => $mp['price_jual'] ?? 0,
-            'order_type' => 'manual',
-        ], $role);
-        $variants[] = [
-            'id' => $manual_id,
-            'name' => $manual_name,
-            'description' => 'Proses manual via WhatsApp admin.',
-            'price_jual' => $fallback_price,
-            'stock' => $manual_stock,
-            'status' => $manual_stock > 0 ? 'available' : 'unavailable',
-            'is_ready' => $manual_stock > 0,
-            'order_type' => 'manual',
-            'product_name' => $manual_name,
-            'package_name' => '',
-            'product_description' => $manual_description,
-            'images' => $manual_images,
-        ];
-        $min_price = $fallback_price;
-    }
-
-    $library['manual-' . $manual_id] = [
-        'brand_name' => $manual_name,
-        'order_type' => 'manual',
-        'image' => $manual_cover,
-        'images' => $manual_images,
-        'description' => $manual_description,
-        'min_price' => (float)$min_price,
-        'total_stock' => $manual_stock,
-        'has_ready_stock' => $manual_stock > 0,
-        'products' => $variants,
-    ];
-}
 
 // Urutkan katalog: stok ready dulu, lalu nama layanan
 uasort($library, function($a, $b) {
@@ -401,7 +321,7 @@ uasort($library, function($a, $b) {
                 <a href="join.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-poppyCoral hover:bg-poppyCoral-hover text-white text-xs font-bold transition-colors focus:outline-none">
                     <i class="fa-solid fa-store text-xs"></i>
-                    <span>Join Reseller</span>
+                    <span class="hidden min-[380px]:inline">Join Reseller</span><span class="min-[380px]:hidden">Join</span>
                 </a>
                 <a href="login.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
@@ -494,60 +414,11 @@ uasort($library, function($a, $b) {
         <!-- Catalog Container -->
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             
-            <!-- Category Tabs -->
-            <?php
-            $count_all = count($library);
-            $count_auto = count(array_filter($library, fn($b) => ($b['order_type'] ?? 'automatic') === 'automatic'));
-            $count_manual = $count_all - $count_auto;
-            ?>
-            <div class="flex gap-2 py-3 border-b border-[#323236] mb-5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible" role="tablist" aria-label="Kategori produk">
-                <button type="button" onclick="filterOrder('all')" data-order="all" role="tab" aria-selected="true"
-                        class="order-btn active shrink-0 px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white">
-                    Semua Produk <span class="opacity-70">(<?= $count_all ?>)</span>
-                </button>
-                <button type="button" onclick="filterOrder('automatic')" data-order="automatic" role="tab" aria-selected="false"
-                        class="order-btn shrink-0 px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
-                    Automatic Order <span class="opacity-70">(<?= $count_auto ?>)</span>
-                </button>
-                <button type="button" onclick="filterOrder('manual')" data-order="manual" role="tab" aria-selected="false"
-                        class="order-btn shrink-0 px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white">
-                    Manual Order <span class="opacity-70">(<?= $count_manual ?>)</span>
-                </button>
-            </div>
-
-            <!-- Info Alur Order -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-6">
-                <div class="bg-[#1B1B1E] border border-[#34343A] rounded-xl p-4 flex gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-deepTeal/15 text-deepTeal flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-bolt text-sm"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <h2 class="text-xs font-extrabold text-white uppercase tracking-wide mb-1">Automatic Order</h2>
-                        <p class="text-[11px] text-[#A1A1AA] leading-relaxed">
-                            Bisa dibeli langsung kapan saja, 24 jam. Setelah pembayaran QRIS terverifikasi, detail akun
-                            otomatis tampil di halaman invoice.
-                        </p>
-                    </div>
-                </div>
-                <div class="bg-[#1B1B1E] border border-[#34343A] rounded-xl p-4 flex gap-3">
-                    <div class="w-9 h-9 rounded-lg bg-poppyCoral/15 text-poppyCoral flex items-center justify-center shrink-0">
-                        <i class="fa-brands fa-whatsapp text-base"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <h2 class="text-xs font-extrabold text-white uppercase tracking-wide mb-1">Manual Order</h2>
-                        <p class="text-[11px] text-[#A1A1AA] leading-relaxed">
-                            Dipesan dengan mengarahkan kamu langsung ke WhatsApp Admin. Produk, paket, dan harga
-                            otomatis tercantum di pesan.
-                        </p>
-                    </div>
-                </div>
-            </div>
 
             <!-- Product Grid -->
             <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">
                 <?php foreach($library as $key => $brand):
                     $is_ready = !empty($brand['has_ready_stock']);
-                    $is_manual = ($brand['order_type'] ?? 'automatic') === 'manual';
                     $jsonItems = htmlspecialchars(json_encode($brand['products']), ENT_QUOTES, 'UTF-8');
                     $variantNames = implode(' ', array_column($brand['products'], 'name'));
                     $searchKeywords = htmlspecialchars(strtolower($brand['brand_name'] . ' ' . $variantNames), ENT_QUOTES, 'UTF-8');
@@ -560,23 +431,21 @@ uasort($library, function($a, $b) {
                 <a href="#productModal" onclick="openProductModal('<?= htmlspecialchars($brand['brand_name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($brand['image'], ENT_QUOTES) ?>', <?= $jsonItems ?>); return false;"
                    class="<?= $card_class ?>"
                    aria-haspopup="dialog"
-                   data-order="<?= $is_manual ? 'manual' : 'automatic' ?>"
                    data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
                    data-keywords="<?= $searchKeywords ?>">
                 <?php else: ?>
                 <div class="<?= $card_class ?>"
                      aria-disabled="true"
-                     data-order="<?= $is_manual ? 'manual' : 'automatic' ?>"
                      data-name="<?= htmlspecialchars(strtolower($brand['brand_name']), ENT_QUOTES, 'UTF-8') ?>"
                      data-keywords="<?= $searchKeywords ?>">
                 <?php endif; ?>
                     <div class="bg-darkSlate-card border border-[#34343A] rounded-2xl overflow-hidden <?= $is_ready ? 'group-hover:border-deepTeal/70' : '' ?> transition-colors duration-150 flex flex-col h-full">
                         
                         <!-- Thumbnail Area -->
-                        <div class="py-5 sm:py-6 px-4 flex items-center justify-center relative bg-[#151517] border-b border-[#34343A]">
+                        <div class="pt-10 pb-4 px-3 sm:py-6 sm:px-4 flex items-center justify-center relative bg-[#151517] border-b border-[#34343A]">
                             <img src="<?= htmlspecialchars($brand['image'] ?: $fallback_img) ?>" alt="<?= htmlspecialchars($brand['brand_name']) ?>" width="96" height="96" loading="lazy"
                                  onerror="this.onerror=null;this.src='<?= htmlspecialchars($fallback_img, ENT_QUOTES) ?>';"
-                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl <?= $is_manual ? 'object-contain bg-[#121212]' : 'object-cover' ?> <?= $is_ready ? 'group-hover:scale-105' : 'grayscale-[35%]' ?> transition-transform duration-200">
+                                 class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover <?= $is_ready ? 'group-hover:scale-105' : 'grayscale-[35%]' ?> transition-transform duration-200">
                             
                             <!-- Stock Status -->
                             <?php if($is_ready): ?>
@@ -589,15 +458,9 @@ uasort($library, function($a, $b) {
                             </span>
                             <?php endif; ?>
 
-                            <?php if($is_manual): ?>
-                            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-poppyCoral/15 text-[#FFB1A0] border border-poppyCoral/30">
-                                Manual
-                            </span>
-                            <?php else: ?>
                             <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[9px] font-bold bg-[#27272A] text-gray-300 border border-[#34343A]">
                                 <?= count($brand['products']) ?> Paket
                             </span>
-                            <?php endif; ?>
                         </div>
                         
                         <!-- Details Area -->
@@ -606,15 +469,9 @@ uasort($library, function($a, $b) {
                                 <h3 class="font-bold text-xs sm:text-sm text-white truncate" title="<?= htmlspecialchars($brand['brand_name']) ?>">
                                     <?= htmlspecialchars($brand['brand_name']) ?>
                                 </h3>
-                                <?php if($is_manual && trim((string)($brand['description'] ?? '')) !== ''): ?>
-                                <p class="text-[10px] text-[#A1A1AA] mt-0.5 leading-snug truncate" title="<?= htmlspecialchars($brand['description']) ?>">
-                                    <?= htmlspecialchars($brand['description']) ?>
-                                </p>
-                                <?php else: ?>
                                 <div class="text-[10px] text-[#A1A1AA] mt-0.5 font-medium">
-                                    <?= $is_manual ? 'Order via WhatsApp' : ($is_ready ? 'Mulai dari' : 'Harga mulai') ?>
+                                    <?= $is_ready ? 'Mulai dari' : 'Harga mulai' ?>
                                 </div>
-                                <?php endif; ?>
                             </div>
                             
                             <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#34343A]">
@@ -623,12 +480,8 @@ uasort($library, function($a, $b) {
                                 </span>
                                 <?php if($is_ready): ?>
                                 <span class="h-7 px-2.5 rounded-lg bg-white/10 text-white group-hover:bg-deepTeal group-hover:text-white transition-colors flex items-center gap-1 text-[11px] font-bold shrink-0">
-                                    <span><?= $is_manual ? 'Order' : 'Beli' ?></span>
-                                    <?php if($is_manual): ?>
-                                    <i class="fa-brands fa-whatsapp text-[11px]"></i>
-                                    <?php else: ?>
+                                    <span>Beli</span>
                                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                                    <?php endif; ?>
                                 </span>
                                 <?php else: ?>
                                 <span class="h-7 px-2 rounded-lg bg-[#27272A] text-gray-400 border border-[#34343A] text-[10px] font-bold flex items-center gap-1 shrink-0">
@@ -640,9 +493,7 @@ uasort($library, function($a, $b) {
                         </div>
 
                     </div>
-                <?php if($is_manual && $is_ready): ?>
-                </a>
-                <?php elseif($is_ready): ?>
+                <?php if($is_ready): ?>
                 </a>
                 <?php else: ?>
                 </div>
@@ -748,29 +599,9 @@ uasort($library, function($a, $b) {
                 </div>
 
                 <!-- Modal Body (Form) -->
-                <div class="p-5 sm:p-6 overflow-y-auto no-scrollbar flex-1">
-                    <form id="buyForm" action="buy.php" method="POST">
+                <form id="buyForm" action="buy.php" method="POST" class="flex flex-col min-h-0 flex-1">
+                    <div class="p-5 sm:p-6 overflow-y-auto no-scrollbar flex-1">
 
-                        <!-- Galeri produk manual -->
-                        <div id="manualGallery" class="hidden mb-5">
-                            <div class="relative rounded-xl overflow-hidden border border-[#34343A] bg-[#151517]">
-                                <img id="galleryMain" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Pratinjau produk" width="640" height="360" onclick="openLightbox()"
-                                     tabindex="0" role="button" aria-label="Perbesar foto produk"
-                                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox();}"
-                                     class="w-full h-52 sm:h-64 object-contain cursor-zoom-in">
-                                <button type="button" id="galleryPrev" onclick="galleryStep(-1)" aria-label="Foto sebelumnya"
-                                        class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center">
-                                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                                </button>
-                                <button type="button" id="galleryNext" onclick="galleryStep(1)" aria-label="Foto berikutnya"
-                                        class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center">
-                                    <i class="fa-solid fa-chevron-right text-xs"></i>
-                                </button>
-                                <span id="galleryCounter" class="hidden absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-bold">1 / 1</span>
-                            </div>
-                            <p id="manualDescription" class="hidden text-[11px] text-[#A1A1AA] leading-relaxed mt-3 whitespace-pre-line"></p>
-                        </div>
-                        
                         <!-- 1. Variant Radio List -->
                         <div class="mb-5">
                             <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2.5">
@@ -825,43 +656,22 @@ uasort($library, function($a, $b) {
                             </div>
 
                         </div>
+                    </div>
 
-                        <!-- 4. Total & Submit (Border-t and clean spacing) -->
-                        <div class="pt-4 border-t border-deepTeal/15 dark:border-darkSlate-border flex items-center justify-between gap-4">
-                            <div>
-                                <div class="text-[10px] font-bold text-gray-500 dark:text-[#A1A1AA] uppercase tracking-wider">Total Pembayaran</div>
-                                <div class="text-lg sm:text-2xl font-extrabold text-poppyCoral dark:text-white tracking-tight font-mono" id="totalPrice">Rp 0</div>
-                            </div>
-                            <button type="submit" id="btnBeli" disabled 
-                                    class="h-11 px-4 sm:px-6 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover dark:bg-white dark:hover:bg-gray-100 dark:text-[#121212] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[11px] sm:text-sm font-bold shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center gap-2 whitespace-nowrap">
-                                <span>Beli Sekarang</span>
-                                <i class="fa-solid fa-arrow-right text-xs"></i>
-                            </button>
+                    <!-- Footer: Total & Submit -->
+                    <div class="px-5 sm:px-6 py-4 border-t border-deepTeal/15 dark:border-darkSlate-border bg-white dark:bg-darkSlate-card flex items-center justify-between gap-4 shrink-0">
+                        <div>
+                            <div class="text-[10px] font-bold text-gray-500 dark:text-[#A1A1AA] uppercase tracking-wider">Total Pembayaran</div>
+                            <div class="text-lg sm:text-2xl font-extrabold text-poppyCoral dark:text-white tracking-tight font-mono" id="totalPrice">Rp 0</div>
                         </div>
-                    </form>
-                </div>
+                        <button type="submit" id="btnBeli" disabled 
+                                class="h-11 px-4 sm:px-6 rounded-xl bg-poppyCoral hover:bg-poppyCoral-hover dark:bg-white dark:hover:bg-gray-100 dark:text-[#121212] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[11px] sm:text-sm font-bold shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center gap-2 whitespace-nowrap">
+                            <span>Beli Sekarang</span>
+                            <i class="fa-solid fa-arrow-right text-xs"></i>
+                        </button>
+                    </div>
+                </form>
             </div>
-        </div>
-    </div>
-
-    <!-- Lightbox Pratinjau Foto -->
-    <div id="imageLightbox" class="fixed inset-0 z-[70] hidden" role="dialog" aria-modal="true" aria-label="Pratinjau foto produk">
-        <div class="absolute inset-0 bg-black/90" onclick="closeLightbox()"></div>
-        <div class="relative h-full flex items-center justify-center p-4">
-            <img id="lightboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Pratinjau foto produk" class="max-h-[85vh] max-w-[92vw] object-contain rounded-xl">
-            <button type="button" onclick="closeLightbox()" aria-label="Tutup pratinjau"
-                    class="absolute top-4 right-4 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <button type="button" id="lightboxPrev" onclick="lightboxStep(-1)" aria-label="Foto sebelumnya"
-                    class="hidden absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
-                <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <button type="button" id="lightboxNext" onclick="lightboxStep(1)" aria-label="Foto berikutnya"
-                    class="hidden absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
-                <i class="fa-solid fa-chevron-right"></i>
-            </button>
-            <span id="lightboxCounter" class="hidden absolute bottom-5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-lg bg-black/70 text-white text-xs font-bold">1 / 1</span>
         </div>
     </div>
 
@@ -1281,10 +1091,10 @@ uasort($library, function($a, $b) {
     <!-- Footer -->
     <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 md:py-16">
-            <div class="grid grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
                 
                 <!-- Kolom 1 Kiri: Logo, Deskripsi Singkat, & Tombol Ikon Bulat WA -->
-                <div class="col-span-2 md:col-span-6 flex flex-col items-start text-left">
+                <div class="col-span-full md:col-span-6 flex flex-col items-start text-left">
                     <div class="flex items-center gap-2 mb-3">
                         <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain dark:hidden">
                         <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain hidden dark:block">
@@ -1368,7 +1178,7 @@ uasort($library, function($a, $b) {
                         <div class="flex items-start gap-2">
                             <i class="fa-brands fa-whatsapp text-[#0E9594] text-sm shrink-0 mt-0.5"></i>
                             <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors break-all leading-tight">
+                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors whitespace-nowrap leading-tight">
                                 <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
                             </a>
                         </div>
@@ -1393,7 +1203,6 @@ uasort($library, function($a, $b) {
 
         // Real-time Service Search & Catalog Filter
         let currentSearchQuery = '';
-        let currentOrderType = 'all';
 
         function applyCatalogFilter() {
             const cards = document.querySelectorAll('.card-item');
@@ -1401,14 +1210,11 @@ uasort($library, function($a, $b) {
             let visibleCount = 0;
 
             cards.forEach(card => {
-                const type = card.dataset.order || 'automatic';
                 const name = (card.dataset.name || '').toLowerCase();
                 const keywords = (card.dataset.keywords || '').toLowerCase();
-
-                const matchesType = (currentOrderType === 'all' || type === currentOrderType);
                 const matchesQuery = (q === '' || name.includes(q) || keywords.includes(q));
 
-                if (matchesType && matchesQuery) {
+                if (matchesQuery) {
                     card.style.display = '';
                     visibleCount++;
                 } else {
@@ -1459,18 +1265,6 @@ uasort($library, function($a, $b) {
         let selectedPrice = 0; 
         let maxStock = 0;
         let activeCoupon = null;
-        let modalMode = 'auto';
-        let modalProductName = '';
-        let selectedVariantName = '';
-
-        const ARK_ADMIN_WA = <?= json_encode($admin_wa_link) ?>;
-        const ARK_WEB_NAME = <?= json_encode($web_name) ?>;
-        const ARK_ROLE_LABEL = <?= json_encode($is_reseller ? 'Reseller (' . $current_reseller['username'] . ')' : 'Buyer') ?>;
-        const ARK_MANUAL_TEMPLATE = <?= json_encode(ark_setting('wa_template_manual_order', ARK_MANUAL_ORDER_TEMPLATE)) ?>;
-
-        function rupiah(n) {
-            return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(n));
-        }
 
         function renderBuyButton() {
             if (maxStock < 1) {
@@ -1479,119 +1273,10 @@ uasort($library, function($a, $b) {
                 return;
             }
             btnBeli.disabled = false;
-            if (modalMode === 'manual') {
-                btnBeli.innerHTML = '<span>Order Sekarang</span> <i class="fa-brands fa-whatsapp text-sm"></i>';
-            } else {
-                btnBeli.innerHTML = '<span>Beli Sekarang</span> <i class="fa-solid fa-arrow-right text-xs"></i>';
-            }
-        }
-
-        let galleryImages = [];
-        let galleryIndex = 0;
-
-        function updateGalleryUI() {
-            const main = document.getElementById('galleryMain');
-            const counter = document.getElementById('galleryCounter');
-            const prev = document.getElementById('galleryPrev');
-            const next = document.getElementById('galleryNext');
-            if (!main) return;
-            if (galleryImages.length) {
-                main.src = galleryImages[galleryIndex];
-                counter.textContent = (galleryIndex + 1) + ' / ' + galleryImages.length;
-                counter.classList.remove('hidden');
-                prev.classList.toggle('hidden', galleryImages.length < 2);
-                next.classList.toggle('hidden', galleryImages.length < 2);
-            }
-            const lightbox = document.getElementById('imageLightbox');
-            if (lightbox && !lightbox.classList.contains('hidden')) {
-                document.getElementById('lightboxImg').src = galleryImages[galleryIndex] || '';
-                const lbCounter = document.getElementById('lightboxCounter');
-                lbCounter.textContent = (galleryIndex + 1) + ' / ' + galleryImages.length;
-                lbCounter.classList.toggle('hidden', galleryImages.length < 2);
-                document.getElementById('lightboxPrev').classList.toggle('hidden', galleryImages.length < 2);
-                document.getElementById('lightboxNext').classList.toggle('hidden', galleryImages.length < 2);
-            }
-        }
-
-        function renderManualGallery(images, description) {
-            const wrap = document.getElementById('manualGallery');
-            if (!wrap) return;
-            const box = wrap.firstElementChild;
-            const desc = document.getElementById('manualDescription');
-            galleryImages = Array.isArray(images) ? images.filter(Boolean).slice(0, 5) : [];
-            galleryIndex = 0;
-
-            if (galleryImages.length) {
-                box.classList.remove('hidden');
-                updateGalleryUI();
-            } else {
-                box.classList.add('hidden');
-            }
-
-            const text = (description || '').trim();
-            if (text !== '') {
-                desc.textContent = text;
-                desc.classList.remove('hidden');
-            } else {
-                desc.textContent = '';
-                desc.classList.add('hidden');
-            }
-
-            wrap.classList.toggle('hidden', galleryImages.length === 0 && text === '');
-        }
-
-        function galleryStep(direction) {
-            if (galleryImages.length < 2) return;
-            galleryIndex = (galleryIndex + direction + galleryImages.length) % galleryImages.length;
-            updateGalleryUI();
-        }
-
-        function openLightbox() {
-            if (!galleryImages.length) return;
-            document.getElementById('lightboxImg').src = galleryImages[galleryIndex];
-            document.getElementById('imageLightbox').classList.remove('hidden');
-            updateGalleryUI();
-        }
-
-        function closeLightbox() {
-            document.getElementById('imageLightbox').classList.add('hidden');
-        }
-
-        function lightboxStep(direction) {
-            galleryStep(direction);
-            updateGalleryUI();
-        }
-
-        function buildManualMessage(pkg, qty, unitPrice, couponText, total) {            const template = ARK_MANUAL_TEMPLATE || '';
-            const vars = {
-                web_name: ARK_WEB_NAME,
-                produk: modalProductName,
-                paket: pkg || '-',
-                jenis: 'Manual',
-                qty: qty,
-                role: ARK_ROLE_LABEL,
-                harga: rupiah(unitPrice),
-                kupon: couponText,
-                total: rupiah(total)
-            };
-            let message = template.replace(/\{(\w+)\}/g, function (match, key) {
-                return Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : match;
-            });
-            const extras = [];
-            if (!/\{produk\}/.test(template)) extras.push('Produk: ' + vars.produk);
-            if (!/\{paket\}/.test(template)) extras.push('Paket: ' + vars.paket);
-            if (!/\{qty\}/.test(template)) extras.push('Jumlah: ' + qty);
-            if (!/\{kupon\}/.test(template)) extras.push('Kupon: ' + couponText);
-            if (!/\{total\}/.test(template)) extras.push('Total: ' + rupiah(total));
-            if (extras.length) message += (message ? '\n\n' : '') + extras.join('\n');
-            return message;
+            btnBeli.innerHTML = '<span>Beli Sekarang</span> <i class="fa-solid fa-arrow-right text-xs"></i>';
         }
 
         function openProductModal(brandName, brandImg, products) {
-            modalMode = (products && products.length && products[0].order_type === 'manual') ? 'manual' : 'auto';
-            modalProductName = brandName;
-            selectedVariantName = '';
-
             const typeBadge = document.getElementById('modalTypeBadge');
             const subtitleText = document.getElementById('modalSubtitleText');
             const subtitleIcon = document.getElementById('modalSubtitleIcon');
@@ -1599,29 +1284,15 @@ uasort($library, function($a, $b) {
             const qtyRow = document.getElementById('qtyRow');
             const waInput = waRow ? waRow.querySelector('input') : null;
 
-            if (modalMode === 'manual') {
-                typeBadge.textContent = 'Manual';
-                typeBadge.className = 'px-2 py-0.5 rounded-md text-[9px] font-bold border border-poppyCoral/30 bg-poppyCoral/10 text-poppyCoral';
-                subtitleText.textContent = 'Order manual via WhatsApp Admin';
-                subtitleIcon.className = 'fa-brands fa-whatsapp text-emerald-400';
-                if (waRow) waRow.classList.add('hidden');
-                if (qtyRow) qtyRow.classList.remove('border-b');
-                if (waInput) waInput.required = false;
-            } else {
-                typeBadge.textContent = 'Automatic';
-                typeBadge.className = 'px-2 py-0.5 rounded-md text-[9px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-                subtitleText.textContent = 'Pengiriman Otomatis Real-Time';
-                subtitleIcon.className = 'fa-solid fa-bolt text-poppyCoral dark:text-white';
-                if (waRow) waRow.classList.remove('hidden');
-                if (qtyRow) qtyRow.classList.add('border-b');
-                if (waInput) waInput.required = true;
-            }
+            typeBadge.textContent = 'Automatic';
+            typeBadge.className = 'px-2 py-0.5 rounded-md text-[9px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+            subtitleText.textContent = 'Pengiriman Otomatis Real-Time';
+            subtitleIcon.className = 'fa-solid fa-bolt text-poppyCoral dark:text-white';
+            if (waRow) waRow.classList.remove('hidden');
+            if (qtyRow) qtyRow.classList.add('border-b');
+            if (waInput) waInput.required = true;
 
             document.getElementById('modalTitle').innerText = brandName;
-            renderManualGallery(
-                modalMode === 'manual' && products.length ? (products[0].images || []) : [],
-                modalMode === 'manual' && products.length ? (products[0].product_description || '') : ''
-            );
             document.getElementById('modalImg').src = brandImg;
             variantContainer.innerHTML = ''; 
             totalPriceEl.innerText = 'Rp 0';
@@ -1695,7 +1366,6 @@ uasort($library, function($a, $b) {
         function selectVariant(radio) {
             selectedPrice = parseInt(radio.getAttribute('data-price')) || 0;
             maxStock = parseInt(radio.getAttribute('data-stock')) || 0;
-            selectedVariantName = decodeURIComponent(radio.getAttribute('data-name') || '');
             qtyInput.value = 1; 
             stockLabel.innerText = 'Stok Tersedia: ' + maxStock;
             
@@ -1867,20 +1537,6 @@ uasort($library, function($a, $b) {
             }
         });
 
-        function filterOrder(type) {
-            currentOrderType = type;
-            document.querySelectorAll('.order-btn').forEach(btn => {
-                const active = btn.dataset.order === type;
-                btn.setAttribute('aria-selected', active ? 'true' : 'false');
-                if(active) {
-                    btn.className = 'order-btn active px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-deepTeal text-white';
-                } else {
-                    btn.className = 'order-btn px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-[#1E1E20] text-gray-300 border border-[#323236] hover:border-white/40 hover:text-white';
-                }
-            });
-            applyCatalogFilter();
-        }
-
         // Gerbang pilihan role: default buyer supaya bisa langsung belanja
         function dismissRoleGate() {
             const gate = document.getElementById('roleGate');
@@ -1894,13 +1550,6 @@ uasort($library, function($a, $b) {
         }
 
         document.addEventListener('keydown', function (e) {
-            const lightbox = document.getElementById('imageLightbox');
-            if (lightbox && !lightbox.classList.contains('hidden')) {
-                if (e.key === 'Escape') closeLightbox();
-                if (e.key === 'ArrowLeft') lightboxStep(-1);
-                if (e.key === 'ArrowRight') lightboxStep(1);
-                return;
-            }
             if (e.key === 'Escape') {
                 const gate = document.getElementById('roleGate');
                 if (gate) dismissRoleGate();
@@ -1921,46 +1570,6 @@ uasort($library, function($a, $b) {
 
         document.getElementById('buyForm').addEventListener('submit', function(e) {
             e.preventDefault();
-
-            if (modalMode === 'manual') {
-                const qty = Math.max(1, parseInt(qtyInput.value) || 1);
-                const unitPrice = selectedPrice;
-                const subtotal = unitPrice * qty;
-                let discount = 0;
-                if (activeCoupon && subtotal >= parseFloat(activeCoupon.min_order || 0)) {
-                    discount = subtotal * (parseFloat(activeCoupon.discount_percent || 0) / 100);
-                    const maxDiscount = parseFloat(activeCoupon.max_discount || 0);
-                    if (maxDiscount > 0 && discount > maxDiscount) discount = maxDiscount;
-                }
-                const total = subtotal - discount;
-                const couponText = (activeCoupon && discount > 0)
-                    ? activeCoupon.code + ' (potongan ' + rupiah(discount) + ')'
-                    : '-';
-
-                if (!ARK_ADMIN_WA) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Nomor admin belum diatur',
-                        text: 'Admin belum mengisi nomor WhatsApp di setting web.',
-                        confirmButtonColor: '#0E9594'
-                    });
-                    return;
-                }
-
-                const message = buildManualMessage(selectedVariantName, qty, unitPrice, couponText, total);
-                const url = 'https://wa.me/' + ARK_ADMIN_WA + '?text=' + encodeURIComponent(message);
-                window.open(url, '_blank', 'noopener');
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Membuka WhatsApp',
-                    text: 'Pesanan manual diteruskan ke admin.',
-                    toast: true,
-                    position: 'top-end',
-                    showConfirmButton: false,
-                    timer: 2600
-                });
-                return;
-            }
 
             Swal.fire({ 
                 title: 'Menyiapkan Pesanan...', 

@@ -296,7 +296,7 @@ usort($product_list, function($a, $b) {
                                             </div>
                                             <div class="text-[10px] text-[#A1A1AA] font-mono mt-0.5">
                                                 <?php if (!empty($item['manual'])): ?>
-                                                Manual Order &middot; <?= (int)$item['package_count'] ?> paket
+                                                Bot WA &amp; Telegram &middot; <?= (int)$item['package_count'] ?> paket
                                                 <?php else: ?>
                                                 ID: <?= $item['id'] ?>
                                                 <?php endif; ?>
@@ -467,10 +467,10 @@ usort($product_list, function($a, $b) {
     <!-- Footer -->
     <footer class="bg-[#1E1E20] border-t border-[#323236] mt-auto transition-colors">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 md:py-16">
-            <div class="grid grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
                 
                 <!-- Kolom 1 Kiri: Logo, Deskripsi Singkat, & Tombol WA -->
-                <div class="col-span-2 md:col-span-6 flex flex-col items-start text-left">
+                <div class="col-span-full md:col-span-6 flex flex-col items-start text-left">
                     <div class="flex items-center gap-2 mb-3">
                         <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain">
                     </div>
@@ -541,7 +541,7 @@ usort($product_list, function($a, $b) {
                         <div class="flex items-start gap-2">
                             <i class="fa-brands fa-whatsapp text-white text-sm shrink-0 mt-0.5"></i>
                             <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                               class="font-medium hover:text-white transition-colors break-all leading-tight">
+                               class="font-medium hover:text-white transition-colors whitespace-nowrap leading-tight">
                                 <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
                             </a>
                         </div>

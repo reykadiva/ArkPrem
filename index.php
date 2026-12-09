@@ -77,9 +77,9 @@ $services = [
         'name' => 'Bot WA & Telegram',
         'desc' => 'Bot pesan otomatis untuk jualan, CS, dan notifikasi order di WhatsApp atau Telegram.',
         'icon' => '<svg ' . $icon_attr . '><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9.5 16.5h5"/></svg>',
-        'live' => false,
-        'href' => '',
-        'cta'  => 'Dalam pengembangan',
+        'live' => true,
+        'href' => 'botwa.php',
+        'cta'  => 'Lihat produk',
     ],
     [
         'code' => '05',
@@ -212,7 +212,7 @@ foreach ($services as $svc) {
             left: .6rem;
             padding: 2px 7px;
             border-radius: 6px;
-            font-size: 10px;
+            font-size: 10.5px;
             font-weight: 800;
             letter-spacing: .05em;
             text-transform: uppercase;
@@ -262,6 +262,7 @@ foreach ($services as $svc) {
             .text-\[10px\] { font-size: 11.5px !important; line-height: 1.45 !important; }
             .text-\[11px\] { font-size: 12.5px !important; line-height: 1.5 !important; }
             .text-xs { font-size: 13px !important; line-height: 1.5 !important; }
+            .svc-chip { font-size: 10.5px; }
         }
     </style>
 </head>
@@ -305,7 +306,7 @@ foreach ($services as $svc) {
                 <a href="join.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-poppyCoral hover:bg-poppyCoral-hover text-white text-xs font-bold transition-colors focus:outline-none">
                     <i class="fa-solid fa-store text-xs" aria-hidden="true"></i>
-                    <span>Join Reseller</span>
+                    <span class="hidden min-[380px]:inline">Join Reseller</span><span class="min-[380px]:hidden">Join</span>
                 </a>
                 <a href="login.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
@@ -326,7 +327,7 @@ foreach ($services as $svc) {
                     Pilih layanan ArkPrem.
                 </h1>
                 <p class="mt-3 text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl">
-                    Akun premium sudah bisa dibeli sekarang. Top up game, nomor kosong, bot WhatsApp dan Telegram, serta sosmed booster menyusul di halaman yang sama.
+                    Akun premium dan bot WhatsApp/Telegram sudah bisa dipesan sekarang. Top up game, nomor kosong, serta sosmed booster menyusul di halaman yang sama.
                 </p>
                 <p class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1B1B1E] border border-[#34343A] text-[11px] font-bold text-[#C7C7CE]">
                     <i class="fa-solid fa-tag text-deepTeal" aria-hidden="true"></i>
@@ -395,8 +396,8 @@ foreach ($services as $svc) {
     <!-- Footer -->
     <footer class="bg-darkSlate-card border-t border-darkSlate-border mt-auto">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-            <div class="grid grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
-                <div class="col-span-2 md:col-span-6 flex flex-col items-start text-left">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
+                <div class="col-span-full md:col-span-6 flex flex-col items-start text-left">
                     <div class="flex items-center gap-2 mb-3">
                         <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain">
                     </div>
@@ -419,6 +420,12 @@ foreach ($services as $svc) {
                             <a href="appspremium.php" class="hover:text-white transition-colors flex items-center gap-2 text-left">
                                 <i class="fa-solid fa-chevron-right text-[10px] text-white shrink-0" aria-hidden="true"></i>
                                 <span>Katalog Akun Premium</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="botwa.php" class="hover:text-white transition-colors flex items-center gap-2 text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-white shrink-0" aria-hidden="true"></i>
+                                <span>Bot WA &amp; Telegram</span>
                             </a>
                         </li>
                         <?php if ($is_reseller): ?>
@@ -455,7 +462,7 @@ foreach ($services as $svc) {
                         <div class="flex items-start gap-2">
                             <svg viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-white shrink-0 mt-0.5" aria-hidden="true"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.8 14.06c-.24.68-1.4 1.3-1.93 1.35-.53.05-1.03.24-3.47-.72-2.94-1.16-4.79-4.2-4.93-4.4-.14-.2-1.17-1.55-1.17-2.96 0-1.41.74-2.1 1-2.39.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 1.99.88 2.13.07.14.12.31.02.5-.1.19-.15.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.29-.12.57.17.28.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.29 1.41.28.14.44.12.6-.07.17-.19.69-.8.87-1.08.18-.28.36-.23.61-.14.25.09 1.59.75 1.86.89.27.14.45.21.52.33.07.12.07.7-.17 1.38z"/></svg>
                             <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                               class="font-medium hover:text-white transition-colors break-all leading-tight">
+                               class="font-medium hover:text-white transition-colors whitespace-nowrap leading-tight">
                                 <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
                             </a>
                         </div>

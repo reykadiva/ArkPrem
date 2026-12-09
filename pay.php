@@ -320,7 +320,7 @@ if($status == 'WAITING') {
         .hover\:bg-poppyCoral-hover:hover { background-color: #AE3719 !important; }
 
         /* Skala teks layar sempit: label terkecil dinaikkan supaya tidak perlu diperbesar manual */
-        @media (max-width: 767px) {
+        @media (max-width: 1023px) {
             .text-\[9px\] { font-size: 10.5px !important; line-height: 1.3 !important; }
             .text-\[10px\] { font-size: 11.5px !important; line-height: 1.45 !important; }
             .text-\[11px\] { font-size: 12.5px !important; line-height: 1.5 !important; }
@@ -354,7 +354,7 @@ if($status == 'WAITING') {
                     <span class="text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Item Produk</span>
                     <h2 class="text-sm font-bold text-deepTeal dark:text-[#38b2ac]"><?= htmlspecialchars($d['prod_name']) ?></h2>
                     <div class="mt-1.5 flex items-center gap-1.5 justify-center sm:justify-end">
-                        <span class="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase <?= $is_buyer_order ? 'bg-poppyCoral/15 text-poppyCoral border border-poppyCoral/30' : 'bg-deepTeal/15 text-deepTeal border border-deepTeal/30' ?>">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase <?= $is_buyer_order ? 'bg-poppyCoral/15 text-poppyCoral border border-poppyCoral/30' : 'bg-deepTeal/15 text-deepTeal border border-deepTeal/30' ?>">
                             <?= $is_buyer_order ? 'Buyer' : 'Reseller' ?>
                         </span>
                         <span class="text-[10px] font-semibold text-gray-400"><?= (int)$d['qty'] ?> unit</span>
@@ -573,9 +573,9 @@ if($status == 'WAITING') {
 
         <!-- Footer -->
         <footer class="mt-10 sm:mt-12 pt-6 sm:pt-8 border-t border-deepTeal/15 dark:border-darkSlate-border text-xs text-left">
-            <div class="grid grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 items-start mb-6 sm:mb-8">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 items-start mb-6 sm:mb-8">
                 <!-- Kolom 1 Kiri (md:col-span-6): Logo, Deskripsi, Tombol WA -->
-                <div class="col-span-2 md:col-span-6 flex flex-col items-start text-left">
+                <div class="col-span-full md:col-span-6 flex flex-col items-start text-left">
                     <div class="flex items-center gap-2 mb-3">
                         <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 object-contain dark:hidden">
                         <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 object-contain hidden dark:block">
@@ -647,7 +647,7 @@ if($status == 'WAITING') {
                         <div class="flex items-start gap-2">
                             <i class="fa-brands fa-whatsapp text-[#0E9594] dark:text-white text-sm shrink-0 mt-0.5"></i>
                             <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                               class="font-medium hover:text-deepTeal dark:hover:text-white transition-colors break-all leading-tight">
+                               class="font-medium hover:text-deepTeal dark:hover:text-white transition-colors whitespace-nowrap leading-tight">
                                 <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
                             </a>
                         </div>
