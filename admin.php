@@ -991,14 +991,21 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             $week_qualified = 0;
             $week_tracked = 0;
             $week_exempt = 0;
+            $week_track_rows = [];
+            $week_exempt_rows = [];
             foreach ($week_rows as $wr) {
                 if ($wr['exempt']) {
                     $week_exempt++;
+                    $week_exempt_rows[] = $wr;
                     continue;
                 }
                 $week_tracked++;
+                $week_track_rows[] = $wr;
                 if ((int)$wr['week_sales'] >= $week_target) $week_qualified++;
             }
+            usort($week_exempt_rows, function ($a, $b) {
+                return strcasecmp((string)$a['name'], (string)$b['name']);
+            });
             ?>
             <div class="bg-[#1E1E20] border border-[#323236] mb-6">
                 <div class="bg-[#27272A] border-b border-[#323236] p-4 flex flex-wrap items-center justify-between gap-2">
@@ -1009,7 +1016,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         </p>
                     </div>
                     <span class="px-2.5 py-1 text-[10px] font-bold border <?= $week_qualified > 0 ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3F3512] text-[#FACC15] border-[#713F12]' ?>">
-                        <?= $week_qualified ?> dari <?= $week_tracked ?> sudah qualified<?= $week_exempt > 0 ? ' · ' . $week_exempt . ' dikecualikan' : '' ?>
+                        <?= $week_qualified ?> dari <?= $week_tracked ?> sudah qualified
                     </span>
                 </div>
                 <div class="overflow-x-auto">
@@ -1024,7 +1031,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#27272A] text-sm">
-                            <?php foreach ($week_rows as $wr): ?>
+                            <?php foreach ($week_track_rows as $wr): ?>
                             <?php
                                 $week_pct = min(100, (int)round($wr['week_sales'] / $week_target * 100));
                                 $week_ok = $wr['week_sales'] >= $week_target;
@@ -1037,29 +1044,27 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 <td class="px-4 py-3 text-center font-bold text-xs whitespace-nowrap"><?= $wr['week_sales'] ?> / <?= $week_target ?></td>
                                 <td class="px-4 py-3">
                                     <div class="week-track w-full max-w-[180px]" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $week_target ?>" aria-valuenow="<?= $wr['week_sales'] ?>" aria-label="Progres mingguan <?= htmlspecialchars((string)$wr['username']) ?>">
-                                        <div class="week-fill <?= $wr['exempt'] ? 'bg-[#52525B]' : ($week_ok ? 'bg-[#0B7B7A]' : 'bg-[#FACC15]') ?>" style="width: <?= $week_pct ?>%"></div>
+                                        <div class="week-fill <?= $week_ok ? 'bg-[#0B7B7A]' : 'bg-[#FACC15]' ?>" style="width: <?= $week_pct ?>%"></div>
                                     </div>
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    <?php if ($wr['exempt']): ?>
-                                    <span class="inline-block px-2 py-0.5 text-[9px] font-bold border bg-[#27272A] text-[#C7C7CE] border-[#3F3F46]">Dikecualikan</span>
-                                    <?php else: ?>
                                     <span class="inline-block px-2 py-0.5 text-[9px] font-bold border <?= $week_ok ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3F3512] text-[#FACC15] border-[#713F12]' ?>">
                                         <?= $week_ok ? 'Qualified' : 'Belum qualified' ?>
                                     </span>
-                                    <?php endif; ?>
                                     <form method="post" action="?tab=resellers" class="m-0 mt-1">
                                         <input type="hidden" name="toggle_weekly_rule" value="1">
                                         <input type="hidden" name="weekly_reseller_id" value="<?= (int)$wr['id'] ?>">
-                                        <button type="submit" class="inline-flex items-center px-2 py-1 text-[10px] font-bold border border-[#3F3F46] bg-[#27272A] hover:bg-[#323236] <?= $wr['exempt'] ? 'text-[#5EEAD4] hover:text-white' : 'text-[#C7C7CE] hover:text-white' ?>">
-                                            <?= $wr['exempt'] ? 'Ikut target' : 'Kecualikan' ?>
+                                        <button type="submit" class="inline-flex items-center px-2 py-1 text-[10px] font-bold border border-[#3F3F46] bg-[#27272A] hover:bg-[#323236] text-[#C7C7CE] hover:text-white">
+                                            Kecualikan
                                         </button>
                                     </form>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
-                            <?php if (empty($week_rows)): ?>
-                            <tr><td colspan="4" class="px-4 py-8 text-center font-bold text-[#9A9AA3] text-xs">Belum ada reseller terdaftar.</td></tr>
+                            <?php if (empty($week_track_rows)): ?>
+                            <tr><td colspan="4" class="px-4 py-8 text-center font-bold text-[#9A9AA3] text-xs">
+                                <?= $week_exempt > 0 ? 'Semua akun sedang dikecualikan. Aktifkan lagi lewat daftar Akun Dikecualikan di bawah form Tambah Reseller.' : 'Belum ada reseller terdaftar.' ?>
+                            </td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -1095,6 +1100,36 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             Buat Akun Reseller
                         </button>
                     </form>
+
+                    <div class="mt-6 pt-5 border-t border-[#323236]">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <h2 class="text-sm font-bold">Akun Dikecualikan</h2>
+                            <span class="text-[10px] font-bold text-[#9A9AA3]"><?= $week_exempt ?> akun</span>
+                        </div>
+                        <p class="text-[10px] font-bold text-[#9A9AA3] mb-3 leading-relaxed">Akun di daftar ini tidak muncul di target mingguan. Tekan Ikut target untuk memasukkannya lagi.</p>
+
+                        <?php if (!empty($week_exempt_rows)): ?>
+                        <ul class="space-y-2">
+                            <?php foreach ($week_exempt_rows as $er): ?>
+                            <li class="flex items-center justify-between gap-2 bg-[#121212] border border-[#3F3F46] px-3 py-2">
+                                <span class="min-w-0">
+                                    <span class="block text-xs font-bold truncate"><?= htmlspecialchars((string)$er['name']) ?></span>
+                                    <span class="block text-[10px] font-bold text-[#93C5FD] truncate">@<?= htmlspecialchars((string)$er['username']) ?></span>
+                                </span>
+                                <form method="post" action="?tab=resellers" class="m-0 shrink-0">
+                                    <input type="hidden" name="toggle_weekly_rule" value="1">
+                                    <input type="hidden" name="weekly_reseller_id" value="<?= (int)$er['id'] ?>">
+                                    <button type="submit" class="inline-flex items-center px-2 py-1 text-[10px] font-bold border border-[#115E59] bg-[#10312A] text-[#5EEAD4] hover:bg-[#0B7B7A] hover:text-white">
+                                        Ikut target
+                                    </button>
+                                </form>
+                            </li>
+                            <?php endforeach; ?>
+                        </ul>
+                        <?php else: ?>
+                        <p class="text-[11px] font-bold text-[#9A9AA3]">Belum ada akun yang dikecualikan.</p>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
                 <div class="xl:col-span-2 bg-[#1E1E20] border border-[#323236] self-start">
