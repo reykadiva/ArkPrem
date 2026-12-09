@@ -157,6 +157,22 @@ if (!function_exists('ark_week_label')) {
     }
 }
 
+if (!function_exists('ark_weekly_exempt_ids')) {
+    /**
+     * ID reseller yang dikecualikan dari aturan target mingguan.
+     * Disimpan sebagai CSV di setting reseller_weekly_exempt.
+     */
+    function ark_weekly_exempt_ids() {
+        $raw = (string)ark_setting('reseller_weekly_exempt', '');
+        $ids = [];
+        foreach (explode(',', $raw) as $part) {
+            $id = (int)trim($part);
+            if ($id > 0) $ids[$id] = true;
+        }
+        return $ids;
+    }
+}
+
 // ============================================================
 // MIGRASI ADITIF (aman untuk data lama)
 // ============================================================

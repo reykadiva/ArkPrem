@@ -540,6 +540,28 @@ if(isset($_POST['toggle_reseller_status'])) {
     }
 }
 
+if(isset($_POST['toggle_weekly_rule'])) {
+    $r_id = (int)($_POST['weekly_reseller_id'] ?? 0);
+    if ($r_id > 0) {
+        $exempt_ids = ark_weekly_exempt_ids();
+        $was_exempt = isset($exempt_ids[$r_id]);
+        if ($was_exempt) {
+            unset($exempt_ids[$r_id]);
+        } else {
+            $exempt_ids[$r_id] = true;
+        }
+        ksort($exempt_ids);
+        ark_save_setting('reseller_weekly_exempt', implode(',', array_keys($exempt_ids)));
+        $alert = [
+            'type' => 'success',
+            'title' => $was_exempt ? 'Ikut target lagi' : 'Dikecualikan',
+            'text' => $was_exempt
+                ? 'Akun ini kembali dihitung di target mingguan reseller.'
+                : 'Akun ini tidak lagi dihitung di target mingguan, cocok untuk akun terdekat.'
+        ];
+    }
+}
+
 if(isset($_POST['reset_reseller_password'])) {
     $r_id = (int)$_POST['reseller_id'];
     $new_pass = $_POST['new_password'] ?? '';
@@ -690,6 +712,9 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
         .status-select.st-processing { background: #172554; color: #93C5FD; border-color: #1E3A8A; }
         .status-select.st-completed { background: #10312A; color: #5EEAD4; border-color: #115E59; }
         .status-select.st-failed { background: #3A1B1B; color: #FF9B86; border-color: #7F2C22; }
+        /* Track progres mingguan: warna tetap kontras walau baris sedang di-hover */
+        .week-track { height: 10px; background: #121212; border: 1px solid #52525B; border-radius: 6px; overflow: hidden; }
+        .week-fill { height: 100%; border-radius: 5px; }
         #orderSearch, #orderSearch:focus { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; }
         button { border-radius: 12px; }
         select, input:not([type="file"]), textarea { border-radius: 12px; }
@@ -948,16 +973,30 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 }
             }
 
-            // Urutan tracker mingguan: penjualan terbanyak dulu
+            // Urutan tracker mingguan: yang ikut target di atas, lalu penjualan terbanyak
+            $exempt_ids = ark_weekly_exempt_ids();
             $week_rows = $reseller_stats;
+            foreach ($week_rows as $idx => $row) {
+                $week_rows[$idx]['exempt'] = isset($exempt_ids[(int)$row['id']]);
+            }
             usort($week_rows, function ($a, $b) {
+                if ($a['exempt'] !== $b['exempt']) {
+                    return $a['exempt'] <=> $b['exempt'];
+                }
                 if ((int)$a['week_sales'] !== (int)$b['week_sales']) {
                     return (int)$b['week_sales'] <=> (int)$a['week_sales'];
                 }
                 return strcasecmp((string)$a['name'], (string)$b['name']);
             });
             $week_qualified = 0;
+            $week_tracked = 0;
+            $week_exempt = 0;
             foreach ($week_rows as $wr) {
+                if ($wr['exempt']) {
+                    $week_exempt++;
+                    continue;
+                }
+                $week_tracked++;
                 if ((int)$wr['week_sales'] >= $week_target) $week_qualified++;
             }
             ?>
@@ -970,7 +1009,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         </p>
                     </div>
                     <span class="px-2.5 py-1 text-[10px] font-bold border <?= $week_qualified > 0 ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3F3512] text-[#FACC15] border-[#713F12]' ?>">
-                        <?= $week_qualified ?> dari <?= count($week_rows) ?> sudah qualified
+                        <?= $week_qualified ?> dari <?= $week_tracked ?> sudah qualified<?= $week_exempt > 0 ? ' · ' . $week_exempt . ' dikecualikan' : '' ?>
                     </span>
                 </div>
                 <div class="overflow-x-auto">
@@ -981,7 +1020,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 <th scope="col" class="px-4 py-3">Reseller</th>
                                 <th scope="col" class="px-4 py-3 text-center">Jual Minggu Ini</th>
                                 <th scope="col" class="px-4 py-3">Progres</th>
-                                <th scope="col" class="px-4 py-3 text-center">Status</th>
+                                <th scope="col" class="px-4 py-3 text-center">Status &amp; Aturan</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#27272A] text-sm">
@@ -997,14 +1036,25 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 </td>
                                 <td class="px-4 py-3 text-center font-bold text-xs whitespace-nowrap"><?= $wr['week_sales'] ?> / <?= $week_target ?></td>
                                 <td class="px-4 py-3">
-                                    <div class="h-2 w-full max-w-[180px] bg-[#27272A] overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $week_target ?>" aria-valuenow="<?= $wr['week_sales'] ?>" aria-label="Progres mingguan <?= htmlspecialchars((string)$wr['username']) ?>">
-                                        <div class="h-full <?= $week_ok ? 'bg-[#0B7B7A]' : 'bg-[#FACC15]' ?>" style="width: <?= $week_pct ?>%"></div>
+                                    <div class="week-track w-full max-w-[180px]" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $week_target ?>" aria-valuenow="<?= $wr['week_sales'] ?>" aria-label="Progres mingguan <?= htmlspecialchars((string)$wr['username']) ?>">
+                                        <div class="week-fill <?= $wr['exempt'] ? 'bg-[#52525B]' : ($week_ok ? 'bg-[#0B7B7A]' : 'bg-[#FACC15]') ?>" style="width: <?= $week_pct ?>%"></div>
                                     </div>
                                 </td>
                                 <td class="px-4 py-3 text-center">
+                                    <?php if ($wr['exempt']): ?>
+                                    <span class="inline-block px-2 py-0.5 text-[9px] font-bold border bg-[#27272A] text-[#C7C7CE] border-[#3F3F46]">Dikecualikan</span>
+                                    <?php else: ?>
                                     <span class="inline-block px-2 py-0.5 text-[9px] font-bold border <?= $week_ok ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3F3512] text-[#FACC15] border-[#713F12]' ?>">
                                         <?= $week_ok ? 'Qualified' : 'Belum qualified' ?>
                                     </span>
+                                    <?php endif; ?>
+                                    <form method="post" action="?tab=resellers" class="m-0 mt-1">
+                                        <input type="hidden" name="toggle_weekly_rule" value="1">
+                                        <input type="hidden" name="weekly_reseller_id" value="<?= (int)$wr['id'] ?>">
+                                        <button type="submit" class="inline-flex items-center px-2 py-1 text-[10px] font-bold border border-[#3F3F46] bg-[#27272A] hover:bg-[#323236] <?= $wr['exempt'] ? 'text-[#5EEAD4] hover:text-white' : 'text-[#C7C7CE] hover:text-white' ?>">
+                                            <?= $wr['exempt'] ? 'Ikut target' : 'Kecualikan' ?>
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
