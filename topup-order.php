@@ -1,0 +1,106 @@
+<?php
+/**
+ * ====================================================================
+ * ArkPrem - BUAT PESANAN TOP UP (Arbakti)
+ * ====================================================================
+ * Membuat transaksi lokal, menagih lewat Payment Gateway Otomatis,
+ * lalu mengarahkan pembeli ke halaman invoice.
+ * ====================================================================
+ */
+
+require __DIR__ . '/config.php';
+require __DIR__ . '/core.php';
+require __DIR__ . '/arbakti.php';
+require __DIR__ . '/arbakti-webhook.php';
+arb_migrate();
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Location: topup.php');
+    exit;
+}
+
+if (!arb_ready()) {
+    header('Location: topup.php?err=' . urlencode('Top up sedang tidak tersedia.'));
+    exit;
+}
+
+$sku = trim((string)($_POST['sku'] ?? ''));
+$target = trim((string)($_POST['target'] ?? ''));
+$qty = 1;
+
+$back = 'topup.php';
+if ($sku !== '') $back .= '?brand=' . urlencode((string)($_POST['brand'] ?? '')) . '&sku=' . urlencode($sku);
+
+if ($sku === '' || mb_strlen($target) < 3 || mb_strlen($target) > 40) {
+    header('Location: ' . $back . '&err=' . urlencode('ID tujuan wajib diisi minimal 3 karakter.'));
+    exit;
+}
+if (!preg_match('/^[A-Za-z0-9 ().|_-]+$/', $target)) {
+    header('Location: ' . $back . '&err=' . urlencode('Format ID tidak dikenali. Gunakan huruf, angka, spasi, atau kurung.'));
+    exit;
+}
+
+$s = mysqli_real_escape_string($conn, $sku);
+$q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE source='topup' AND ext_id='$s' AND status=1 LIMIT 1");
+$product = $q ? mysqli_fetch_assoc($q) : null;
+if (!$product) {
+    header('Location: topup.php?err=' . urlencode('Produk tidak ditemukan atau sedang tidak dijual.'));
+    exit;
+}
+
+$role = ark_role();
+$is_reseller = $role === 'reseller';
+$reseller = ark_reseller();
+$web_name = ark_setting('web_name', 'ArkPrem');
+$price = $is_reseller ? (float)$product['price_reseller'] : (float)$product['price_buyer'];
+if ($price <= 0) $price = (float)$product['price_buyer'];
+if ($price <= 0) {
+    header('Location: ' . $back . '&err=' . urlencode('Harga produk belum diatur admin.'));
+    exit;
+}
+
+$trx = 'TRX-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
+$product_name = (string)$product['name'];
+$target_wa = preg_replace('/[^0-9]/', '', $target);
+
+$cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_target'];
+$vals = [
+    $trx,
+    '0',
+    (string)$qty,
+    mysqli_real_escape_string($conn, mb_substr($target_wa !== '' ? $target_wa : $target, 0, 25)),
+    (string)$price,
+    'WAITING',
+    mysqli_real_escape_string($conn, $product_name),
+    $is_reseller ? 'reseller' : 'buyer',
+    'automatic',
+    $is_reseller ? (string)(int)$reseller['id'] : 'NULL',
+    'topup',
+    mysqli_real_escape_string($conn, (string)$product['ext_id']),
+    mysqli_real_escape_string($conn, $target),
+];
+$escaped = [];
+foreach ($vals as $v) {
+    $escaped[] = $v === 'NULL' ? 'NULL' : "'" . $v . "'";
+}
+$ok = mysqli_query($conn, "INSERT INTO transactions (" . implode(',', $cols) . ") VALUES (" . implode(',', $escaped) . ")");
+if (!$ok) {
+    header('Location: ' . $back . '&err=' . urlencode('Pesanan gagal dibuat. Coba lagi.'));
+    exit;
+}
+
+$bill = arb_create_bill($trx, $price, [
+    'name' => $is_reseller ? (string)($reseller['name'] ?? 'Reseller') : 'Customer ' . $web_name,
+    'phone' => $target_wa,
+], $product_name . ' → ' . $target);
+
+if (empty($bill['ok'])) {
+    $msg = (string)($bill['error'] ?? 'Tagihan gagal dibuat.');
+    $safe = mysqli_real_escape_string($conn, $msg);
+    mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$safe', supplier_status='BILL_FAILED' WHERE trx_local='$trx' LIMIT 1");
+    header('Location: ' . $back . '&err=' . urlencode('Pembayaran gagal disiapkan: ' . $msg));
+    exit;
+}
+
+header('Location: pay.php?trx=' . urlencode($trx));
+exit;

@@ -57,6 +57,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             ark_save_setting('arbakti_bank', strtoupper(trim((string)($_POST['bank'] ?? ''))));
             ark_save_setting('arbakti_expiry_hours', (string)max(1, min(720, (int)($_POST['expiry'] ?? 24))));
             ark_save_setting('arbakti_markup', (string)max(0, min(500, (float)($_POST['markup'] ?? 30))));
+            ark_save_setting('arbakti_markup_reseller', (string)max(0, min(500, (float)($_POST['markup_reseller'] ?? 15))));
             ark_save_setting('arbakti_timeout', (string)max(5, min(60, (int)($_POST['timeout'] ?? 25))));
 
             foreach (['arbakti_api_key' => 'api', 'arbakti_pg_key' => 'pg', 'arbakti_secret' => 'secret'] as $key => $field) {
@@ -343,8 +344,12 @@ $channelLabels = [
                         <input id="expiry" name="expiry" type="number" min="1" max="720" class="field" value="<?= (int)$cfg['expiry'] ?>">
                     </div>
                     <div>
-                        <label class="label" for="markup">Markup harga (%)</label>
+                        <label class="label" for="markup">Markup harga buyer (%)</label>
                         <input id="markup" name="markup" type="number" min="0" max="500" step="0.5" class="field" value="<?= htmlspecialchars((string)$cfg['markup']) ?>">
+                    </div>
+                    <div>
+                        <label class="label" for="markup_reseller">Markup harga reseller (%)</label>
+                        <input id="markup_reseller" name="markup_reseller" type="number" min="0" max="500" step="0.5" class="field" value="<?= htmlspecialchars((string)$cfg['markup_reseller']) ?>">
                     </div>
                     <div>
                         <label class="label" for="timeout">Timeout request (detik)</label>

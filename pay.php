@@ -58,6 +58,32 @@ if (!function_exists('ark_trx_product_name')) {
 }
 
 // ============================================================
+// Status tagihan Arbakti (dipakai polling halaman invoice)
+// ============================================================
+if (isset($_GET['ajax']) && $_GET['ajax'] === 'arb_status') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $d_ajax = ark_find_trx((string)($_GET['trx'] ?? ''));
+    if (!$d_ajax) {
+        http_response_code(404);
+        echo json_encode(['ok' => false, 'error' => 'not_found']);
+        exit;
+    }
+    require_once __DIR__ . '/arbakti.php';
+    $bill = arb_payment_find($d_ajax['trx_local']);
+    echo json_encode([
+        'ok' => true,
+        'status' => (string)$d_ajax['status'],
+        'supplier_status' => (string)($d_ajax['supplier_status'] ?? ''),
+        'account_data' => (string)($d_ajax['account_data'] ?? ''),
+        'paid_at' => (string)($d_ajax['paid_at'] ?? ''),
+        'bill_status' => (string)($bill['status'] ?? ''),
+        'amount' => (int)($d_ajax['amount_pay'] ?? 0),
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// ============================================================
 // Handler AJAX Cek Manual (Taruh Paling Atas Biar Mulus)
 // ============================================================
 if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
@@ -243,6 +269,12 @@ if(!$d) {
 $d['prod_name'] = ark_trx_product_name($d);
 $status = $d['status'];
 $is_buyer_order = ($d['role_type'] ?? 'reseller') === 'buyer' || empty($d['reseller_id']);
+
+// Pesanan lewat Arbakti punya halaman invoice sendiri (QRIS/VA otomatis).
+if (!empty($d['arb_source'])) {
+    require __DIR__ . '/pay-arbakti.php';
+    exit;
+}
 
 // --- LOGIC AUTO CANCEL JIKA EXPIRED ---
 if($status == 'WAITING') {

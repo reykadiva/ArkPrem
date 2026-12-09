@@ -39,6 +39,7 @@ if (!function_exists('arb_cfg')) {
                 'bank'      => strtoupper((string)ark_setting('arbakti_bank', '')),
                 'expiry'    => max(1, min(720, (int)ark_setting('arbakti_expiry_hours', '24'))),
                 'markup'    => (float)ark_setting('arbakti_markup', (string)PROFIT_MARKUP),
+                'markup_reseller' => (float)ark_setting('arbakti_markup_reseller', '15'),
                 'timeout'   => max(5, min(60, (int)ark_setting('arbakti_timeout', '25'))),
                 'verify_ssl'=> stripos($base, 'https://') === 0,
             ];
@@ -607,7 +608,8 @@ if (!function_exists('arb_product_save')) {
         $img = mysqli_real_escape_string($conn, mb_substr((string)($row['image'] ?? ''), 0, 255));
         $modal = (float)($row['price'] ?? 0);
         $buyer = arb_price_for($modal, $markup);
-        $reseller = $modal > 0 ? ceil($modal * 1.0) : 0;
+        $c = arb_cfg();
+        $reseller = arb_price_for($modal, $c['markup_reseller']);
         $stock = (int)($row['stock'] ?? 0);
         $status = !empty($row['status']) ? 1 : 0;
         $note = mysqli_real_escape_string($conn, mb_substr((string)($row['note'] ?? ''), 0, 255));

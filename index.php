@@ -59,9 +59,9 @@ $services = [
         'name' => 'Top Up Game',
         'desc' => 'Diamond, UC, dan voucher game diproses otomatis setelah pembayaran terverifikasi.',
         'art'  => 'assets/services/topup-game.webp',
-        'live' => false,
-        'href' => '',
-        'cta'  => 'Dalam pengembangan',
+        'live' => true,
+        'href' => 'topup.php',
+        'cta'  => 'Top up sekarang',
     ],
     [
         'code' => '03',
@@ -350,7 +350,7 @@ foreach ($services as $svc) {
                     Pilih layanan ArkPrem.
                 </h1>
                 <p class="mt-3 text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl">
-                    Akun premium dan bot WhatsApp/Telegram sudah bisa dipesan sekarang. Top up game, nomor kosong, serta sosmed booster menyusul di halaman yang sama.
+                    Akun premium, top up game, dan bot WhatsApp/Telegram sudah bisa dipesan sekarang. Nomor kosong serta sosmed booster menyusul di halaman yang sama.
                 </p>
                 <p class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1B1B1E] border border-[#34343A] text-[11px] font-bold text-[#C7C7CE]">
                     <i class="fa-solid fa-tag text-deepTeal" aria-hidden="true"></i>
@@ -445,6 +445,12 @@ foreach ($services as $svc) {
                             <a href="appspremium.php" class="hover:text-white transition-colors flex items-center gap-2 text-left">
                                 <i class="fa-solid fa-chevron-right text-[10px] text-white shrink-0" aria-hidden="true"></i>
                                 <span>Katalog Akun Premium</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="topup.php" class="hover:text-white transition-colors flex items-center gap-2 text-left">
+                                <i class="fa-solid fa-chevron-right text-[10px] text-white shrink-0" aria-hidden="true"></i>
+                                <span>Top Up Game</span>
                             </a>
                         </li>
                         <li>
