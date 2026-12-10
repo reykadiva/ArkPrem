@@ -353,6 +353,86 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
 </section>
 <?php endif; ?>
 
+<?php
+$faq = [
+    [
+        'q' => 'Bagaimana jika saya memiliki masalah transaksi?',
+        'a' => 'Kamu dapat langsung menghubungi Admin melalui WhatsApp yang tercantum pada website ini untuk mendapatkan bantuan penanganan secara langsung.',
+    ],
+    [
+        'q' => 'Kenapa pesanan belum masuk dan status transaksi "Refund"?',
+        'a' => 'Status Refund berarti pesanan gagal diproses dan dana dikembalikan. Silakan cek kembali data tujuan lalu ulangi pemesanan. Jika dana refund belum masuk, silakan hubungi Admin secara langsung.',
+    ],
+    [
+        'q' => 'Apakah pesanan yang sudah dibayar bisa dibatalkan?',
+        'a' => 'Pesanan yang sudah dibayar dan masuk antrean sistem tidak dapat dibatalkan karena langsung diproses secara otomatis.',
+    ],
+    [
+        'q' => 'Bagaimana jika status transaksi saya "Proses"?',
+        'a' => 'Status Proses berarti pesanan sedang diproses oleh sistem. Umumnya selesai dalam hitungan detik hingga beberapa menit, mohon tunggu sebentar.',
+    ],
+    [
+        'q' => 'Bagaimana jika ada pertanyaan selain yang di atas?',
+        'a' => 'Hubungi Admin kami lewat WhatsApp yang tercantum di website, kami siap membantu kendala dan pertanyaan kamu.',
+    ],
+    [
+        'q' => 'Bagaimana cara mengecek invoice dan status pemesanan?',
+        'a' => 'Untuk Reseller, silakan buka menu Riwayat yang ada di pojok kanan atas website. Sementara untuk Buyer, silakan hubungi Admin secara langsung untuk pengecekan invoice dan status pesanan.',
+    ],
+];
+?>
+
+<section class="faq wrap" aria-labelledby="faqTitle">
+    <div class="faq-head">
+        <span class="faq-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a3 3 0 1 1 4.4 2.7c-.9.5-1.6 1.2-1.6 2.3v.5"/><path d="M12 18.4h.01"/></svg>
+        </span>
+        <h2 id="faqTitle">FAQ</h2>
+    </div>
+
+    <div class="faq-list">
+        <?php foreach ($faq as $i => $row): $n = $i + 1; ?>
+        <div class="faq-item">
+            <h3>
+                <button type="button" class="faq-q" id="faq-q<?= $n ?>" aria-expanded="false" aria-controls="faq-a<?= $n ?>">
+                    <span class="faq-num" aria-hidden="true"><?= $n ?></span>
+                    <span class="faq-text"><?= htmlspecialchars($row['q']) ?></span>
+                    <span class="faq-sign" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                    </span>
+                </button>
+            </h3>
+            <div class="faq-a" id="faq-a<?= $n ?>" role="region" aria-labelledby="faq-q<?= $n ?>">
+                <div class="faq-a-in">
+                    <p><?= htmlspecialchars($row['a']) ?></p>
+                </div>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+</section>
+
+<script>
+(function () {
+    var items = Array.prototype.slice.call(document.querySelectorAll('.faq-item'));
+    if (!items.length) return;
+    function setOpen(item, open) {
+        item.classList.toggle('is-open', open);
+        var btn = item.querySelector('.faq-q');
+        if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    items.forEach(function (item) {
+        var btn = item.querySelector('.faq-q');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            var open = !item.classList.contains('is-open');
+            items.forEach(function (other) { if (other !== item) setOpen(other, false); });
+            setOpen(item, open);
+        });
+    });
+})();
+</script>
+
 <footer class="site-foot">
     <div class="wrap">
         <div class="foot-grid">
