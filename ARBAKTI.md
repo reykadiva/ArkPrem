@@ -54,9 +54,15 @@ Semua kunci disimpan di tabel `settings`, bukan di berkas repo. Isi lewat `admin
 
 Merek yang tidak dijual diatur di panel, satu merek per baris. Aturannya:
 
-- pencocokan tidak peduli huruf besar, titik, strip, atau awalan `Top Up`;
+- pencocokan tidak peduli huruf besar, titik, strip, kurung, atau awalan `Top Up`;
 - produk dibuang saat sinkron, dan sisa sinkron sebelumnya ikut dibersihkan;
 - daftar bawaan sudah memuat pulsa, tagihan, e-wallet, voucher toko, dan TV prabayar supaya katalog hanya berisi game.
+
+## Daftar merek yang dijual
+
+Setting `arbakti_allow_brands` membatasi katalog ke game yang memang dijual toko ini. Daftar kosong berarti semua merek boleh. Kalau daftar diisi, sinkron hanya mengisi merek di daftar itu dan membuang sisanya, termasuk produk lama.
+
+Gambar katalog ada di `assets/games/<slug>.webp`, dipetakan lewat `arb_game_cover()`. Kalau gambar tidak ada, kartu memakai inisial merek.
 
 ## Langkah aktivasi di server
 

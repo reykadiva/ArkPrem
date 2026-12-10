@@ -114,6 +114,7 @@ $page_title = $detail ? (string)$detail['name'] : ($brand !== '' ? 'Top Up ' . $
         .prod { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #27272A; }
         .prod:last-child { border-bottom: 0; }
         .money { font-variant-numeric: tabular-nums; }
+        .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         @media (max-width: 767px) {
             .field { font-size: 16px; }
             .card-note { font-size: 12px; }
@@ -273,19 +274,24 @@ $page_title = $detail ? (string)$detail['name'] : ($brand !== '' ? 'Top Up ' . $
     <?php else: ?>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         <?php foreach ($brands as $b): ?>
-        <?php $min = $is_reseller ? (float)$b['min_reseller'] : (float)$b['min_buyer']; ?>
-        <a href="topup.php?brand=<?= urlencode($b['brand']) ?>" class="card overflow-hidden group hover:border-[#0E9594] transition-colors">
-            <div class="thumb h-24 flex items-center justify-center">
-                <?php if (!empty($b['image'])): ?>
-                <img src="<?= htmlspecialchars($b['image']) ?>" alt="" width="56" height="56" loading="lazy" class="w-14 h-14 rounded-xl object-contain">
+        <?php
+            $min = $is_reseller ? (float)$b['min_reseller'] : (float)$b['min_buyer'];
+            $cover = arb_game_cover($b['brand']);
+        ?>
+        <a href="topup.php?brand=<?= urlencode($b['brand']) ?>" class="group relative overflow-hidden rounded-2xl border border-[#323236] bg-[#1E1E20] hover:border-[#0E9594] focus-visible:border-[#0E9594] transition-colors">
+            <div class="relative aspect-[5/7] bg-[#151517]">
+                <?php if ($cover !== ''): ?>
+                <img src="<?= htmlspecialchars($cover) ?>" alt="<?= htmlspecialchars($b['brand']) ?>" width="520" height="736" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">
                 <?php else: ?>
-                <div class="initial" aria-hidden="true"><?= htmlspecialchars(arb_initial($b['brand'])) ?></div>
+                <div class="absolute inset-0 flex items-center justify-center">
+                    <div class="initial" aria-hidden="true"><?= htmlspecialchars(arb_initial($b['brand'])) ?></div>
+                </div>
                 <?php endif; ?>
-            </div>
-            <div class="p-3">
-                <p class="text-[12.5px] font-bold truncate" title="<?= htmlspecialchars($b['brand']) ?>"><?= htmlspecialchars($b['brand']) ?></p>
-                <p class="text-[11px] text-[#8B8B93] mt-0.5"><?= (int)$b['jumlah'] ?> paket</p>
-                <p class="money text-[12.5px] font-extrabold mt-1.5">Rp <?= number_format($min, 0, ',', '.') ?></p>
+                <div class="absolute inset-x-0 bottom-0 p-2.5 pt-10 bg-gradient-to-t from-[#08080A] via-[#08080A]/90 to-transparent">
+                    <p class="text-[12px] font-extrabold leading-snug clamp2" title="<?= htmlspecialchars($b['brand']) ?>"><?= htmlspecialchars($b['brand']) ?></p>
+                    <p class="text-[10.5px] text-[#C7C7CE] mt-0.5"><?= (int)$b['jumlah'] ?> paket</p>
+                    <p class="money text-[12px] font-extrabold mt-1">Rp <?= number_format($min, 0, ',', '.') ?></p>
+                </div>
             </div>
         </a>
         <?php endforeach; ?>

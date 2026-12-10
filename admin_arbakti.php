@@ -71,8 +71,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!empty($_POST['clear_pg'])) ark_save_setting('arbakti_pg_key', '');
             if (!empty($_POST['clear_secret'])) ark_save_setting('arbakti_secret', '');
 
-            ark_save_setting('arbakti_idgame', isset($_POST['idgame']) ? '1' : '0');
-            $mapRaw = trim((string)($_POST['idgame_map'] ?? ''));
+            ark_save_setting('arbakti_idgame', isset($_POST['idgame']) ? '1' : '0');            $mapRaw = trim((string)($_POST['idgame_map'] ?? ''));
             if ($mapRaw === '') {
                 ark_save_setting('arbakti_idgame_map', '');
             } else {
@@ -85,6 +84,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
 
             arb_cfg(true);
+
+            $allowRaw = trim((string)($_POST['allow_brands'] ?? ''));
+            if ($allowRaw !== '') {
+                $lines = preg_split('/[\r\n]+/', $allowRaw) ?: [];
+                $list = [];
+                foreach ($lines as $line) {
+                    $line = trim($line);
+                    if ($line !== '') $list[] = $line;
+                }
+                if (!empty($list)) {
+                    ark_save_setting('arbakti_allow_brands', json_encode(array_values(array_unique($list)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                    $purgedAllow = arb_purge_disallowed();
+                    if ($purgedAllow > 0) $flash[] = ['ok', (int)$purgedAllow . ' produk di luar daftar dibersihkan dari katalog.'];
+                }
+            }
+
             $flash[] = ['ok', 'Pengaturan Arbakti disimpan.'];
         }
 
@@ -474,6 +489,12 @@ $channelLabels = [
                     <label class="label mt-3" for="idgame_map">Peta SKU ke slug game (opsional)</label>
                     <textarea id="idgame_map" name="idgame_map" class="field font-mono text-[11.5px]" rows="3" placeholder='{"MLBB":"mobile-legends","FF":"free-fire-indonesia-gp"}'><?= htmlspecialchars($idgameMapRaw) ?></textarea>
                     <p class="hint mt-1">Butuh cakupan idgame pada kunci. Kalau slug tidak ditemukan atau cakupan belum ada, pesanan tetap lanjut tanpa cek.</p>
+                </div>
+
+                <div class="pt-1">
+                    <label class="label" for="allow_brands">Merek game yang dijual</label>
+                    <textarea id="allow_brands" name="allow_brands" class="field font-mono text-[11.5px]" rows="5" placeholder="Satu merek per baris"><?= htmlspecialchars(implode("\n", array_map(function ($b) { return $b; }, (array)(json_decode((string)ark_setting('arbakti_allow_brands', ''), true) ?: arb_default_allow_brands())))) ?></textarea>
+                    <p class="hint mt-1">Satu merek per baris. Sinkron berikutnya hanya mengisi merek di daftar ini, sisanya dibuang dari katalog.</p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 pt-1">

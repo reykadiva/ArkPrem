@@ -7,7 +7,7 @@
 
 if (!defined('ARB_LIB_LOADED')) {
     define('ARB_LIB_LOADED', true);
-    define('ARB_SCHEMA_VERSION', '6');
+    define('ARB_SCHEMA_VERSION', '7');
     define('ARB_DEFAULT_BASE', 'https://arbakti.id');
     define('ARB_ROOT', dirname(__DIR__, 2));
     define('ARB_LOG_FILE', ARB_ROOT . '/storage/arbakti.log');
@@ -198,6 +198,9 @@ if (!function_exists('arb_migrate')) {
 
         if (ark_setting('arbakti_block_brands', '') === '') {
             ark_save_setting('arbakti_block_brands', json_encode(arb_default_block_brands(), JSON_UNESCAPED_SLASHES));
+        }
+        if (ark_setting('arbakti_allow_brands', '') === '') {
+            ark_save_setting('arbakti_allow_brands', json_encode(arb_default_allow_brands(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         }
         ark_save_setting('arb_schema_version', ARB_SCHEMA_VERSION);
     }

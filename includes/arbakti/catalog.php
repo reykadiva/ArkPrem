@@ -121,6 +121,10 @@ if (!function_exists('arb_sync_products')) {
                     $skipped++;
                     continue;
                 }
+                if ($source === 'topup' && !arb_brand_allowed($row['brand'] ?? '', $row['name'] ?? '')) {
+                    $skipped++;
+                    continue;
+                }
                 $saved = arb_product_save($source, $row, $c['markup']);
                 if ($saved === 'insert') $ins++;
                 elseif ($saved === 'update') $upd++;
@@ -131,6 +135,7 @@ if (!function_exists('arb_sync_products')) {
             if ($ok && $skipped > 0) $message = 'Sinkron selesai, ' . $skipped . ' produk diblokir dilewati.';
             if ($source === 'topup' && $ok) {
                 $purged = arb_purge_blocked();
+                $purged += arb_purge_disallowed();
                 if ($purged > 0) {
                     $message = trim($message . ' ' . $purged . ' produk lama dibersihkan.');
                 }
@@ -256,9 +261,8 @@ if (!function_exists('arb_default_block_brands')) {
 if (!function_exists('arb_brand_norm')) {
     function arb_brand_norm($brand) {
         $b = strtoupper(trim((string)$brand));
-        $b = str_replace(['_', '.', '-', '/', '(', ')'], ' ', $b);
-        $b = preg_replace('/\s+/', ' ', $b);
-        $b = trim((string)$b);
+        $b = preg_replace('/[^A-Z0-9]+/', ' ', $b);
+        $b = trim((string)preg_replace('/\s+/', ' ', $b));
         if (strpos($b, 'TOP UP ') === 0) $b = trim(substr($b, 7));
         return $b;
     }
@@ -335,8 +339,126 @@ if (!function_exists('arb_purge_blocked')) {
     }
 }
 
-if (!function_exists('arb_sync_log')) {
-    function arb_sync_log($source, $total, $inserted, $updated, $ok, $message = '') {
+// ============================================================
+// MEREK YANG DIJUAL
+// ============================================================
+if (!function_exists('arb_default_allow_brands')) {
+    /** Game yang memang dijual Arbakti dan dipakai di toko ini. */
+    function arb_default_allow_brands() {
+        return [
+            'MOBILE LEGENDS', 'FREE FIRE', 'MAGIC CHESS', 'PUBG MOBILE', 'Genshin Impact',
+            'Call of Duty MOBILE', 'Blood Strike', 'Zepeto', 'Zenless Zone Zero', 'Super Sus',
+            'Growtopia', 'Wuthering Waves', 'Honor of Kings', 'Sausage Man', 'Valorant',
+            'Tom and Jerry : Chase', 'Aniimo', 'HAGO', 'Honkai Star Rail', 'Where Winds Meet',
+            'Metal Slug Awakening', 'Arena Breakout',
+        ];
+    }
+}
+
+if (!function_exists('arb_allow_brands')) {
+    /** Daftar merek yang boleh masuk katalog, sudah dinormalisasi. */
+    function arb_allow_brands() {
+        $raw = (string)ark_setting('arbakti_allow_brands', '');
+        $list = [];
+        if ($raw !== '') {
+            $json = json_decode($raw, true);
+            $list = is_array($json) ? $json : (preg_split('/[\r\n,;]+/', $raw) ?: []);
+        }
+        if (empty($list)) $list = arb_default_allow_brands();
+        $out = [];
+        foreach ($list as $item) {
+            $n = arb_brand_norm($item);
+            if ($n !== '') $out[$n] = true;
+        }
+        return array_keys($out);
+    }
+}
+
+if (!function_exists('arb_brand_allowed')) {
+    /** Daftar kosong berarti semua merek boleh. */
+    function arb_brand_allowed($brand, $name = '') {
+        $allow = arb_allow_brands();
+        if (empty($allow)) return true;
+        $b = arb_brand_norm($brand);
+        if ($b === '') $b = arb_brand_norm($name);
+        if ($b === '') return false;
+        foreach ($allow as $a) {
+            if ($b === $a) return true;
+            if (strpos($b, $a . ' ') === 0) return true;
+        }
+        return false;
+    }
+}
+
+if (!function_exists('arb_purge_disallowed')) {
+    /** Buang produk top up yang mereknya tidak ada di daftar jual. */
+    function arb_purge_disallowed() {
+        global $conn;
+        if (!$conn) return 0;
+        if (empty(arb_allow_brands())) return 0;
+        $ids = [];
+        $q = mysqli_query($conn, "SELECT id, brand, name FROM arbakti_products WHERE source='topup'");
+        if ($q) {
+            while ($r = mysqli_fetch_assoc($q)) {
+                if (!arb_brand_allowed($r['brand'], $r['name'])) $ids[] = (int)$r['id'];
+            }
+        }
+        if (empty($ids)) return 0;
+        $deleted = 0;
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $list = implode(',', $chunk);
+            if (mysqli_query($conn, "DELETE FROM arbakti_products WHERE id IN ($list)")) $deleted += count($chunk);
+        }
+        return $deleted;
+    }
+}
+
+// ============================================================
+// GAMBAR GAME
+// ============================================================
+if (!function_exists('arb_game_cover_map')) {
+    /** Merek katalog ke nama berkas gambar di assets/games. */
+    function arb_game_cover_map() {
+        return [
+            'MOBILE LEGENDS' => 'mobile-legends',
+            'FREE FIRE' => 'free-fire',
+            'MAGIC CHESS' => 'magic-chess',
+            'PUBG MOBILE' => 'pubg-mobile',
+            'GENSHIN IMPACT' => 'genshin-impact',
+            'CALL OF DUTY MOBILE' => 'call-of-duty-mobile',
+            'BLOOD STRIKE' => 'blood-strike',
+            'ZEPETO' => 'zepeto',
+            'ZENLESS ZONE ZERO' => 'zenless-zone-zero',
+            'SUPER SUS' => 'super-sus',
+            'GROWTOPIA' => 'growtopia',
+            'WUTHERING WAVES' => 'wuthering-waves',
+            'HONOR OF KINGS' => 'honor-of-kings',
+            'SAUSAGE MAN' => 'sausage-man',
+            'VALORANT' => 'valorant',
+            'TOM AND JERRY CHASE' => 'tom-and-jerry-chase',
+            'ANIIMO' => 'aniimo',
+            'HAGO' => 'hago',
+            'HONKAI STAR RAIL' => 'honkai-star-rail',
+            'WHERE WINDS MEET' => 'where-winds-meet',
+            'METAL SLUG AWAKENING' => 'metal-slug-awakening',
+            'ARENA BREAKOUT' => 'arena-breakout',
+        ];
+    }
+}
+
+if (!function_exists('arb_game_cover')) {
+    /** Path gambar game relatif ke root web, atau '' kalau tidak ada. */
+    function arb_game_cover($brand) {
+        $key = arb_brand_norm($brand);
+        $map = arb_game_cover_map();
+        $slug = $map[$key] ?? '';
+        if ($slug === '') return '';
+        $rel = 'assets/games/' . $slug . '.webp';
+        return is_file(ARB_ROOT . '/' . $rel) ? $rel : '';
+    }
+}
+
+if (!function_exists('arb_sync_log')) {    function arb_sync_log($source, $total, $inserted, $updated, $ok, $message = '') {
         global $conn;
         if (!$conn) return;
         $src = mysqli_real_escape_string($conn, (string)$source);
