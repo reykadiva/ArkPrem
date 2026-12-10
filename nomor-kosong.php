@@ -40,11 +40,23 @@ if ($ready) {
             $apiId = (int)$service['ext_id'];
             $countries = arb_otp_countries($apiId);
             if ($numberId > 0) {
-                $countryCode = '';
+                $picked = null;
                 foreach ($countries['items'] as $ct) {
-                    if ((int)$ct['id'] === $numberId) { $countryCode = (string)($ct['country'] ?? ''); break; }
+                    if ((int)$ct['id'] === $numberId) { $picked = $ct; break; }
                 }
-                $operators = arb_otp_operators($apiId, $numberId, false, $countryCode);
+                $cands = [];
+                if ($picked) {
+                    foreach (['country', 'country_code', 'code', 'iso', 'iso2', 'name', 'country_name', 'label'] as $ck) {
+                        $cv = trim((string)($picked['raw'][$ck] ?? ''));
+                        if ($cv !== '') $cands[] = $cv;
+                    }
+                }
+                $cands[] = '';
+                foreach (array_unique($cands) as $cand) {
+                    $try = arb_otp_operators($apiId, $numberId, false, $cand);
+                    if (!empty($try['items'])) { $operators = $try; break; }
+                    $operators = $try;
+                }
             }
         }
     } else {

@@ -101,6 +101,7 @@ if (!function_exists('arb_otp_countries')) {
                 'price' => (int)($row['price'] ?? $row['cost'] ?? 0),
                 'stock' => (int)($row['stock'] ?? 0),
                 'country' => (string)($row['country'] ?? $row['country_code'] ?? $row['code'] ?? ''),
+                'raw' => $row,
             ];
         }
         arb_cache_set($key, $items, 900);
