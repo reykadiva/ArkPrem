@@ -120,7 +120,21 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
 </head>
 <body>
 
-
+<header class="topbar">
+    <div class="wrap topbar-in">
+        <a class="brand" href="index.php" aria-label="<?= htmlspecialchars($web_name) ?>">
+            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
+        </a>
+        <?php if ($is_reseller): ?>
+        <a href="logout.php" class="btn btn-ghost btn-sm">Logout</a>
+        <?php else: ?>
+        <a href="login.php" class="btn btn-cta btn-sm">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
+            Login Reseller
+        </a>
+        <?php endif; ?>
+    </div>
+</header>
 
 <main class="wrap page">
     <h1 class="sr-only">ArkPrem</h1>
@@ -237,17 +251,6 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
     </script>
     <?php endif; ?>
 
-    <div class="home-actions">
-        <?php if ($is_reseller): ?>
-        <a href="appspremium.php" class="btn btn-ghost btn-sm">Katalog</a>
-        <a href="riwayat.php" class="btn btn-ghost btn-sm">Riwayat</a>
-        <a href="logout.php" class="btn btn-ghost btn-sm">Logout</a>
-        <?php else: ?>
-        <a href="join.php" class="btn btn-ghost btn-sm">Join Reseller</a>
-        <a href="login.php" class="btn btn-ghost btn-sm">Login</a>
-        <?php endif; ?>
-    </div>
-
     <!-- Kategori layanan -->
     <section id="layanan" aria-labelledby="layananTitle">
         <div class="section-head">
@@ -276,70 +279,63 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
             <?php endforeach; ?>
         </div>
     </section>
-
-    <!-- Cara order -->
-    <section aria-labelledby="caraTitle">
-        <div class="section-head">
-            <h2 id="caraTitle">Cara order</h2>
-            <p class="hint">Pembayaran QRIS, status dicek otomatis</p>
-        </div>
-
-        <div class="grid-pack">
-            <div class="pack">
-                <div class="pack-top">
-                    <h3 class="pack-name">Pilih layanan</h3>
-                    <span class="tag">Langkah 1</span>
-                </div>
-                <p class="pack-note">Buka kategori di atas, lalu pilih produk atau paket yang kamu butuhkan.</p>
-            </div>
-
-            <div class="pack">
-                <div class="pack-top">
-                    <h3 class="pack-name">Isi data pesanan</h3>
-                    <span class="tag">Langkah 2</span>
-                </div>
-                <p class="pack-note">Isi data yang diminta produk, misalnya ID game, link postingan, atau nomor tujuan.</p>
-            </div>
-
-            <div class="pack">
-                <div class="pack-top">
-                    <h3 class="pack-name">Bayar lewat QRIS</h3>
-                    <span class="tag">Langkah 3</span>
-                </div>
-                <p class="pack-note">Kode QRIS muncul di halaman invoice. Semua bank dan e-wallet didukung, tanpa perlu transfer manual.</p>
-            </div>
-
-            <div class="pack">
-                <div class="pack-top">
-                    <h3 class="pack-name">Pesanan diproses</h3>
-                    <span class="tag">Langkah 4</span>
-                </div>
-                <p class="pack-note">Sistem mengecek pembayaran sendiri. Detail akun dan status pesanan tampil di invoice begitu dana masuk.</p>
-            </div>
-        </div>
-    </section>
 </main>
 
-<footer class="wrap foot">
-    <span>
-        &copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. Layanan digital dan akun premium dengan transaksi otomatis 24 jam. Jawa Barat, Indonesia.
-        <?php if ($admin_wa_link): ?>
-        <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer">WhatsApp admin<?= $admin_wa_formatted ? ' ' . htmlspecialchars($admin_wa_formatted) : '' ?></a>
-        <?php endif; ?>
-    </span>
-    <nav aria-label="Tautan kaki">
-        <a href="appspremium.php">Katalog Akun Premium</a>
-        <a href="topup.php">Top Up Game</a>
-        <a href="botwa.php">Bot WA &amp; Telegram</a>
-        <a href="sosmed.php">Sosmed Booster</a>
-        <a href="join.php">Join Reseller</a>
-        <?php if ($is_reseller): ?>
-        <a href="riwayat.php">Riwayat</a>
-        <a href="pricelist.php">Pricelist</a>
-        <a href="logout.php">Logout</a>
-        <?php endif; ?>
-    </nav>
+<footer class="site-foot">
+    <div class="wrap">
+        <div class="foot-grid">
+            <div class="foot-brand">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
+                <p>ArkPrem adalah platform penyedia layanan digital dan akun premium terpercaya dengan sistem transaksi otomatis 24 jam yang cepat, aman, dan hemat.</p>
+                <?php if ($admin_wa_link): ?>
+                <a class="foot-wa" href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer" aria-label="Hubungi WhatsApp admin">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.97L2 22l5.17-1.5A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.07.89.9-3-.19-.31a8.2 8.2 0 1 1 6.84 3.75Zm4.5-6.14c-.25-.13-1.46-.72-1.68-.8-.23-.09-.39-.13-.55.12-.16.25-.64.8-.78.96-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-1.97-1.21 7.4 7.4 0 0 1-1.36-1.7c-.14-.25-.02-.38.11-.5.11-.12.25-.29.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.55-1.34-.76-1.83-.2-.48-.4-.42-.55-.42h-.47c-.16 0-.42.06-.64.31-.22.25-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.47-.28Z"/></svg>
+                </a>
+                <?php endif; ?>
+            </div>
+
+            <div class="foot-col">
+                <h2 class="foot-h">Layanan</h2>
+                <ul class="foot-list">
+                    <li><a href="appspremium.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Katalog Akun Premium</a></li>
+                    <li><a href="topup.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Top Up Game</a></li>
+                    <li><a href="botwa.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Bot WA &amp; Telegram</a></li>
+                    <li><a href="sosmed.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Sosmed Booster</a></li>
+                    <?php if ($is_reseller): ?>
+                    <li><a href="riwayat.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Riwayat pesanan</a></li>
+                    <li><a href="pricelist.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Pricelist real-time</a></li>
+                    <?php else: ?>
+                    <li><a href="join.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Join Reseller</a></li>
+                    <?php endif; ?>
+                </ul>
+            </div>
+
+            <div class="foot-col">
+                <h2 class="foot-h">Hubungi kami</h2>
+                <div class="foot-info">
+                    <div>
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                        <span>Jawa Barat, Indonesia</span>
+                    </div>
+                    <?php if ($admin_wa_link): ?>
+                    <div>
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.97L2 22l5.17-1.5A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.07.89.9-3-.19-.31a8.2 8.2 0 1 1 6.84 3.75Zm4.5-6.14c-.25-.13-1.46-.72-1.68-.8-.23-.09-.39-.13-.55.12-.16.25-.64.8-.78.96-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-1.97-1.21 7.4 7.4 0 0 1-1.36-1.7c-.14-.25-.02-.38.11-.5.11-.12.25-.29.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.55-1.34-.76-1.83-.2-.48-.4-.42-.55-.42h-.47c-.16 0-.42.06-.64.31-.22.25-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.47-.28Z"/></svg>
+                        <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?></a>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="foot-legal">
+        <div class="wrap foot-legal-in">
+            <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
+            <span>Original Script Engine by <b>MARSHEP OLLO</b> &copy; 2026</span>
+        </div>
+    </div>
 </footer>
+
 
 <?php if (!$is_reseller && empty($_COOKIE[ARK_MODE_COOKIE])): ?>
 <div id="roleGate" class="gate" role="dialog" aria-modal="true" aria-labelledby="roleGateTitle">
