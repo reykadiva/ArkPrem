@@ -434,3 +434,21 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .gate-foot { margin: 18px 0 0; font-size: 10.5px; color: var(--text-3); }
 .gate-foot a { color: var(--text); text-decoration: underline; }
 @media (max-width: 640px) { .gate-grid { grid-template-columns: 1fr; } }
+
+/* ---------- sorotan: gaya panggung dengan pratinjau samping ---------- */
+.hero-slider { position: relative; max-width: 1120px; margin: 20px auto 4px; overflow: visible; background: transparent; border: 0; border-radius: 0; }
+.slide-stage { position: relative; overflow: hidden; border-radius: 18px; outline: none; }
+.slide-track { display: flex; gap: 14px; will-change: transform; }
+.slide { flex: 0 0 64%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; border: 1px solid transparent; background: #0F1012; opacity: .45; transform: scale(.9); cursor: pointer; transition: opacity .5s ease, transform .5s ease; scroll-snap-align: none; }
+.slide.is-active { opacity: 1; transform: scale(1); border-color: var(--border-strong); }
+.slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.slide-dots { position: static; margin: 14px 0 30px; display: flex; gap: 8px; justify-content: center; }
+.dot { width: 22px; height: 7px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .22); cursor: pointer; padding: 0; }
+.dot[aria-current="true"] { width: 30px; background: #fff; }
+@media (max-width: 767px) {
+  .hero-slider { margin: 12px auto 0; }
+  .slide-stage { border-radius: 14px; }
+  .slide-track { gap: 10px; }
+  .slide { flex-basis: 84%; border-radius: 14px; transform: scale(.94); }
+  .slide-dots { margin: 12px 0 22px; }
+}

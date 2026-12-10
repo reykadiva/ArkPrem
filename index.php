@@ -127,15 +127,15 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
 
     <?php if (!empty($slides)): ?>
     <section class="hero-slider" aria-roledescription="carousel" aria-label="Sorotan ArkPrem">
-        <div class="slides" id="slides">
-            <?php foreach ($slides as $i => $slide): ?>
-            <div class="slide" role="group" aria-roledescription="slide" aria-label="Slide <?= $i + 1 ?> dari <?= count($slides) ?>">
-                <img src="<?= htmlspecialchars($slide['file']) ?>" alt="Sorotan ArkPrem <?= $i + 1 ?>" width="<?= (int)$slide['w'] ?>" height="<?= (int)$slide['h'] ?>" <?= $i === 0 ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"' ?>>
+        <div class="slide-stage" id="slideStage" tabindex="0">
+            <div class="slide-track" id="slideTrack">
+                <?php foreach ($slides as $i => $slide): ?>
+                <div class="slide<?= $i === 0 ? ' is-active' : '' ?>" data-i="<?= $i ?>">
+                    <img src="<?= htmlspecialchars($slide['file']) ?>" alt="Sorotan ArkPrem <?= $i + 1 ?>" width="<?= (int)$slide['w'] ?>" height="<?= (int)$slide['h'] ?>" <?= $i === 0 ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"' ?>>
+                </div>
+                <?php endforeach; ?>
             </div>
-            <?php endforeach; ?>
         </div>
-        <button type="button" class="slide-nav prev" id="slidePrev" aria-label="Slide sebelumnya">&lsaquo;</button>
-        <button type="button" class="slide-nav next" id="slideNext" aria-label="Slide berikutnya">&rsaquo;</button>
         <div class="slide-dots" id="slideDots" role="tablist" aria-label="Pilih slide">
             <?php foreach ($slides as $i => $slide): ?>
             <button type="button" class="dot" role="tab" aria-label="Slide <?= $i + 1 ?>" aria-current="<?= $i === 0 ? 'true' : 'false' ?>" data-i="<?= $i ?>"></button>
@@ -144,34 +144,65 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
     </section>
     <script>
     (function () {
-        var sc = document.getElementById('slides');
-        if (!sc) return;
+        var stage = document.getElementById('slideStage');
+        var track = document.getElementById('slideTrack');
+        if (!stage || !track) return;
+        var real = Array.prototype.slice.call(track.children);
+        var total = real.length;
+        if (total < 2) return;
+        var lastClone = real[total - 1].cloneNode(true);
+        var firstClone = real[0].cloneNode(true);
+        lastClone.setAttribute('aria-hidden', 'true');
+        firstClone.setAttribute('aria-hidden', 'true');
+        track.insertBefore(lastClone, real[0]);
+        track.appendChild(firstClone);
+        var slides = Array.prototype.slice.call(track.children);
         var dots = Array.prototype.slice.call(document.querySelectorAll('#slideDots .dot'));
-        var total = dots.length;
-        var idx = 0;
+        var pos = 1;
         var timer = null;
         var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        function mark() { dots.forEach(function (d, n) { d.setAttribute('aria-current', n === idx ? 'true' : 'false'); }); }
-        function go(i) {
-            idx = (i + total) % total;
-            sc.scrollTo({ left: sc.clientWidth * idx, behavior: reduce ? 'auto' : 'smooth' });
-            mark();
+        function gap() { return parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap) || 14; }
+        function offsetFor(i) {
+            var w = slides[0].getBoundingClientRect().width;
+            return (stage.clientWidth - w) / 2 - i * (w + gap());
         }
-        function start() { if (reduce || timer) return; timer = setInterval(function () { go(idx + 1); }, 5000); }
+        function realIndex() { return (pos - 1 + total) % total; }
+        function paint(animate) {
+            track.style.transition = (animate !== false && !reduce) ? 'transform .55s cubic-bezier(.22,.8,.24,1)' : 'none';
+            track.style.transform = 'translateX(' + offsetFor(pos) + 'px)';
+            slides.forEach(function (s, i) { s.classList.toggle('is-active', i === pos); });
+            var r = realIndex();
+            dots.forEach(function (d, i) { d.setAttribute('aria-current', i === r ? 'true' : 'false'); });
+        }
+        function settle() {
+            if (pos === 0) { pos = total; paint(false); }
+            else if (pos === total + 1) { pos = 1; paint(false); }
+        }
+        function go(i, animate) {
+            pos = i;
+            paint(animate);
+            if (animate !== false && !reduce) setTimeout(settle, 600); else settle();
+        }
+        function start() { if (reduce || timer) return; timer = setInterval(function () { go(pos + 1); }, 5000); }
         function stop() { if (timer) { clearInterval(timer); timer = null; } }
-        document.getElementById('slidePrev').addEventListener('click', function () { stop(); go(idx - 1); start(); });
-        document.getElementById('slideNext').addEventListener('click', function () { stop(); go(idx + 1); start(); });
-        dots.forEach(function (d, i) { d.addEventListener('click', function () { stop(); go(i); start(); }); });
-        sc.addEventListener('pointerdown', stop, { passive: true });
-        sc.addEventListener('mouseenter', stop);
-        sc.addEventListener('mouseleave', start);
-        sc.addEventListener('focusin', stop);
-        sc.addEventListener('focusout', start);
-        sc.addEventListener('scroll', function () {
-            var i = Math.round(sc.scrollLeft / sc.clientWidth);
-            if (i !== idx && i >= 0 && i < total) { idx = i; mark(); }
-        }, { passive: true });
-        window.addEventListener('resize', function () { go(idx); });
+        dots.forEach(function (d, i) { d.addEventListener('click', function () { stop(); go(i + 1); start(); }); });
+        slides.forEach(function (s) { s.addEventListener('click', function () {
+            var i = slides.indexOf(s);
+            if (i !== pos) { stop(); go(i); start(); }
+        }); });
+        stage.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowRight') { stop(); go(pos + 1); start(); }
+            if (e.key === 'ArrowLeft') { stop(); go(pos - 1); start(); }
+        });
+        stage.addEventListener('mouseenter', stop);
+        stage.addEventListener('mouseleave', start);
+        stage.addEventListener('focusin', stop);
+        stage.addEventListener('focusout', start);
+        stage.addEventListener('pointerdown', stop);
+        window.addEventListener('resize', function () { paint(false); });
+        window.addEventListener('load', function () { paint(false); });
+        paint(false);
+        requestAnimationFrame(function () { paint(false); });
         start();
     })();
     </script>
