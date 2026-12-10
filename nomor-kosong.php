@@ -101,7 +101,7 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
                 <label class="block text-[10.5px] font-extrabold uppercase tracking-widest text-[#9A9AA3] mb-1" for="wa<?= (int)$op['operator_id'] ?>">Nomor WhatsApp kamu</label>
                 <input id="wa<?= (int)$op['operator_id'] ?>" name="wa" class="field mb-3" required inputmode="numeric" pattern="[0-9+ ]{8,20}" placeholder="08xxxxxxxxxx" value="<?= htmlspecialchars((string)($_COOKIE['ark_wa'] ?? '')) ?>">
                 <div class="flex items-center justify-between gap-3">
-                    <p class="money text-[15px] font-extrabold">Rp <?= number_format($price, 0, ',', '.') ?></p>
+                    <p class="money text-[15px] font-extrabold"><?= $price > 0 ? 'Rp ' . number_format($price, 0, ',', '.') : 'Harga menyusul' ?></p>
                     <button type="submit" class="btn btn-primary px-4">Sewa nomor</button>
                 </div>
             </div>
@@ -131,7 +131,8 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
         <a href="nomor-kosong.php?service=<?= (int)$serviceId ?>&amp;number=<?= (int)$ct['id'] ?>" class="card p-3.5 hover:border-[#0E9594] transition-colors">
             <p class="text-[12.5px] font-bold truncate" title="<?= htmlspecialchars($ct['name']) ?>"><?= htmlspecialchars($ct['name']) ?></p>
             <p class="text-[11px] text-[#8B8B93] mt-0.5"><?= (int)$ct['stock'] > 0 ? (int)$ct['stock'] . ' nomor' : 'Tersedia' ?></p>
-            <p class="money text-[12.5px] font-extrabold mt-1.5">Rp <?= number_format($sell($ct['price']), 0, ',', '.') ?></p>
+            <?php $cp = $sell($ct['price']); ?>
+            <p class="money text-[12.5px] font-extrabold mt-1.5"><?= $cp > 0 ? 'Rp ' . number_format($cp, 0, ',', '.') : 'Lihat harga' ?></p>
         </a>
         <?php endforeach; ?>
     </section>
@@ -162,7 +163,8 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
             <div class="p-3">
                 <p class="text-[12.5px] font-bold truncate" title="<?= htmlspecialchars($sv['name']) ?>"><?= htmlspecialchars($sv['name']) ?></p>
                 <p class="text-[11px] text-[#8B8B93] mt-0.5"><?= (int)$sv['stock'] > 0 ? (int)$sv['stock'] . ' nomor' : 'Tersedia' ?></p>
-                <p class="money text-[12.5px] font-extrabold mt-1.5">Rp <?= number_format($sell($sv['price']), 0, ',', '.') ?></p>
+                <?php $sp = $sell($sv['price']); ?>
+                <p class="money text-[12.5px] font-extrabold mt-1.5"><?= $sp > 0 ? 'Rp ' . number_format($sp, 0, ',', '.') : 'Harga per operator' ?></p>
             </div>
         </a>
         <?php endforeach; ?>

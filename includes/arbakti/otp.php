@@ -50,13 +50,14 @@ if (!function_exists('arb_otp_services')) {
             $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result']);
             foreach ($rows as $row) {
                 if (!is_array($row)) continue;
-                $id = (int)($row['id'] ?? $row['service_id'] ?? 0);
+                $id = (int)($row['service_code'] ?? $row['id'] ?? $row['service_id'] ?? 0);
                 if ($id <= 0) continue;
                 $items[] = [
                     'id' => $id,
-                    'name' => (string)($row['name'] ?? $row['service'] ?? ('Layanan ' . $id)),
+                    'name' => (string)($row['service_name'] ?? $row['name'] ?? $row['service'] ?? ('Layanan ' . $id)),
                     'price' => (int)($row['price'] ?? $row['price_seller'] ?? 0),
                     'stock' => (int)($row['stock'] ?? 0),
+                    'image' => (string)($row['service_img'] ?? ''),
                     'note' => (string)($row['desc'] ?? $row['description'] ?? ''),
                 ];
             }
@@ -92,12 +93,12 @@ if (!function_exists('arb_otp_countries')) {
         $items = [];
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
-            $id = (int)($row['id'] ?? $row['number_id'] ?? 0);
+            $id = (int)($row['number_id'] ?? $row['id'] ?? $row['country_id'] ?? $row['code'] ?? 0);
             if ($id <= 0) continue;
             $items[] = [
                 'id' => $id,
-                'name' => (string)($row['name'] ?? $row['country'] ?? $row['label'] ?? ('Negara ' . $id)),
-                'price' => (int)($row['price'] ?? 0),
+                'name' => (string)($row['country_name'] ?? $row['name'] ?? $row['country'] ?? $row['label'] ?? ('Negara ' . $id)),
+                'price' => (int)($row['price'] ?? $row['cost'] ?? 0),
                 'stock' => (int)($row['stock'] ?? 0),
             ];
         }
@@ -123,13 +124,13 @@ if (!function_exists('arb_otp_operators')) {
         $items = [];
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
-            $pid = (string)($row['provider_id'] ?? $row['id'] ?? '');
+            $pid = (string)($row['provider_id'] ?? $row['operator_code'] ?? $row['provider'] ?? $row['id'] ?? '');
             if ($pid === '') continue;
             $items[] = [
                 'provider_id' => $pid,
                 'operator_id' => (int)($row['operator_id'] ?? $row['id'] ?? 1),
-                'name' => (string)($row['name'] ?? $row['operator'] ?? ('Operator ' . $pid)),
-                'price' => (int)($row['price'] ?? 0),
+                'name' => (string)($row['operator_name'] ?? $row['name'] ?? $row['operator'] ?? ('Operator ' . $pid)),
+                'price' => (int)($row['price'] ?? $row['cost'] ?? $row['price_seller'] ?? 0),
                 'stock' => (int)($row['stock'] ?? 0),
             ];
         }
