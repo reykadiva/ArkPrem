@@ -88,9 +88,11 @@ Riwayat lokal disimpan di tabel `arbakti_withdrawals` (kolom `reference_id` dan 
 
 ## Validasi ID game
 
-Alur resmi Arbakti: `GET /api/v1/list-game` untuk daftar slug, lalu `GET /api/v1/game/:slug?id=...&zone=...` untuk membaca nickname. Game dengan `hasZoneId: true` wajib diisi zona; halaman order memakai bentuk `id|zona`.
+Alur resmi Arbakti: `GET /api/v1/list-game` untuk daftar slug, lalu `GET /api/v1/game/:slug?id=...&zone=...` untuk membaca nickname. Game dengan `hasZoneId: true` wajib diisi zona; halaman order menerima bentuk `12345678 1234`, `12345678|1234`, `12345678,1234`, atau `12345678 (1234)` dan menampilkan petunjuk zona otomatis pada produk yang memerlukannya.
 
-Slug dicari dari merek dan nama produk. Kalau pencocokan ragu, isi `arbakti_idgame_map` dari panel, mis. `{"MLBB":"mobile-legends"}`. Bila cakupan `idgame` belum ada pada kunci, slug tidak ketemu, atau Arbakti menolak, pesanan tetap lanjut tanpa cek supaya pembeli tidak terhalang. Tombol **Muat daftar game** di panel menguji apakah cakupan itu sudah aktif.
+Slug dicari dari merek dan nama produk. Kalau pencocokan ragu, isi `arbakti_idgame_map` dari panel, mis. `{"MLBB":"mobile-legends"}`.
+
+Pesanan ditolak hanya saat Arbakti menjawab jelas bahwa ID salah (HTTP 400, 404, atau 422) atau saat zona wajib belum diisi. Kalau cakupan `idgame` belum ada, slug tidak ketemu, atau layanan sedang gangguan, pesanan tetap lanjut tanpa cek supaya pembeli tidak terhalang. Nickname hasil cek disimpan di data pesanan. Tombol **Muat daftar game** di panel menguji apakah cakupan itu sudah aktif.
 
 ## Pemetaan event
 

@@ -134,10 +134,46 @@ if (!function_exists('arb_idgame_resolve')) {
     }
 }
 
+if (!function_exists('arb_idgame_parse_target')) {
+    /**
+     * Pisahkan ID dan zona. Bentuk yang diterima: "1234", "1234|5678",
+     * "1234,5678", "1234 5678", "1234 (5678)".
+     * @return array{0:string,1:string} [id, zone]
+     */
+    function arb_idgame_parse_target($target) {
+        $t = trim((string)$target);
+        if ($t === '') return ['', ''];
+        foreach (['|', ','] as $sep) {
+            if (strpos($t, $sep) !== false) {
+                $p = explode($sep, $t, 2);
+                return [trim($p[0]), trim((string)($p[1] ?? ''))];
+            }
+        }
+        if (preg_match('/^([A-Za-z0-9._-]+)\s*[\(\s]\s*([A-Za-z0-9._-]+)\s*\)?$/', $t, $m)) {
+            return [trim($m[1]), trim($m[2])];
+        }
+        return [$t, ''];
+    }
+}
+
+if (!function_exists('arb_idgame_needs_zone')) {
+    /** Benar kalau game ini meminta Zone ID, dipakai untuk petunjuk di form. */
+    function arb_idgame_needs_zone($sku, $brand = '', $name = '') {
+        $games = arb_idgame_games();
+        if (empty($games['ok'])) return false;
+        $slug = arb_idgame_resolve($sku, $brand, $name, $games['items']);
+        if ($slug === '') return false;
+        foreach ($games['items'] as $game) {
+            if ($game['slug'] === $slug) return !empty($game['has_zone']);
+        }
+        return false;
+    }
+}
+
 if (!function_exists('arb_idgame_check')) {
     /**
      * @param string $sku    SKU produk top up
-     * @param string $target ID tujuan, mis. "12345678" atau "12345678|1234"
+     * @param string $target ID tujuan, boleh berisi zona
      * @param string $brand  Merek produk, membantu pencocokan slug
      * @param string $name   Nama produk, membantu pencocokan slug
      * @return array{ok:bool,valid:bool,name:string,error:string,raw:mixed,slug:string}
@@ -155,13 +191,7 @@ if (!function_exists('arb_idgame_check')) {
             return $out;
         }
 
-        $id = $target;
-        $zone = '';
-        if (strpos($target, '|') !== false) {
-            $parts = explode('|', $target, 2);
-            $id = trim($parts[0]);
-            $zone = trim($parts[1]);
-        }
+        list($id, $zone) = arb_idgame_parse_target($target);
         if ($id === '') {
             $out['error'] = 'ID tujuan kosong.';
             return $out;
@@ -198,9 +228,12 @@ if (!function_exists('arb_idgame_check')) {
             if ($game['slug'] === $slug) { $hasZone = $game['has_zone']; break; }
         }
         if ($hasZone && $zone === '') {
-            $out['error'] = 'Game ini butuh zona. Tulis ID dalam bentuk id|zona.';
+            $out['ok'] = true;
+            $out['valid'] = false;
+            $out['error'] = 'Game ini butuh Zone ID. Tulis ID dan Zone, contoh 12345678 1234.';
             return $out;
         }
+        if (!$hasZone) $zone = '';
 
         $query = ['id' => $id];
         if ($zone !== '') $query['zone'] = $zone;
@@ -209,7 +242,9 @@ if (!function_exists('arb_idgame_check')) {
 
         if (!$r['ok']) {
             $msg = (string)($r['error'] ?? '');
-            if ((int)$r['status'] === 404) {
+            $status = (int)$r['status'];
+            // 400/404/422 berarti ID atau zona salah, bukan gangguan layanan.
+            if (in_array($status, [400, 404, 422], true)) {
                 $out['ok'] = true;
                 $out['valid'] = false;
                 $out['error'] = $msg !== '' ? $msg : 'ID tidak ditemukan.';
@@ -263,6 +298,9 @@ if (!function_exists('arb_idgame_gate')) {
         if (!$res['ok']) {
             arb_log('idgame', 'cek dilewati ' . $sku, ['error' => $res['error']]);
             return ['pass' => true, 'checked' => false, 'name' => '', 'error' => $res['error']];
+        }
+        if (empty($res['valid'])) {
+            arb_log('idgame', 'id ditolak ' . $sku, ['target' => $target, 'error' => $res['error']]);
         }
         return ['pass' => $res['valid'], 'checked' => true, 'name' => $res['name'], 'error' => $res['error']];
     }

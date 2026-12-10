@@ -167,6 +167,7 @@ $page_title = $detail ? (string)$detail['name'] : ($brand !== '' ? 'Top Up ' . $
     <?php elseif ($detail): ?>
     <!-- DETAIL PRODUK -->
     <?php $price = (float)$detail[$price_col] > 0 ? (float)$detail[$price_col] : (float)$detail['price_buyer']; ?>
+    <?php $needZone = arb_idgame_enabled() ? arb_idgame_needs_zone((string)$detail['ext_id'], (string)$detail['brand'], (string)$detail['name']) : false; ?>
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
         <section class="card p-5 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
@@ -194,8 +195,8 @@ $page_title = $detail ? (string)$detail['name'] : ($brand !== '' ? 'Top Up ' . $
 
                 <div>
                     <label class="block text-[11px] font-extrabold uppercase tracking-widest text-[#9A9AA3] mb-1.5" for="target">Tujuan / ID akun game</label>
-                    <input id="target" name="target" class="field" required minlength="3" maxlength="40" inputmode="numeric" placeholder="Contoh: 12345678 atau 12345678 (1234)" value="<?= htmlspecialchars((string)($_GET['target'] ?? '')) ?>">
-                    <p class="text-[11.5px] text-[#8B8B93] mt-1.5">Masukkan ID game sesuai petunjuk produk. Salah ID bukan tanggung jawab toko.</p>
+                    <input id="target" name="target" class="field" required minlength="3" maxlength="40" inputmode="numeric" placeholder="<?= $needZone ? 'Contoh: 12345678 1234' : 'Contoh: 12345678' ?>" value="<?= htmlspecialchars((string)($_GET['target'] ?? '')) ?>">
+                    <p class="text-[11.5px] text-[#8B8B93] mt-1.5"><?= $needZone ? 'Game ini memakai Zone ID. Tulis ID lalu Zone dipisah spasi, contoh 12345678 1234.' : 'Masukkan ID game sesuai petunjuk produk. Salah ID bukan tanggung jawab toko.' ?></p>
                 </div>
 
                 <div class="flex items-center justify-between gap-3 rounded-xl bg-[#151517] border border-[#34343A] p-3.5">

@@ -52,11 +52,11 @@ $is_reseller = $role === 'reseller';
 $reseller = ark_reseller();
 $web_name = ark_setting('web_name', 'ArkPrem');
 
-// Validasi ID game. Kalau kunci belum punya cakupan idgame, pesanan tetap lanjut.
+// Cek ID game. Kalau cakupan idgame belum ada, pesanan tetap lanjut.
 $gate = arb_idgame_gate($sku, $target);
 if (empty($gate['pass'])) {
     $why = $gate['error'] !== '' ? $gate['error'] : 'ID tidak ditemukan di server game.';
-    header('Location: ' . $back . '&err=' . urlencode($why));
+    header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode($why));
     exit;
 }
 $nick = (string)($gate['name'] ?? '');
@@ -97,6 +97,8 @@ if (!$ok) {
     header('Location: ' . $back . '&err=' . urlencode('Pesanan gagal dibuat. Coba lagi.'));
     exit;
 }
+
+if ($nick !== '') arb_trx_append_account($trx, 'Nama akun: ' . $nick);
 
 $bill = arb_create_bill($trx, $price, [
     'name' => $is_reseller ? (string)($reseller['name'] ?? 'Reseller') : 'Customer ' . $web_name,
