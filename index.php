@@ -282,58 +282,54 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
 </footer>
 
 <?php if (!$is_reseller && empty($_COOKIE[ARK_MODE_COOKIE])): ?>
-<!-- Gerbang pilihan role -->
-<dialog class="dialog" id="roleGate" aria-labelledby="roleGateTitle">
-    <div class="dialog-head">
-        <div style="min-width:0">
-            <p>Harga menyesuaikan pilihan</p>
-            <h2 id="roleGateTitle">Mau masuk sebagai apa?</h2>
+<div id="roleGate" class="gate" role="dialog" aria-modal="true" aria-labelledby="roleGateTitle">
+    <div class="gate-backdrop" data-gate-close="buyer"></div>
+    <div class="gate-card">
+        <div class="gate-head">
+            <div>
+                <h2 id="roleGateTitle">Mau masuk sebagai apa?</h2>
+                <p>Harga dan tampilan katalog menyesuaikan pilihanmu. Bisa diganti kapan saja.</p>
+            </div>
+            <button type="button" class="gate-close" onclick="dismissRoleGate()" aria-label="Tutup pilihan role">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
         </div>
-        <button type="button" class="dialog-close" onclick="dismissRoleGate()" aria-label="Tutup pilihan role">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
+        <div class="gate-grid">
+            <button type="button" class="gate-opt" data-buyer onclick="dismissRoleGate()">
+                <span class="gate-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8h12l-1 11H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
+                <b>Masuk sebagai Buyer</b>
+                <span>Belanja tanpa login. Harga Buyer tampil di katalog.</span>
+                <span class="go">Jelajahi layanan <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </button>
+            <a href="login.php" class="gate-opt reseller">
+                <span class="gate-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9h16l-1 10H5L4 9Z"/><path d="M4 9l2-4h12l2 4"/></svg></span>
+                <b>Masuk sebagai Reseller</b>
+                <span>Login pakai username dan password untuk harga modal.</span>
+                <span class="go">Buka login <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </a>
+        </div>
+        <p class="gate-foot">Belum punya akun reseller? <a href="join.php">Daftar lewat admin</a>.</p>
     </div>
-
-    <div class="dialog-body" style="padding:16px 18px;display:grid;gap:10px">
-        <button type="button" class="btn btn-primary btn-block" id="gateBuyer" onclick="dismissRoleGate()">Masuk sebagai buyer</button>
-        <p class="field-help" style="margin:0 0 4px">Belanja tanpa login. Harga buyer tampil di katalog.</p>
-        <a href="login.php" class="btn btn-ghost btn-block">Masuk sebagai reseller</a>
-        <p class="field-help" style="margin:0">Login pakai username dan password untuk harga modal.</p>
-    </div>
-
-    <p class="dialog-foot">
-        Belum punya akun reseller? <a href="join.php" style="color:var(--text);text-decoration:underline">Daftar lewat admin</a>.
-    </p>
-</dialog>
+</div>
 <?php endif; ?>
 
 <script>
-    function saveBuyerMode() {
-        try {
-            document.cookie = '<?= ARK_MODE_COOKIE ?>=buyer; path=/; max-age=31536000; SameSite=Lax';
-        } catch (err) {}
-    }
-
-    function dismissRoleGate() {
-        const gate = document.getElementById('roleGate');
-        if (gate && gate.open) gate.close();
-        saveBuyerMode();
-    }
-
-    (function initRoleGate() {
-        const gate = document.getElementById('roleGate');
-        if (!gate) return;
-        if (typeof gate.showModal === 'function') gate.showModal();
-        gate.addEventListener('close', saveBuyerMode);
-        gate.addEventListener('click', function (e) {
-            if (e.target === gate) dismissRoleGate();
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && gate.open) dismissRoleGate();
-        });
-        const buyer = document.getElementById('gateBuyer');
-        if (buyer) setTimeout(function () { buyer.focus(); }, 80);
-    })();
+function dismissRoleGate() {
+    var g = document.getElementById('roleGate');
+    if (!g) return;
+    g.remove();
+    document.body.style.overflow = '';
+    try { document.cookie = '<?= ARK_MODE_COOKIE ?>=buyer; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+}
+(function () {
+    var g = document.getElementById('roleGate');
+    if (!g) return;
+    document.body.style.overflow = 'hidden';
+    var b = g.querySelector('[data-buyer]');
+    if (b) setTimeout(function () { b.focus(); }, 80);
+    g.addEventListener('click', function (e) { if (e.target.closest('[data-gate-close]')) dismissRoleGate(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dismissRoleGate(); });
+})();
 </script>
 </body>
 </html>

@@ -411,3 +411,26 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 }
 
 .home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 30px; }
+
+/* ---------- gerbang peran ---------- */
+.gate { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.gate-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .75); }
+.gate-card { position: relative; width: 100%; max-width: 520px; margin: 32px 0; padding: 26px; background: #1B1B1E; border: 1px solid var(--border-strong); border-radius: 18px; }
+.gate-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.gate-head h2 { font-size: 19px; }
+.gate-head p { margin: 4px 0 0; font-size: 11px; color: var(--text-3); line-height: 1.5; }
+.gate-close { flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: var(--raise); border: 0; color: var(--text-2); cursor: pointer; }
+.gate-close:hover { background: var(--border); color: var(--text); }
+.gate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gate-opt { display: block; text-align: left; padding: 16px; border-radius: 12px; background: #151517; border: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer; transition: border-color var(--t-fast); }
+.gate-opt:hover { border-color: var(--accent-line); }
+.gate-opt.reseller:hover { border-color: #F97362; }
+.gate-ico { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 12px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
+.gate-opt.reseller .gate-ico { background: rgba(249, 115, 98, .14); color: #FDA4A0; }
+.gate-opt b { display: block; font-size: 13px; font-weight: 800; }
+.gate-opt span { display: block; margin-top: 4px; font-size: 11px; color: var(--text-3); line-height: 1.5; }
+.gate-opt .go { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--accent-text); }
+.gate-opt.reseller .go { color: #FDA4A0; }
+.gate-foot { margin: 18px 0 0; font-size: 10.5px; color: var(--text-3); }
+.gate-foot a { color: var(--text); text-decoration: underline; }
+@media (max-width: 640px) { .gate-grid { grid-template-columns: 1fr; } }
