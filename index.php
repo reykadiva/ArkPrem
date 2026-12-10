@@ -98,12 +98,8 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
 
 // ============================================================
 // ETALASE BERGULIR
-// Hanya item yang punya gambar di project dan halaman tujuan nyata.
+// Isinya produk satuan per game, bukan kartu kategori layanan.
 // ============================================================
-$shelf_card = function ($name, $img, $href) {
-    return ['name' => $name, 'img' => $img, 'href' => $href];
-};
-
 $shelf_games = [
     // nama di database, label kartu, berkas gambar
     ['MOBILE LEGENDS',        'Mobile Legends',        'mobile-legends'],
@@ -129,22 +125,16 @@ $shelf_games = [
     ['Tom and Jerry : Chase', 'Tom and Jerry Chase',   'tom-and-jerry-chase'],
 ];
 
-$game_cards = [];
+$shelf = [];
 foreach ($shelf_games as $g) {
     $file = 'assets/games/' . $g[2] . '.webp';
     if (!is_file(__DIR__ . '/' . $file)) continue;
-    $game_cards[] = $shelf_card($g[1], $file, 'topup.php?brand=' . urlencode($g[0]));
+    $shelf[] = [
+        'name' => $g[1],
+        'img'  => $file,
+        'href' => 'topup.php?brand=' . urlencode($g[0]),
+    ];
 }
-
-// Kartu layanan diselipkan di antara kartu game agar jalur tidak monoton.
-$shelf = array_merge(
-    [$shelf_card('Akun Premium', 'assets/services/apps-premium.webp', 'appspremium.php')],
-    array_slice($game_cards, 0, 5),
-    [$shelf_card('Bot WA & Telegram', 'assets/services/bot-wa.webp', 'botwa.php')],
-    array_slice($game_cards, 5, 5),
-    [$shelf_card('Sosmed Booster', 'assets/services/sosmed-booster.webp', 'sosmed.php')],
-    array_slice($game_cards, 10)
-);
 
 // Satu putaran jalur: jumlah kartu x (175 + 16) px, sekitar 62 px per detik.
 $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
@@ -483,7 +473,6 @@ $faq = [
     <div class="foot-legal">
         <div class="wrap foot-legal-in">
             <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-            <span>Original Script Engine by <b>MARSHEP OLLO</b> &copy; 2026</span>
         </div>
     </div>
 </footer>
