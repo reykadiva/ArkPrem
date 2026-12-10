@@ -127,6 +127,9 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
         <p class="text-[13px] font-bold">Belum ada operator untuk negara ini.</p>
         <p class="text-[12px] text-[#A1A1AA] mt-1"><?= htmlspecialchars(mb_substr((string)($operators['error'] ?? ''), 0, 200)) ?></p>
         <a href="nomor-kosong.php?service=<?= (int)$serviceId ?>" class="btn btn-ghost mt-3">Pilih negara lain</a>
+        <?php if (!empty($_GET['debug'])): ?>
+        <pre class="mt-3 text-[10.5px] text-[#8B8B93] whitespace-pre-wrap break-words"><?= htmlspecialchars(mb_substr((string)json_encode($picked['raw'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 0, 500)) ?></pre>
+        <?php endif; ?>
     </div>
     <?php else: ?>
     <section class="grid gap-3 sm:grid-cols-2">

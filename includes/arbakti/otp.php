@@ -80,7 +80,7 @@ if (!function_exists('arb_otp_services')) {
 if (!function_exists('arb_otp_countries')) {
     function arb_otp_countries($serviceId, $refresh = false) {
         $serviceId = (int)$serviceId;
-        $key = 'otp_countries_' . $serviceId;
+        $key = 'otp_countries_v2_' . $serviceId;
         if (!$refresh) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
@@ -114,7 +114,7 @@ if (!function_exists('arb_otp_operators')) {
         $serviceId = (int)$serviceId;
         $numberId = (int)$numberId;
         $country = trim((string)$country);
-        $key = 'otp_ops_' . $serviceId . '_' . $numberId . '_' . md5($country);
+        $key = 'otp_ops_v2_' . $serviceId . '_' . $numberId . '_' . md5($country);
         if (!$refresh) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
