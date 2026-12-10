@@ -229,9 +229,15 @@ $page_title = $detail ? (string)$detail['name'] : ($brand !== '' ? 'Top Up ' . $
     <?php elseif ($brand !== ''): ?>
     <!-- DAFTAR PAKET SATU BRAND -->
     <div class="flex items-end justify-between gap-3 mb-4">
-        <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">Top Up <?= htmlspecialchars($brand) ?></h1>
-            <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= count($brand_products) ?> paket tersedia · harga <?= $is_reseller ? 'reseller' : 'buyer' ?></p>
+        <div class="flex items-center gap-3 min-w-0">
+            <?php $brandCover = arb_game_cover($brand); ?>
+            <?php if ($brandCover !== ''): ?>
+            <img src="<?= htmlspecialchars($brandCover) ?>" alt="" width="48" height="68" loading="lazy" class="w-12 h-[68px] rounded-xl object-cover border border-[#323236] shrink-0">
+            <?php endif; ?>
+            <div class="min-w-0">
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight truncate">Top Up <?= htmlspecialchars($brand) ?></h1>
+                <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= count($brand_products) ?> paket tersedia · harga <?= $is_reseller ? 'reseller' : 'buyer' ?></p>
+            </div>
         </div>
         <a href="topup.php" class="btn btn-ghost shrink-0"><i class="fa-solid fa-arrow-left text-[11px]"></i> Semua game</a>
     </div>
@@ -261,7 +267,7 @@ $page_title = $detail ? (string)$detail['name'] : ($brand !== '' ? 'Top Up ' . $
     <div class="flex items-end justify-between gap-3 mb-4">
         <div>
             <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">Top Up Game</h1>
-            <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= count($brands) ?> game · <?= $product_count ?> paket · diproses otomatis 24 jam</p>
+            <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= count($brands) ?> game · <?= $product_count ?> paket<span class="hidden sm:inline"> · diproses otomatis 24 jam</span></p>
         </div>
         <span class="chip chip-live shrink-0"><i class="fa-solid fa-bolt text-[9px]"></i> Instan</span>
     </div>
