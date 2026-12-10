@@ -95,12 +95,29 @@ if (!function_exists('arb_otp_countries')) {
             if (!is_array($row)) continue;
             $id = (int)($row['number_id'] ?? $row['id'] ?? $row['country_id'] ?? $row['code'] ?? 0);
             if ($id <= 0) continue;
+            $providers = [];
+            $plist = is_array($row['pricelist'] ?? null) ? $row['pricelist'] : [];
+            foreach ($plist as $prow) {
+                if (!is_array($prow)) continue;
+                $pid = (string)($prow['provider_id'] ?? '');
+                if ($pid === '') continue;
+                $srv = (int)($prow['server_id'] ?? $prow['server'] ?? 0);
+                $providers[] = [
+                    'provider_id' => $pid,
+                    'operator_id' => $srv > 0 ? $srv : 1,
+                    'name' => $srv > 0 ? 'Server ' . $srv : $pid,
+                    'price' => (int)($prow['price'] ?? $prow['rate'] ?? 0),
+                    'stock' => (int)($prow['stock'] ?? 0),
+                    'available' => !isset($prow['available']) || !empty($prow['available']),
+                ];
+            }
             $items[] = [
                 'id' => $id,
                 'name' => (string)($row['country_name'] ?? $row['name'] ?? $row['country'] ?? $row['label'] ?? ('Negara ' . $id)),
                 'price' => (int)($row['price'] ?? $row['cost'] ?? 0),
-                'stock' => (int)($row['stock'] ?? 0),
-                'country' => (string)($row['country'] ?? $row['country_code'] ?? $row['code'] ?? ''),
+                'stock' => (int)($row['stock_total'] ?? $row['stock'] ?? 0),
+                'providers' => $providers,
+                'country' => (string)($row['iso_code'] ?? $row['country'] ?? $row['country_code'] ?? $row['code'] ?? ''),
                 'raw' => $row,
             ];
         }
@@ -187,5 +204,23 @@ if (!function_exists('arb_otp_pick')) {
         if ($productId <= 0 || !$conn) return null;
         $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$productId AND source='otp' LIMIT 1");
         return $q ? mysqli_fetch_assoc($q) : null;
+    }
+}
+
+if (!function_exists('arb_otp_providers')) {
+    /**
+     * Daftar operator untuk satu negara. Arbakti menaruh pricelist
+     * (provider, stok, harga) langsung di baris negara, jadi tidak
+     * perlu endpoint operator terpisah.
+     */
+    function arb_otp_providers($serviceId, $numberId) {
+        $numberId = (int)$numberId;
+        $res = arb_otp_countries((int)$serviceId);
+        foreach ($res['items'] as $item) {
+            if ((int)$item['id'] === $numberId) {
+                return ['ok' => true, 'error' => '', 'items' => $item['providers'] ?? []];
+            }
+        }
+        return ['ok' => false, 'error' => 'Negara tidak ditemukan pada layanan ini.', 'items' => []];
     }
 }
