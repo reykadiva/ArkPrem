@@ -258,10 +258,16 @@ if (!function_exists('arb_idgame_check')) {
 }
 
 if (!function_exists('arb_idgame_message')) {
-    /** Ganti pesan generik Arbakti dengan kalimat yang bisa ditindaklanjuti pembeli. */
+    /** Ganti pesan generik atau berbahasa Inggris dari Arbakti dengan kalimat yang jelas. */
     function arb_idgame_message($msg) {
         $msg = trim((string)$msg);
-        $generic = ['', 'Permintaan ditolak.', 'Permintaan ditolak', 'ID tidak ada', 'Not found', 'Validation failed'];
+        $low = strtolower($msg);
+        foreach (['invalid user account', 'not recognized', 'not found', 'user not exist'] as $needle) {
+            if ($low !== '' && strpos($low, $needle) !== false) {
+                return 'ID atau Zone tidak dikenali server game. Periksa lagi sebelum membayar.';
+            }
+        }
+        $generic = ['', 'Permintaan ditolak.', 'Permintaan ditolak', 'ID tidak ada', 'Validation failed'];
         if (in_array($msg, $generic, true)) {
             return 'ID atau Zone tidak ditemukan di server game. Periksa lagi sebelum membayar.';
         }

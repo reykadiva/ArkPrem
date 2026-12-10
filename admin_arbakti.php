@@ -88,6 +88,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $flash[] = ['ok', 'Pengaturan Arbakti disimpan.'];
         }
 
+        if ($action === 'idgame_test') {
+            $sku = trim((string)($_POST['idg_sku'] ?? ''));
+            $target = trim((string)($_POST['idg_target'] ?? ''));
+            if ($sku === '' || $target === '') {
+                $flash[] = ['err', 'SKU dan ID game wajib diisi untuk uji cek ID.'];
+            } else {
+                $brand = '';
+                $name = '';
+                $sq = mysqli_real_escape_string($conn, $sku);
+                $qr = mysqli_query($conn, "SELECT brand, name FROM arbakti_products WHERE source='topup' AND ext_id='$sq' LIMIT 1");
+                if ($qr && ($row = mysqli_fetch_assoc($qr))) {
+                    $brand = (string)($row['brand'] ?? '');
+                    $name = (string)($row['name'] ?? '');
+                }
+                $res = arb_idgame_check($sku, $target, $brand, $name);
+                if (empty($res['ok'])) {
+                    $flash[] = ['err', 'Cek ID gagal: ' . $res['error']];
+                } elseif (!empty($res['valid'])) {
+                    $flash[] = ['ok', 'ID valid · ' . $res['name'] . ' · slug ' . ($res['slug'] !== '' ? $res['slug'] : '-')];
+                } else {
+                    $flash[] = ['err', 'ID ditolak: ' . $res['error']];
+                }
+            }
+        }
+
         if ($action === 'idgame_games') {
             $g = arb_idgame_games(true);
             if (!empty($g['ok'])) {
@@ -438,6 +463,23 @@ $channelLabels = [
                     <span class="hint">Perubahan berlaku langsung setelah disimpan.</span>
                 </div>
             </form>
+
+            <div class="mt-5 pt-4 border-t border-[#323236]">
+                <h3 class="text-[11px] font-extrabold tracking-widest uppercase text-[#9A9AA3] mb-3">Cek ID game</h3>
+                <form method="post" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                    <input type="hidden" name="action" value="idgame_test">
+                    <div>
+                        <label class="label" for="idg_sku">SKU</label>
+                        <input id="idg_sku" name="idg_sku" class="field" placeholder="Mlcek.1" autocomplete="off" required>
+                    </div>
+                    <div>
+                        <label class="label" for="idg_target">ID game</label>
+                        <input id="idg_target" name="idg_target" class="field" placeholder="12345678 1234" inputmode="numeric" autocomplete="off" required>
+                    </div>
+                    <button class="btn btn-ghost" type="submit"><i class="fa-solid fa-magnifying-glass text-[11px]"></i> Cek</button>
+                </form>
+            </div>
 
             <div class="mt-5 pt-4 border-t border-[#323236]">
                 <h3 class="text-[11px] font-extrabold tracking-widest uppercase text-[#9A9AA3] mb-3">Aksi cepat</h3>
