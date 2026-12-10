@@ -98,6 +98,64 @@ if (!function_exists('arb_idgame_games')) {
     }
 }
 
+if (!function_exists('arb_idgame_best')) {
+    /**
+     * Skor kecocokan satu merek/nama produk terhadap daftar game.
+     * match: exact, prefix, contains, words, atau none.
+     * @return array{slug:string,name:string,has_zone:bool,score:int,match:string}
+     */
+    function arb_idgame_best($brand, $name, array $games) {
+        $bn = arb_idgame_norm($brand);
+        $words = array_values(array_unique(array_merge(arb_idgame_words($brand), arb_idgame_words($name))));
+        $best = ['slug' => '', 'name' => '', 'has_zone' => false, 'score' => 0, 'match' => 'none'];
+
+        foreach ($games as $game) {
+            $gn = arb_idgame_norm($game['name']);
+            if ($gn === '') continue;
+
+            $score = 0;
+            foreach ($words as $w) {
+                if (strpos($gn, $w) !== false) $score++;
+            }
+
+            $match = 'none';
+            if ($bn !== '' && $gn === $bn) {
+                $match = 'exact';
+                $score += 6;
+            } elseif ($bn !== '' && strpos($gn, $bn) === 0) {
+                $match = 'prefix';
+                $score += 4;
+            } elseif ($bn !== '' && strpos($gn, $bn) !== false) {
+                $match = 'contains';
+                $score += 2;
+            } elseif ($score >= 2) {
+                $match = 'words';
+            }
+
+            if ($match === 'none') continue;
+            if ($score > $best['score']) {
+                $best = [
+                    'slug' => (string)$game['slug'],
+                    'name' => (string)$game['name'],
+                    'has_zone' => !empty($game['has_zone']),
+                    'score' => $score,
+                    'match' => $match,
+                ];
+            }
+        }
+        return $best;
+    }
+}
+
+if (!function_exists('arb_idgame_confident')) {
+    /** Kecocokan dianggap aman kalau nama merek muncul utuh atau dua kata cocok. */
+    function arb_idgame_confident(array $best) {
+        if (($best['slug'] ?? '') === '') return false;
+        if (in_array($best['match'] ?? 'none', ['exact', 'prefix', 'contains'], true)) return true;
+        return (int)($best['score'] ?? 0) >= 3;
+    }
+}
+
 if (!function_exists('arb_idgame_resolve')) {
     /**
      * Cari slug paling cocok dari SKU, merek, atau nama produk.
@@ -109,30 +167,91 @@ if (!function_exists('arb_idgame_resolve')) {
         foreach ($candidates as $key) {
             if ($key !== '' && isset($map[$key])) return $map[$key];
         }
-
-        $words = array_merge(arb_idgame_words($brand), arb_idgame_words($name));
-        $words = array_values(array_unique($words));
-        if (empty($words)) return '';
-
-        $best = '';
-        $bestScore = 0;
-        foreach ($games as $game) {
-            $hay = arb_idgame_norm($game['name']);
-            $score = 0;
-            foreach ($words as $w) {
-                if (strpos($hay, $w) !== false) $score++;
-            }
-            if ($score === 0) continue;
-            // Merek yang sama persis di awal nama game menang tipis.
-            if ($brand !== '' && strpos($hay, arb_idgame_norm($brand)) === 0) $score += 3;
-            if ($score > $bestScore) {
-                $bestScore = $score;
-                $best = (string)$game['slug'];
-            }
-        }
-        return $bestScore > 0 ? $best : '';
+        $best = arb_idgame_best($brand, $name, $games);
+        return arb_idgame_confident($best) ? $best['slug'] : '';
     }
 }
+
+if (!function_exists('arb_idgame_scan')) {
+    /**
+     * Pindai semua merek top up dan cocokkan dengan daftar game Arbakti.
+     * Hasil lengkap disimpan sementara di arbakti_cache untuk panel.
+     */
+    function arb_idgame_scan() {
+        global $conn;
+        if (!$conn) return ['ok' => false, 'error' => 'Database tidak siap.', 'stats' => []];
+
+        $games = arb_idgame_games(true);
+        if (empty($games['ok'])) {
+            return ['ok' => false, 'error' => $games['error'], 'stats' => []];
+        }
+
+        $q = mysqli_query($conn, "SELECT brand, COUNT(*) jumlah, MIN(name) contoh FROM arbakti_products
+                                  WHERE source='topup' AND status=1 AND brand<>''
+                                  GROUP BY brand ORDER BY brand ASC");
+        $rows = [];
+        $mapped = 0;
+        $confident = 0;
+        $zone = 0;
+        if ($q) {
+            while ($r = mysqli_fetch_assoc($q)) {
+                $best = arb_idgame_best((string)$r['brand'], (string)$r['contoh'], $games['items']);
+                $ok = arb_idgame_confident($best);
+                $rows[] = [
+                    'brand' => (string)$r['brand'],
+                    'jumlah' => (int)$r['jumlah'],
+                    'slug' => $best['slug'],
+                    'game' => $best['name'],
+                    'match' => $best['match'],
+                    'score' => (int)$best['score'],
+                    'has_zone' => !empty($best['has_zone']),
+                    'confident' => $ok,
+                ];
+                if ($best['slug'] !== '') $mapped++;
+                if ($ok) $confident++;
+                if ($ok && !empty($best['has_zone'])) $zone++;
+            }
+        }
+
+        $stats = [
+            'at' => date('Y-m-d H:i:s'),
+            'games' => count($games['items']),
+            'brands' => count($rows),
+            'mapped' => $mapped,
+            'confident' => $confident,
+            'zone' => $zone,
+        ];
+        arb_cache_set('idgame_report', ['stats' => $stats, 'rows' => $rows], 86400);
+        return ['ok' => true, 'error' => '', 'stats' => $stats];
+    }
+}
+
+if (!function_exists('arb_idgame_report')) {
+    function arb_idgame_report() {
+        $hit = arb_cache_get('idgame_report');
+        return is_array($hit) ? $hit : ['stats' => [], 'rows' => []];
+    }
+}
+
+if (!function_exists('arb_idgame_apply_map')) {
+    /** Isi peta manual dari hasil pindai untuk merek yang cocok dengan yakin. */
+    function arb_idgame_apply_map() {
+        $report = arb_idgame_report();
+        $map = arb_idgame_map();
+        $added = 0;
+        foreach (($report['rows'] ?? []) as $row) {
+            if (empty($row['confident'])) continue;
+            $key = arb_idgame_norm((string)$row['brand']);
+            if ($key === '' || isset($map[$key])) continue;
+            $map[$key] = (string)$row['slug'];
+            $added++;
+        }
+        ark_save_setting('arbakti_idgame_map', json_encode($map, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        arb_cache_forget('idgame_report');
+        return $added;
+    }
+}
+
 
 if (!function_exists('arb_idgame_parse_target')) {
     /**

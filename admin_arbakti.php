@@ -88,6 +88,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $flash[] = ['ok', 'Pengaturan Arbakti disimpan.'];
         }
 
+        if ($action === 'idgame_scan') {
+            $scan = arb_idgame_scan();
+            if (!empty($scan['ok'])) {
+                $st = $scan['stats'];
+                $flash[] = ['ok', sprintf('Pindai selesai: %d merek, %d cocok yakin, %d butuh peta manual, %d game memakai zona. Arbakti menyediakan %d game.', (int)$st['brands'], (int)$st['confident'], (int)$st['brands'] - (int)$st['confident'], (int)$st['zone'], (int)$st['games'])];
+            } else {
+                $flash[] = ['err', 'Pindai gagal: ' . $scan['error']];
+            }
+        }
+
+        if ($action === 'idgame_map_auto') {
+            $added = arb_idgame_apply_map();
+            $flash[] = ['ok', 'Peta cek ID diperbarui: ' . (int)$added . ' merek ditambahkan.'];
+        }
+
         if ($action === 'idgame_test') {
             $sku = trim((string)($_POST['idg_sku'] ?? ''));
             $target = trim((string)($_POST['idg_target'] ?? ''));
@@ -221,6 +236,9 @@ $blockList = arb_block_brands();
 $withdrawals = arb_withdrawals(8);
 $idgameOn = ark_setting('arbakti_idgame', '0') === '1';
 $idgameMapRaw = (string)ark_setting('arbakti_idgame_map', '');
+$idgReport = arb_idgame_report();
+$idgStats = is_array($idgReport['stats'] ?? null) ? $idgReport['stats'] : [];
+$idgRows = is_array($idgReport['rows'] ?? null) ? $idgReport['rows'] : [];
 
 $mapped = 0;
 $q = mysqli_query($conn, "SELECT COUNT(*) c FROM services WHERE arb_product_id IS NOT NULL");
@@ -463,6 +481,49 @@ $channelLabels = [
                     <span class="hint">Perubahan berlaku langsung setelah disimpan.</span>
                 </div>
             </form>
+
+            <div class="mt-5 pt-4 border-t border-[#323236]">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <h3 class="text-[11px] font-extrabold tracking-widest uppercase text-[#9A9AA3]">Cakupan cek ID</h3>
+                    <form method="post">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                        <input type="hidden" name="action" value="idgame_scan">
+                        <button class="btn btn-ghost !min-h-0 !py-2 !px-2.5 text-[11px]" type="submit"><i class="fa-solid fa-magnifying-glass text-[10px]"></i> Pindai</button>
+                    </form>
+                </div>
+                <?php if (!empty($idgStats)): ?>
+                <p class="hint"><?= (int)$idgStats['brands'] ?> merek · <?= (int)$idgStats['confident'] ?> cocok yakin · <?= (int)$idgStats['zone'] ?> memakai zona · Arbakti punya <?= (int)$idgStats['games'] ?> game · <?= htmlspecialchars((string)$idgStats['at']) ?></p>
+                <div class="mt-2 max-h-64 overflow-auto rounded-lg border border-[#34343A]">
+                    <table class="w-full text-[11.5px]">
+                        <thead class="sticky top-0 bg-[#1B1B1E] text-[#9A9AA3]">
+                            <tr>
+                                <th class="text-left font-semibold px-2.5 py-1.5">Merek</th>
+                                <th class="text-left font-semibold px-2.5 py-1.5">Game Arbakti</th>
+                                <th class="text-right font-semibold px-2.5 py-1.5">Zona</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($idgRows as $row): ?>
+                            <tr class="border-t border-[#2A2A2E]">
+                                <td class="px-2.5 py-1.5 text-white font-semibold"><?= htmlspecialchars((string)$row['brand']) ?></td>
+                                <td class="px-2.5 py-1.5 <?= !empty($row['confident']) ? 'text-[#C7C7CE]' : 'text-[#8B8B93]' ?>">
+                                    <?= htmlspecialchars(!empty($row['confident']) ? (string)$row['game'] : 'perlu peta manual') ?>
+                                </td>
+                                <td class="px-2.5 py-1.5 text-right <?= !empty($row['has_zone']) ? 'text-[#0E9594] font-semibold' : 'text-[#5B5B63]' ?>"><?= !empty($row['has_zone']) ? 'ya' : '-' ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <form method="post" class="mt-2">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                    <input type="hidden" name="action" value="idgame_map_auto">
+                    <button class="btn btn-ghost w-full text-[11px]" type="submit"><i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i> Isi peta otomatis</button>
+                </form>
+                <?php else: ?>
+                <p class="hint">Pindai dulu untuk melihat merek mana yang bisa dicek ID-nya.</p>
+                <?php endif; ?>
+            </div>
 
             <div class="mt-5 pt-4 border-t border-[#323236]">
                 <h3 class="text-[11px] font-extrabold tracking-widest uppercase text-[#9A9AA3] mb-3">Cek ID game</h3>
