@@ -520,6 +520,22 @@ $channelLabels = [
                     <input type="hidden" name="action" value="idgame_map_auto">
                     <button class="btn btn-ghost w-full text-[11px]" type="submit"><i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i> Isi peta otomatis</button>
                 </form>
+                <?php $idgGames = arb_cache_get('idgame_games_report'); ?>
+                <?php if (is_array($idgGames) && $idgGames): ?>
+                <details class="mt-2 rounded-lg border border-[#34343A] px-2.5 py-2">
+                    <summary class="text-[11.5px] font-semibold text-[#C7C7CE] cursor-pointer">Daftar <?= count($idgGames) ?> game Arbakti</summary>
+                    <div class="mt-2 max-h-56 overflow-auto">
+                        <ul class="space-y-1">
+                            <?php foreach ($idgGames as $g): ?>
+                            <li class="text-[11px] leading-snug flex items-start justify-between gap-2">
+                                <span class="text-[#C7C7CE] min-w-0"><?= htmlspecialchars((string)$g['name']) ?></span>
+                                <span class="shrink-0 text-[#6B6B73] font-mono text-[10.5px]"><?= htmlspecialchars((string)$g['slug']) ?><?= !empty($g['has_zone']) ? ' · zona' : '' ?></span>
+                            </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                </details>
+                <?php endif; ?>
                 <?php else: ?>
                 <p class="hint">Pindai dulu untuk melihat merek mana yang bisa dicek ID-nya.</p>
                 <?php endif; ?>

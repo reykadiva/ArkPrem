@@ -222,6 +222,7 @@ if (!function_exists('arb_idgame_scan')) {
             'zone' => $zone,
         ];
         arb_cache_set('idgame_report', ['stats' => $stats, 'rows' => $rows], 86400);
+        arb_cache_set('idgame_games_report', $games['items'], 86400);
         return ['ok' => true, 'error' => '', 'stats' => $stats];
     }
 }
