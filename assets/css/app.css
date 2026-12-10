@@ -425,7 +425,7 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .gate-opt { display: block; text-align: left; padding: 16px; border-radius: 12px; background: #151517; border: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer; transition: border-color var(--t-fast); }
 .gate-opt:hover { border-color: var(--accent-line); }
 .gate-opt.reseller:hover { border-color: #F97362; }
-.gate-ico { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 12px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
+.gate-ico { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
 .gate-opt.reseller .gate-ico { background: rgba(249, 115, 98, .14); color: #FDA4A0; }
 .gate-opt b { display: block; font-size: 13px; font-weight: 800; }
 .gate-opt span { display: block; margin-top: 4px; font-size: 11px; color: var(--text-3); line-height: 1.5; }

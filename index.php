@@ -296,13 +296,13 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
         </div>
         <div class="gate-grid">
             <button type="button" class="gate-opt" data-buyer onclick="dismissRoleGate()">
-                <span class="gate-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8h12l-1 11H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
+                <span class="gate-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7 8V6.5a5 5 0 0 1 10 0V8h2.5a1 1 0 0 1 1 1.08l-1.1 10A2 2 0 0 1 17.42 21H6.58a2 2 0 0 1-1.99-1.84l-1.1-10A1 1 0 0 1 4.5 8H7Zm2 0h6V6.5a3 3 0 0 0-6 0V8Z"/></svg></span>
                 <b>Masuk sebagai Buyer</b>
                 <span>Belanja tanpa login. Harga Buyer tampil di katalog.</span>
                 <span class="go">Jelajahi layanan <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
             </button>
             <a href="login.php" class="gate-opt reseller">
-                <span class="gate-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9h16l-1 10H5L4 9Z"/><path d="M4 9l2-4h12l2 4"/></svg></span>
+                <span class="gate-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M4.6 4.8 3 9.2V10a3 3 0 0 0 3 3v6.5a1 1 0 0 0 1 1h4v-5h2v5h4a1 1 0 0 0 1-1V13a3 3 0 0 0 3-3v-.8l-1.6-4.4a2 2 0 0 0-1.9-1.3h-11a2 2 0 0 0-1.9 1.3Z"/></svg></span>
                 <b>Masuk sebagai Reseller</b>
                 <span>Login pakai username dan password untuk harga modal.</span>
                 <span class="go">Buka login <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
