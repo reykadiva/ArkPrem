@@ -100,6 +100,7 @@ if (!function_exists('arb_otp_countries')) {
                 'name' => (string)($row['country_name'] ?? $row['name'] ?? $row['country'] ?? $row['label'] ?? ('Negara ' . $id)),
                 'price' => (int)($row['price'] ?? $row['cost'] ?? 0),
                 'stock' => (int)($row['stock'] ?? 0),
+                'country' => (string)($row['country'] ?? $row['country_code'] ?? $row['code'] ?? ''),
             ];
         }
         arb_cache_set($key, $items, 900);
@@ -108,15 +109,18 @@ if (!function_exists('arb_otp_countries')) {
 }
 
 if (!function_exists('arb_otp_operators')) {
-    function arb_otp_operators($serviceId, $numberId, $refresh = false) {
+    function arb_otp_operators($serviceId, $numberId, $refresh = false, $country = '') {
         $serviceId = (int)$serviceId;
         $numberId = (int)$numberId;
-        $key = 'otp_ops_' . $serviceId . '_' . $numberId;
+        $country = trim((string)$country);
+        $key = 'otp_ops_' . $serviceId . '_' . $numberId . '_' . md5($country);
         if (!$refresh) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
         }
-        $r = arb_get(arb_otp_path('operators'), ['service_id' => $serviceId, 'number_id' => $numberId]);
+        $query = ['service_id' => $serviceId, 'number_id' => $numberId];
+        if ($country !== '') $query['country'] = $country;
+        $r = arb_get(arb_otp_path('operators'), $query);
         if (!$r['ok']) {
             return ['ok' => false, 'error' => $r['error'] ?: 'Daftar operator tidak terbaca.', 'items' => []];
         }

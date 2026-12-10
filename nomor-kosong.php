@@ -39,7 +39,13 @@ if ($ready) {
         if ($service) {
             $apiId = (int)$service['ext_id'];
             $countries = arb_otp_countries($apiId);
-            if ($numberId > 0) $operators = arb_otp_operators($apiId, $numberId);
+            if ($numberId > 0) {
+                $countryCode = '';
+                foreach ($countries['items'] as $ct) {
+                    if ((int)$ct['id'] === $numberId) { $countryCode = (string)($ct['country'] ?? ''); break; }
+                }
+                $operators = arb_otp_operators($apiId, $numberId, false, $countryCode);
+            }
         }
     } else {
         $where = ["source='otp'", "status=1"];
