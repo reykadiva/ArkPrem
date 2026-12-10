@@ -25,10 +25,12 @@ if (!arb_ready()) {
 
 $sku = trim((string)($_POST['sku'] ?? ''));
 $target = trim((string)($_POST['target'] ?? ''));
+$region = strtoupper(trim((string)($_POST['region'] ?? '')));
 $qty = 1;
 
 $back = 'topup.php';
 if ($sku !== '') $back .= '?brand=' . urlencode((string)($_POST['brand'] ?? '')) . '&sku=' . urlencode($sku);
+if ($region !== '') $back .= '&region=' . urlencode($region);
 
 if ($sku === '' || mb_strlen($target) < 3 || mb_strlen($target) > 40) {
     header('Location: ' . $back . '&err=' . urlencode('ID tujuan wajib diisi minimal 3 karakter.'));
@@ -103,7 +105,7 @@ if ($nick !== '') arb_trx_append_account($trx, 'Nama akun: ' . $nick);
 $bill = arb_create_bill($trx, $price, [
     'name' => $is_reseller ? (string)($reseller['name'] ?? 'Reseller') : 'Customer ' . $web_name,
     'phone' => $target_wa,
-], $product_name . ' → ' . $target);
+], $product_name . ' → ' . $target, 'QRIS', '');
 
 if (empty($bill['ok'])) {
     $msg = (string)($bill['error'] ?? 'Tagihan gagal dibuat.');
