@@ -65,15 +65,6 @@ $services = [
     ],
     [
         'code' => '03',
-        'name' => 'Nomor Kosong',
-        'desc' => 'Nomor baru untuk verifikasi OTP, kode masuk otomatis dan tampil di halaman invoice.',
-        'art'  => 'assets/services/nomor-kosong.webp',
-        'live' => true,
-        'href' => 'nomor-kosong.php',
-        'cta'  => 'Sewa nomor',
-    ],
-    [
-        'code' => '04',
         'name' => 'Bot WA & Telegram',
         'desc' => 'Bot pesan otomatis untuk jualan, CS, dan notifikasi order di WhatsApp atau Telegram.',
         'art'  => 'assets/services/bot-wa.webp',
@@ -82,7 +73,7 @@ $services = [
         'cta'  => 'Lihat produk',
     ],
     [
-        'code' => '05',
+        'code' => '04',
         'name' => 'Sosmed Booster',
         'desc' => 'Followers, likes, views, dan komentar untuk akun sosial media kamu atau klien.',
         'art'  => 'assets/services/sosmed-booster.webp',
@@ -105,7 +96,7 @@ foreach ($services as $svc) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pilih Layanan - <?= htmlspecialchars($web_name) ?></title>
 
-    <meta name="description" content="Pilih layanan <?= htmlspecialchars($web_name) ?>: akun premium, top up game, nomor kosong, bot WhatsApp dan Telegram, serta sosmed booster.">
+    <meta name="description" content="Pilih layanan <?= htmlspecialchars($web_name) ?>: akun premium, top up game, bot WhatsApp dan Telegram, serta sosmed booster.">
     <meta name="author" content="ArkPrem">
     <meta name="robots" content="index, follow">
 
@@ -350,7 +341,7 @@ foreach ($services as $svc) {
                     Pilih layanan ArkPrem.
                 </h1>
                 <p class="mt-3 text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl">
-                    Semua layanan sudah bisa dipesan sekarang: akun premium, top up game, nomor kosong untuk OTP, sosmed booster, dan bot WhatsApp/Telegram. Pembayaran QRIS otomatis, pesanan jalan 24 jam.
+                    Semua layanan sudah bisa dipesan sekarang: akun premium, top up game, sosmed booster, dan bot WhatsApp/Telegram. Pembayaran QRIS otomatis, pesanan jalan 24 jam.
                 </p>
                 <p class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1B1B1E] border border-[#34343A] text-[11px] font-bold text-[#C7C7CE]">
                     <i class="fa-solid fa-tag text-deepTeal" aria-hidden="true"></i>

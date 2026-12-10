@@ -148,7 +148,6 @@ if ($lastSync) {
 
 if ($needSync) {
     $sync = arb_sync_products(['topup']);
-    $sync['otp'] = arb_otp_sync();
     $sync['sosmed'] = arb_sosmed_sync();
     foreach ($sync as $source => $row) {
         if (!empty($row['ok'])) {

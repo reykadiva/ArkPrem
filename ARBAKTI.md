@@ -2,7 +2,7 @@
 
 Arbakti dipakai sebagai supplier produk sekaligus payment gateway. Toko tetap mengatur tampilan, katalog, dan harga jual.
 
-Cakupan layanan Arbakti di ArkPrem: **top up game**, **nomor kosong (OTP)**, dan **sosmed booster**. Akun premium tetap dari premku lewat `appspremium.php`.
+Cakupan layanan Arbakti di ArkPrem: **top up game** dan **sosmed booster**. Akun premium tetap dari premku lewat `appspremium.php`.
 
 ## Berkas
 
@@ -13,14 +13,14 @@ Cakupan layanan Arbakti di ArkPrem: **top up game**, **nomor kosong (OTP)**, dan
 | `includes/arbakti/pay.php` | Saldo, tagihan, channel, penarikan saldo |
 | `includes/arbakti/catalog.php` | Sinkron katalog, blokir merek, harga jual |
 | `includes/arbakti/order.php` | Transaksi lokal dan pesanan ke supplier |
-| `includes/arbakti/otp.php` | Nomor kosong: layanan, negara, operator |
+
 | `includes/arbakti/sosmed.php` | Sosmed booster |
 | `includes/arbakti/idgame.php` | Validasi ID game |
 | `includes/arbakti/webhook.php` | Pemroses event per jenis pesanan |
 | `webhook.php` | Endpoint publik, verifikasi HMAC, idempoten, balas 200 lalu proses |
 | `admin_arbakti.php` | Panel admin: kunci, uji koneksi, sinkron, blokir merek, tarik saldo, riwayat |
 | `topup.php`, `topup-order.php` | Katalog top up game dan pembuatan tagihan |
-| `nomor-kosong.php`, `nomor-kosong-order.php` | Sewa nomor untuk OTP |
+
 | `sosmed.php`, `sosmed-order.php` | Jasa suntik sosmed |
 | `pay-arbakti.php` | Bagian invoice Arbakti (QRIS/VA, hitung mundur, polling) yang dimuat oleh `pay.php` |
 | `cron_arbakti.php` | Jaring pengaman webhook dan sinkron katalog |
@@ -108,7 +108,7 @@ Pesanan ditolak hanya saat Arbakti menjawab jelas bahwa ID salah (HTTP 400, 404,
 | `payment.expired`, `payment.failed` | Transaksi `WAITING` jadi `FAILED` |
 | `payment.settled` | Dana cair dicatat di `arbakti_payments` |
 | `order.success`, `order.failed` | Top up selesai atau gagal, SN disimpan |
-| `otp.received`, `otp.completed`, `otp.canceled` | Kode OTP dan status sewa nomor |
+
 | `sosmed.success`, `sosmed.partial`, `sosmed.failed` | Status suntik sosmed |
 | `manual.success`, `manual.shipped`, `manual.failed` | Produk manual termasuk resi |
 | `withdrawal.succeeded`, `withdrawal.failed` | Status penarikan di `arbakti_withdrawals` |
@@ -129,6 +129,6 @@ Arbakti menghitung batas laju per akun. Request yang dibalas 429 atau 5xx diulan
 
 ## Batasan saat ini
 
-- Kunci Arbakti harus punya cakupan `topup`, `otp`, dan `sosmed`. Kalau sinkron menghasilkan nol baris, panel menampilkan bentuk balasan API supaya cepat dilacak.
+- Kunci Arbakti harus punya cakupan `topup` dan `sosmed`. Kalau sinkron menghasilkan nol baris, panel menampilkan bentuk balasan API supaya cepat dilacak.
 - Platform sosmed diambil dari `platform_name` (cadangan `category_name`) yang dikirim Arbakti, bukan ditebak dari nama layanan.
 - Penarikan saldo langsung diproses Arbakti; status akhir tetap mengikuti persetujuan di sisi mereka.

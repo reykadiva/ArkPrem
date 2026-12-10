@@ -165,11 +165,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         if ($action === 'sync') {
             $res = arb_sync_products(['topup']);
-            $otp = arb_otp_sync();
             $sosmed = arb_sosmed_sync();
-            $res['otp'] = $otp;
             $res['sosmed'] = $sosmed;
-            $labels = ['topup' => 'Top up', 'otp' => 'Nomor kosong', 'sosmed' => 'Sosmed'];
+            $labels = ['topup' => 'Top up', 'sosmed' => 'Sosmed'];
             foreach ($res as $source => $row) {
                 $label = $labels[$source] ?? ucfirst($source);
                 if (!empty($row['ok']) && (int)$row['total'] > 0) {
@@ -240,10 +238,10 @@ $q = mysqli_query($conn, "SELECT reference_id, channel, channel_code, amount_gro
 if ($q) while ($r = mysqli_fetch_assoc($q)) $payments[] = $r;
 
 $synced = [];
-$q = mysqli_query($conn, "SELECT source, total, inserted, updated, ok, message, created_at FROM arbakti_syncs WHERE source IN ('topup','otp','sosmed') ORDER BY id DESC LIMIT 9");
+$q = mysqli_query($conn, "SELECT source, total, inserted, updated, ok, message, created_at FROM arbakti_syncs WHERE source IN ('topup','sosmed') ORDER BY id DESC LIMIT 9");
 if ($q) while ($r = mysqli_fetch_assoc($q)) $synced[] = $r;
 
-$productCounts = ['topup' => 0, 'otp' => 0, 'sosmed' => 0];
+$productCounts = ['topup' => 0, 'sosmed' => 0];
 $q = mysqli_query($conn, "SELECT source, COUNT(*) c FROM arbakti_products GROUP BY source");
 if ($q) while ($r = mysqli_fetch_assoc($q)) $productCounts[$r['source']] = (int)$r['c'];
 
@@ -598,7 +596,7 @@ $channelLabels = [
                         <button class="btn btn-ghost" type="submit"><i class="fa-solid fa-arrows-rotate text-[11px]"></i> Sinkron produk</button>
                     </form>
                 </div>
-                <p class="hint mt-2">Sinkronisasi menarik top up game, nomor kosong, dan sosmed booster sekaligus. Merek pada daftar blokir tidak akan masuk katalog.</p>
+                <p class="hint mt-2">Sinkronisasi menarik top up game dan sosmed booster sekaligus. Merek pada daftar blokir tidak akan masuk katalog.</p>
             </div>
 
             <div class="mt-5 pt-4 border-t border-[#323236]">
@@ -646,10 +644,6 @@ $channelLabels = [
                     <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
                         <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Top up game</div>
                         <div class="money text-lg font-extrabold"><?= (int)($productCounts['topup'] ?? 0) ?></div>
-                    </div>
-                    <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
-                        <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Nomor kosong</div>
-                        <div class="money text-lg font-extrabold"><?= (int)($productCounts['otp'] ?? 0) ?></div>
                     </div>
                     <div class="rounded-xl bg-[#151517] border border-[#34343A] p-3">
                         <div class="text-[10.5px] font-bold uppercase tracking-widest text-[#8B8B93]">Sosmed</div>

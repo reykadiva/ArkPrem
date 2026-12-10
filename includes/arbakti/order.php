@@ -110,21 +110,6 @@ if (!function_exists('arb_place_order')) {
             return ['ok' => true, 'error' => '', 'ref' => (string)($data['ref_id'] ?? $ref), 'data' => $data];
         }
 
-        if ($source === 'otp') {
-            $meta = json_decode((string)($trx['arb_variant'] ?? ''), true);
-            $body = [
-                'service_id' => (int)($meta['service_id'] ?? 0),
-                'number_id' => (int)($meta['number_id'] ?? 0),
-                'provider_id' => (string)($meta['provider_id'] ?? ''),
-                'operator_id' => (int)($meta['operator_id'] ?? 1),
-                'ref_id' => $ref,
-            ];
-            $r = arb_post(arb_otp_path('order'), $body);
-            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null];
-            $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
-            return ['ok' => true, 'error' => '', 'ref' => (string)($data['ref_id'] ?? $ref), 'data' => $data];
-        }
-
         if ($source === 'sosmed') {
             $meta = json_decode((string)($trx['arb_variant'] ?? ''), true);
             $body = [

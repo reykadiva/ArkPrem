@@ -48,6 +48,74 @@ if (!function_exists('arb_sosmed_services')) {
     }
 }
 
+if (!function_exists('arb_sosmed_platform_list')) {
+    /** Platform yang dijual, sesuai urutan di halaman. */
+    function arb_sosmed_platform_list() {
+        return [
+            'Instagram'  => ['asset' => 'instagram',  'aliases' => ['instagram', 'ig']],
+            'TikTok'     => ['asset' => 'tiktok',     'aliases' => ['tiktok', 'tik tok']],
+            'Facebook'   => ['asset' => 'facebook',   'aliases' => ['facebook', 'fb', 'meta']],
+            'Telegram'   => ['asset' => 'telegram',   'aliases' => ['telegram', 'tg']],
+            'Shopee'     => ['asset' => 'shopee',     'aliases' => ['shopee']],
+            'Discord'    => ['asset' => 'discord',    'aliases' => ['discord']],
+            'YouTube'    => ['asset' => 'youtube',    'aliases' => ['youtube', 'yt']],
+            'Deezer'     => ['asset' => 'deezer',     'aliases' => ['deezer']],
+            'Bilibili'   => ['asset' => 'bilibili',   'aliases' => ['bilibili', 'b station']],
+            'Snack Video'=> ['asset' => 'snackvideo', 'aliases' => ['snack video', 'snackvideo', 'snack']],
+            'Threads'    => ['asset' => 'threads',    'aliases' => ['threads']],
+            'Twitter'    => ['asset' => 'twitter',    'aliases' => ['twitter', 'x', 'x/twitter', 'twitter/x']],
+        ];
+    }
+}
+
+if (!function_exists('arb_sosmed_allowed')) {
+    /** Nama platform dari supplier menjadi nama baku, atau '' bila tidak dijual. */
+    function arb_sosmed_allowed($label) {
+        $key = strtolower(trim((string)$label));
+        $key = preg_replace('/\s+/', ' ', $key);
+        if ($key === '') return '';
+        foreach (arb_sosmed_platform_list() as $canon => $info) {
+            if ($key === strtolower($canon)) return $canon;
+            if (in_array($key, $info['aliases'], true)) return $canon;
+        }
+        return '';
+    }
+}
+
+if (!function_exists('arb_sosmed_asset')) {
+    /** Gambar platform di assets/sosmed, atau '' bila belum ada. */
+    function arb_sosmed_asset($canon) {
+        $list = arb_sosmed_platform_list();
+        $slug = $list[$canon]['asset'] ?? '';
+        if ($slug === '') return '';
+        foreach (['webp', 'png', 'jpg', 'jpeg'] as $ext) {
+            $rel = 'assets/sosmed/' . $slug . '.' . $ext;
+            if (is_file(ARB_ROOT . '/' . $rel)) return $rel;
+        }
+        return '';
+    }
+}
+
+if (!function_exists('arb_sosmed_purge_extra')) {
+    /** Hapus layanan sosmed yang platformnya tidak dijual. */
+    function arb_sosmed_purge_extra() {
+        global $conn;
+        if (!$conn) return 0;
+        $q = mysqli_query($conn, "SELECT id, brand FROM arbakti_products WHERE source='sosmed'");
+        if (!$q) return 0;
+        $ids = [];
+        while ($r = mysqli_fetch_assoc($q)) {
+            if (arb_sosmed_allowed($r['brand']) === '') $ids[] = (int)$r['id'];
+        }
+        $deleted = 0;
+        foreach (array_chunk($ids, 500) as $chunk) {
+            mysqli_query($conn, "DELETE FROM arbakti_products WHERE id IN (" . implode(',', $chunk) . ")");
+            $deleted += count($chunk);
+        }
+        return $deleted;
+    }
+}
+
 if (!function_exists('arb_sosmed_sync')) {
     function arb_sosmed_sync() {
         $res = arb_sosmed_services(true);
@@ -58,7 +126,12 @@ if (!function_exists('arb_sosmed_sync')) {
         $c = arb_cfg();
         $ins = 0;
         $upd = 0;
+        $allowed = 0;
         foreach ($res['items'] as $item) {
+            $platform = arb_sosmed_allowed($item['platform']);
+            if ($platform === '') continue;
+            $item['platform'] = $platform;
+            $allowed++;
             $bits = [];
             if ($item['min'] > 0) $bits[] = 'min ' . $item['min'];
             if ($item['max'] > 0) $bits[] = 'maks ' . $item['max'];
@@ -82,8 +155,11 @@ if (!function_exists('arb_sosmed_sync')) {
             if ($saved === 'insert') $ins++;
             elseif ($saved === 'update') $upd++;
         }
-        arb_sync_log('sosmed', count($res['items']), $ins, $upd, true, 'Sinkron selesai');
-        return ['ok' => true, 'error' => '', 'total' => count($res['items']), 'inserted' => $ins, 'updated' => $upd];
+        $purged = arb_sosmed_purge_extra();
+        $msg = 'Sinkron selesai';
+        if ($purged > 0) $msg .= ', ' . $purged . ' layanan di luar daftar dibersihkan';
+        arb_sync_log('sosmed', $allowed, $ins, $upd, true, $msg);
+        return ['ok' => true, 'error' => '', 'total' => $allowed, 'inserted' => $ins, 'updated' => $upd];
     }
 }
 
@@ -94,7 +170,9 @@ if (!function_exists('arb_sosmed_pick')) {
         $productId = (int)$productId;
         if ($productId <= 0 || !$conn) return null;
         $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$productId AND source='sosmed' LIMIT 1");
-        return $q ? mysqli_fetch_assoc($q) : null;
+        $row = $q ? mysqli_fetch_assoc($q) : null;
+        if ($row && arb_sosmed_allowed($row['brand']) === '') return null;
+        return $row;
     }
 }
 

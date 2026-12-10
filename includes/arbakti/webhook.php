@@ -41,13 +41,6 @@ if (!function_exists('arb_webhook_process')) {
             case 'order.failed':
                 return arb_handle_topup($event, $data, $ref);
 
-            case 'otp.received':
-                return arb_handle_otp_received($data, $ref);
-
-            case 'otp.completed':
-            case 'otp.canceled':
-                return arb_handle_otp_close($event, $data, $ref);
-
             case 'sosmed.success':
             case 'sosmed.partial':
             case 'sosmed.failed':
@@ -192,36 +185,6 @@ if (!function_exists('arb_handle_topup')) {
 
         arb_trx_set_status($localRef, 'FAILED', $msg !== '' ? $msg : 'Transaksi gagal di supplier.', $supplierStatus !== '' ? $supplierStatus : 'Gagal');
         return ['ok' => true, 'note' => 'topup gagal'];
-    }
-}
-
-if (!function_exists('arb_handle_otp_received')) {
-    function arb_handle_otp_received(array $data, $ref) {
-        $trx = arb_find_trx($ref, $data);
-        if (!$trx) return ['ok' => true, 'note' => 'ref otp tidak dikenal'];
-        $localRef = (string)$trx['trx_local'];
-
-        $code = trim((string)($data['otp_code'] ?? ($data['code'] ?? '')));
-        $number = trim((string)($data['phone_number'] ?? ($data['number'] ?? '')));
-        $text = 'Kode OTP: ' . ($code !== '' ? $code : '-');
-        if ($number !== '') $text = 'Nomor: ' . $number . "\n" . $text;
-        arb_trx_append_account($localRef, $text);
-        arb_trx_set_status($localRef, 'PROCESSING', null, 'OTP_RECEIVED');
-        return ['ok' => true, 'note' => 'kode otp diterima'];
-    }
-}
-
-if (!function_exists('arb_handle_otp_close')) {
-    function arb_handle_otp_close($event, array $data, $ref) {
-        $trx = arb_find_trx($ref, $data);
-        if (!$trx) return ['ok' => true, 'note' => 'ref otp tidak dikenal'];
-        $localRef = (string)$trx['trx_local'];
-        if ($event === 'otp.completed') {
-            arb_trx_set_status($localRef, 'COMPLETED', null, 'OTP_DONE');
-            return ['ok' => true, 'note' => 'otp selesai'];
-        }
-        arb_trx_set_status($localRef, 'FAILED', 'Order OTP dibatalkan.', 'OTP_CANCELED');
-        return ['ok' => true, 'note' => 'otp batal'];
     }
 }
 

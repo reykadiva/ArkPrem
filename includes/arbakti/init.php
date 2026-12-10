@@ -13,7 +13,6 @@ require_once __DIR__ . '/pay.php';       // saldo, tagihan, channel, penarikan
 require_once __DIR__ . '/catalog.php';   // katalog, blokir merek, harga jual
 require_once __DIR__ . '/region.php';    // pengelompokan region dari nama produk
 require_once __DIR__ . '/order.php';     // transaksi lokal, pesanan supplier
-require_once __DIR__ . '/otp.php';       // nomor kosong
 require_once __DIR__ . '/sosmed.php';    // sosmed booster
 require_once __DIR__ . '/idgame.php';    // validasi ID game
 require_once __DIR__ . '/webhook.php';   // pemroses event webhook

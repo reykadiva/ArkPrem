@@ -87,7 +87,6 @@ if (!function_exists('ark_page_foot')) {
         <div class="flex flex-wrap items-center gap-3 text-[11.5px] font-semibold text-[#C7C7CE]">
             <a href="index.php" class="hover:text-white">Layanan</a>
             <a href="topup.php" class="hover:text-white">Top Up Game</a>
-            <a href="nomor-kosong.php" class="hover:text-white">Nomor Kosong</a>
             <a href="sosmed.php" class="hover:text-white">Sosmed</a>
             <a href="appspremium.php" class="hover:text-white">Apps Premium</a>
         </div>
