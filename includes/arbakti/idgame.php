@@ -363,8 +363,9 @@ if (!function_exists('arb_idgame_check')) {
         if (!$r['ok']) {
             $msg = trim((string)($r['error'] ?? ''));
             $status = (int)$r['status'];
-            // 400/404/422 berarti ID atau zona salah, bukan gangguan layanan.
-            if (in_array($status, [400, 404, 422], true)) {
+            // 404 selalu berarti ID tidak ada. 400/422 hanya dipakai untuk menolak
+            // kalau pesannya memang soal akun, bukan soal parameter internal.
+            if ($status === 404 || (in_array($status, [400, 422], true) && arb_idgame_id_error($msg))) {
                 $out['ok'] = true;
                 $out['valid'] = false;
                 $out['error'] = arb_idgame_message($msg);
@@ -374,6 +375,23 @@ if (!function_exists('arb_idgame_check')) {
             return $out;
         }
         return arb_idgame_read($r['data'], $out);
+    }
+}
+
+if (!function_exists('arb_idgame_id_error')) {
+    /** Pesan 400/422 yang memang menunjuk akun atau zona yang salah. */
+    function arb_idgame_id_error($msg) {
+        $msg = trim((string)$msg);
+        if ($msg === '') return true;
+        $low = strtolower($msg);
+        foreach ([
+            'invalid user', 'user account', 'not recognized', 'not found', 'not exist',
+            'does not exist', 'unknown', 'salah', 'tidak ditemukan', 'tidak ada',
+            'kosong', 'invalid', 'wrong',
+        ] as $needle) {
+            if (strpos($low, $needle) !== false) return true;
+        }
+        return false;
     }
 }
 
