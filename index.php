@@ -95,6 +95,59 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
     $dim = @getimagesize(__DIR__ . '/' . $slidePath);
     $slides[] = ['file' => $slidePath, 'w' => $dim ? $dim[0] : 1600, 'h' => $dim ? $dim[1] : 900];
 }
+
+// ============================================================
+// ETALASE BERGULIR
+// Hanya item yang punya gambar di project dan halaman tujuan nyata.
+// ============================================================
+$shelf_card = function ($name, $img, $href) {
+    return ['name' => $name, 'img' => $img, 'href' => $href];
+};
+
+$shelf_games = [
+    // nama di database, label kartu, berkas gambar
+    ['MOBILE LEGENDS',        'Mobile Legends',        'mobile-legends'],
+    ['FREE FIRE',             'Free Fire',             'free-fire'],
+    ['PUBG MOBILE',           'PUBG Mobile',           'pubg-mobile'],
+    ['Valorant',              'Valorant',              'valorant'],
+    ['Honor of Kings',        'Honor of Kings',        'honor-of-kings'],
+    ['Genshin Impact',        'Genshin Impact',        'genshin-impact'],
+    ['Call of Duty MOBILE',   'Call of Duty Mobile',   'call-of-duty-mobile'],
+    ['Arena Breakout',        'Arena Breakout',        'arena-breakout'],
+    ['Blood Strike',          'Blood Strike',          'blood-strike'],
+    ['Wuthering Waves',       'Wuthering Waves',       'wuthering-waves'],
+    ['Zenless Zone Zero',     'Zenless Zone Zero',     'zenless-zone-zero'],
+    ['Honkai Star Rail',      'Honkai Star Rail',      'honkai-star-rail'],
+    ['Magic Chess',           'Magic Chess',           'magic-chess'],
+    ['Sausage Man',           'Sausage Man',           'sausage-man'],
+    ['Super Sus',             'Super Sus',             'super-sus'],
+    ['Growtopia',             'Growtopia',             'growtopia'],
+    ['Zepeto',                'Zepeto',                'zepeto'],
+    ['Aniimo',                'Aniimo',                'aniimo'],
+    ['Where Winds Meet',      'Where Winds Meet',      'where-winds-meet'],
+    ['Metal Slug Awakening',  'Metal Slug Awakening',  'metal-slug-awakening'],
+    ['Tom and Jerry : Chase', 'Tom and Jerry Chase',   'tom-and-jerry-chase'],
+];
+
+$game_cards = [];
+foreach ($shelf_games as $g) {
+    $file = 'assets/games/' . $g[2] . '.webp';
+    if (!is_file(__DIR__ . '/' . $file)) continue;
+    $game_cards[] = $shelf_card($g[1], $file, 'topup.php?brand=' . urlencode($g[0]));
+}
+
+// Kartu layanan diselipkan di antara kartu game agar jalur tidak monoton.
+$shelf = array_merge(
+    [$shelf_card('Akun Premium', 'assets/services/apps-premium.webp', 'appspremium.php')],
+    array_slice($game_cards, 0, 5),
+    [$shelf_card('Bot WA & Telegram', 'assets/services/bot-wa.webp', 'botwa.php')],
+    array_slice($game_cards, 5, 5),
+    [$shelf_card('Sosmed Booster', 'assets/services/sosmed-booster.webp', 'sosmed.php')],
+    array_slice($game_cards, 10)
+);
+
+// Satu putaran jalur: jumlah kartu x (175 + 16) px, sekitar 62 px per detik.
+$shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -280,6 +333,25 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
         </div>
     </section>
 </main>
+
+<?php if (!empty($shelf)): ?>
+<section class="shelf" aria-label="Etalase layanan ArkPrem" style="--shelf-dur: <?= (int)$shelf_dur ?>s">
+    <div class="shelf-mask">
+        <div class="shelf-track">
+            <?php for ($copy = 0; $copy < 2; $copy++): ?>
+            <div class="shelf-set"<?= $copy === 1 ? ' aria-hidden="true"' : '' ?>>
+                <?php foreach ($shelf as $item): ?>
+                <a class="shelf-card" href="<?= htmlspecialchars($item['href']) ?>"<?= $copy === 1 ? ' tabindex="-1"' : '' ?>>
+                    <img src="<?= htmlspecialchars($item['img']) ?>" alt="" width="175" height="235" loading="lazy" decoding="async">
+                    <b><?= htmlspecialchars($item['name']) ?></b>
+                </a>
+                <?php endforeach; ?>
+            </div>
+            <?php endfor; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
 
 <footer class="site-foot">
     <div class="wrap">
