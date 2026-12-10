@@ -64,7 +64,7 @@ if (!function_exists('arb_otp_services')) {
                 ark_save_setting('arbakti_otp_path_services', $path);
                 break;
             }
-            $tried[] = $path . ' (kosong: ' . arb_shape_hint($r['data']) . ')';
+            $tried[] = $path . ' -> ' . mb_substr((string)json_encode($r['data'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 0, 150);
             $hint = arb_shape_hint($r['data']);
         }
 
