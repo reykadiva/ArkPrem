@@ -31,7 +31,7 @@ if (!function_exists('arb_sosmed_services')) {
                 'price' => (float)($row['price'] ?? $row['rate'] ?? 0),
                 'min' => (int)($row['min'] ?? $row['min_order'] ?? 1),
                 'max' => (int)($row['max'] ?? $row['max_order'] ?? 0),
-                'platform' => (string)($row['platform'] ?? $row['category'] ?? ''),
+                'platform' => (string)($row['platform'] ?? $row['category'] ?? '') !== '' ? (string)($row['platform'] ?? $row['category']) : arb_sosmed_platform((string)($row['name'] ?? $row['service_name'] ?? '')),
                 'note' => (string)($row['desc'] ?? $row['description'] ?? ''),
             ];
         }
@@ -54,8 +54,8 @@ if (!function_exists('arb_sosmed_sync')) {
                 'ext_id' => (string)$item['id'],
                 'variant' => '',
                 'name' => $item['name'],
-                'category' => $item['platform'] !== '' ? $item['platform'] : 'Sosmed',
-                'brand' => $item['platform'] !== '' ? $item['platform'] : 'Sosmed',
+                'category' => $item['platform'] !== '' ? $item['platform'] : 'Lainnya',
+                'brand' => $item['platform'] !== '' ? $item['platform'] : 'Lainnya',
                 'image' => '',
                 'price' => (float)$item['price'],
                 'min' => (int)$item['min'],
@@ -81,5 +81,29 @@ if (!function_exists('arb_sosmed_pick')) {
         if ($productId <= 0 || !$conn) return null;
         $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$productId AND source='sosmed' LIMIT 1");
         return $q ? mysqli_fetch_assoc($q) : null;
+    }
+}
+
+if (!function_exists('arb_sosmed_platform')) {
+    /** Tebak platform dari nama layanan karena API tidak selalu mengirimnya. */
+    function arb_sosmed_platform($name) {
+        $n = ' ' . strtolower((string)$name) . ' ';
+        $map = [
+            'instagram' => 'Instagram', ' ig ' => 'Instagram',
+            'tiktok' => 'TikTok', 'tik tok' => 'TikTok',
+            'youtube' => 'YouTube', ' yout ' => 'YouTube',
+            'facebook' => 'Facebook', ' fb ' => 'Facebook',
+            'twitter' => 'Twitter', ' x/twitter' => 'Twitter',
+            'telegram' => 'Telegram', 'spotify' => 'Spotify',
+            'shopee' => 'Shopee', 'whatsapp' => 'WhatsApp', ' wa ' => 'WhatsApp',
+            'threads' => 'Threads', 'linkedin' => 'LinkedIn',
+            'soundcloud' => 'SoundCloud', 'likee' => 'Likee',
+            'snack' => 'Snack Video', 'douyin' => 'Douyin',
+            'google' => 'Google', 'maps' => 'Google Maps',
+        ];
+        foreach ($map as $needle => $label) {
+            if (strpos($n, $needle) !== false) return $label;
+        }
+        return 'Lainnya';
     }
 }
