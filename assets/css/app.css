@@ -366,3 +366,20 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
   .plat-name { padding: 8px 10px; font-size: 11px; }
   .plat-meta { display: none; }
 }
+
+/* ---------- invoice ---------- */
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.stack { display: grid; gap: 16px; }
+.row-between { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.pill-wait { background: rgba(250, 204, 21, .12); color: #FDE68A; border: 1px solid rgba(250, 204, 21, .3); }
+.pill-ok { background: rgba(16, 185, 129, .14); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, .35); }
+.pill-bad { background: rgba(248, 113, 113, .14); color: #FCA5A5; border: 1px solid rgba(248, 113, 113, .35); }
+.qr { background: #fff; border-radius: 14px; padding: 12px; display: inline-flex; }
+.qr img, .qr canvas { display: block; width: 200px; height: 200px; }
+.copybox { background: var(--raise); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 12px 14px; }
+.dl { display: grid; gap: 10px; margin: 0; font-size: 12.5px; }
+.dl div { display: flex; justify-content: space-between; gap: 12px; }
+.dl dt { color: var(--text-3); }
+.dl dd { margin: 0; font-weight: 700; text-align: right; }
+@media (max-width: 767px) { .qr img, .qr canvas { width: 176px; height: 176px; } }
