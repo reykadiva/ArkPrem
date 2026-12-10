@@ -241,19 +241,31 @@ if (!function_exists('arb_idgame_check')) {
         $out['raw'] = $r['data'];
 
         if (!$r['ok']) {
-            $msg = (string)($r['error'] ?? '');
+            $msg = trim((string)($r['error'] ?? ''));
             $status = (int)$r['status'];
             // 400/404/422 berarti ID atau zona salah, bukan gangguan layanan.
             if (in_array($status, [400, 404, 422], true)) {
                 $out['ok'] = true;
                 $out['valid'] = false;
-                $out['error'] = $msg !== '' ? $msg : 'ID tidak ditemukan.';
+                $out['error'] = arb_idgame_message($msg);
                 return $out;
             }
             $out['error'] = $msg !== '' ? $msg : 'Validasi ID gagal.';
             return $out;
         }
         return arb_idgame_read($r['data'], $out);
+    }
+}
+
+if (!function_exists('arb_idgame_message')) {
+    /** Ganti pesan generik Arbakti dengan kalimat yang bisa ditindaklanjuti pembeli. */
+    function arb_idgame_message($msg) {
+        $msg = trim((string)$msg);
+        $generic = ['', 'Permintaan ditolak.', 'Permintaan ditolak', 'ID tidak ada', 'Not found', 'Validation failed'];
+        if (in_array($msg, $generic, true)) {
+            return 'ID atau Zone tidak ditemukan di server game. Periksa lagi sebelum membayar.';
+        }
+        return $msg;
     }
 }
 
@@ -267,7 +279,7 @@ if (!function_exists('arb_idgame_read')) {
         $out['ok'] = true;
         $out['valid'] = $nick !== '' && $status !== false;
         $out['name'] = $nick;
-        if (!$out['valid']) $out['error'] = (string)($payload['message'] ?? $d['message'] ?? 'ID tidak ditemukan.');
+        if (!$out['valid']) $out['error'] = arb_idgame_message((string)($payload['message'] ?? $d['message'] ?? ''));
         return $out;
     }
 }

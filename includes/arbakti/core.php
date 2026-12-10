@@ -281,9 +281,11 @@ if (!function_exists('arb_request')) {
             if (isset($json['error']) && is_array($json['error'])) {
                 $out['error'] = (string)($json['error']['message'] ?? $json['error']['code'] ?? 'Kesalahan Arbakti.');
             } elseif (isset($json['status']) && $json['status'] === false) {
-                $out['error'] = (string)($json['msg'] ?? 'Permintaan ditolak.');
+                $msg = $json['msg'] ?? ($json['message'] ?? null);
+                if ($msg === null && isset($json['error']) && is_scalar($json['error'])) $msg = $json['error'];
+                $out['error'] = is_scalar($msg) && trim((string)$msg) !== '' ? (string)$msg : 'Permintaan ditolak.';
             } elseif (isset($json['success']) && $json['success'] === false) {
-                $out['error'] = (string)($json['message'] ?? 'Permintaan ditolak.');
+                $out['error'] = (string)($json['message'] ?? $json['msg'] ?? 'Permintaan ditolak.');
             }
         } else {
             $out['error'] = 'Balasan bukan JSON (HTTP ' . $status . ').';
