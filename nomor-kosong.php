@@ -3,8 +3,9 @@
  * ====================================================================
  * ArkPrem - NOMOR KOSONG (OTP) - katalog Arbakti
  * ====================================================================
- * Alur: pilih layanan -> pilih negara -> pilih operator -> bayar.
- * Kode OTP masuk lewat webhook dan tampil di halaman invoice.
+ * Daftar layanan dibaca dari tabel supaya ringan meski supplier
+ * mengirim ribuan layanan. Negara dan operator diambil langsung
+ * dari Arbakti saat layanan dipilih.
  * ====================================================================
  */
 
@@ -18,27 +19,48 @@ $ready = arb_ready();
 $role = ark_role();
 $is_reseller = $role === 'reseller';
 $web_name = ark_setting('web_name', 'ArkPrem');
+$price_col = $is_reseller ? 'price_reseller' : 'price_buyer';
 
 $serviceId = (int)($_GET['service'] ?? 0);
 $numberId = (int)($_GET['number'] ?? 0);
+$search = trim((string)($_GET['q'] ?? ''));
+$page = max(1, (int)($_GET['page'] ?? 1));
+$per = 24;
 
-$services = ['ok' => true, 'error' => '', 'items' => []];
+$rows = [];
+$total = 0;
+$service = null;
 $countries = ['ok' => true, 'error' => '', 'items' => []];
 $operators = ['ok' => true, 'error' => '', 'items' => []];
-$service = null;
 
 if ($ready) {
-    $services = arb_otp_services();
-    foreach ($services['items'] as $item) {
-        if ($serviceId > 0 && (int)$item['id'] === $serviceId) $service = $item;
+    if ($serviceId > 0) {
+        $service = arb_otp_pick($serviceId);
+        if ($service) {
+            $apiId = (int)$service['ext_id'];
+            $countries = arb_otp_countries($apiId);
+            if ($numberId > 0) $operators = arb_otp_operators($apiId, $numberId);
+        }
+    } else {
+        $where = ["source='otp'", "status=1"];
+        if ($search !== '') $where[] = "name LIKE '%" . mysqli_real_escape_string($conn, $search) . "%'";
+        $w = implode(' AND ', $where);
+        $qc = mysqli_query($conn, "SELECT COUNT(*) c FROM arbakti_products WHERE $w");
+        if ($qc) $total = (int)(mysqli_fetch_assoc($qc)['c'] ?? 0);
+        $offset = ($page - 1) * $per;
+        $qr = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE $w ORDER BY name ASC LIMIT $offset, $per");
+        if ($qr) while ($r = mysqli_fetch_assoc($qr)) $rows[] = $r;
     }
-    if ($service) $countries = arb_otp_countries($serviceId);
-    if ($service && $numberId > 0) $operators = arb_otp_operators($serviceId, $numberId);
 }
 
+$sellOf = function (array $row) use ($price_col) {
+    $sell = (float)($row[$price_col] ?? 0);
+    return $sell > 0 ? $sell : (float)($row['price_buyer'] ?? 0);
+};
 $sell = function ($modal) { return arb_price_for((float)$modal); };
+$pages = max(1, (int)ceil($total / $per));
 $err = trim((string)($_GET['err'] ?? ''));
-$page_title = $service ? $service['name'] : 'Nomor Kosong';
+$page_title = $service ? (string)$service['name'] : 'Nomor Kosong';
 
 echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $web_name . '. Pilih layanan, negara, dan operator, kode dikirim otomatis.', $web_name);
 ?>
@@ -67,7 +89,12 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
     <div class="rounded-xl px-4 py-3 text-[12.5px] font-semibold bg-red-500/10 border border-red-500/30 text-red-200 mb-4"><?= htmlspecialchars($err) ?></div>
     <?php endif; ?>
 
-    <?php if ($ready && $service && $numberId > 0): ?>
+    <?php if ($ready && $serviceId > 0 && !$service): ?>
+    <div class="card p-6 max-w-xl">
+        <p class="text-[13px] font-bold">Layanan tidak ditemukan.</p>
+        <a href="nomor-kosong.php" class="btn btn-ghost mt-3">Lihat semua layanan</a>
+    </div>
+    <?php elseif ($ready && $service && $numberId > 0): ?>
     <!-- PILIH OPERATOR -->
     <div class="flex items-end justify-between gap-3 mb-4">
         <div>
@@ -80,14 +107,15 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
     <?php if (empty($operators['items'])): ?>
     <div class="card p-6 max-w-xl">
         <p class="text-[13px] font-bold">Belum ada operator untuk negara ini.</p>
-        <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= htmlspecialchars((string)($operators['error'] ?? '')) ?></p>
+        <p class="text-[12px] text-[#A1A1AA] mt-1"><?= htmlspecialchars(mb_substr((string)($operators['error'] ?? ''), 0, 200)) ?></p>
+        <a href="nomor-kosong.php?service=<?= (int)$serviceId ?>" class="btn btn-ghost mt-3">Pilih negara lain</a>
     </div>
     <?php else: ?>
     <section class="grid gap-3 sm:grid-cols-2">
         <?php foreach ($operators['items'] as $op): ?>
         <?php $price = $sell($op['price']); ?>
         <form method="post" action="nomor-kosong-order.php" class="card p-4 flex flex-col gap-3">
-            <input type="hidden" name="service_id" value="<?= (int)$serviceId ?>">
+            <input type="hidden" name="service_id" value="<?= (int)$service['ext_id'] ?>">
             <input type="hidden" name="number_id" value="<?= (int)$numberId ?>">
             <input type="hidden" name="provider_id" value="<?= htmlspecialchars((string)$op['provider_id']) ?>">
             <input type="hidden" name="operator_id" value="<?= (int)$op['operator_id'] ?>">
@@ -123,15 +151,16 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
     <?php if (empty($countries['items'])): ?>
     <div class="card p-6 max-w-xl">
         <p class="text-[13px] font-bold">Negara belum terbaca.</p>
-        <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= htmlspecialchars((string)($countries['error'] ?? '')) ?></p>
+        <p class="text-[12px] text-[#A1A1AA] mt-1"><?= htmlspecialchars(mb_substr((string)($countries['error'] ?? ''), 0, 200)) ?></p>
+        <a href="nomor-kosong.php" class="btn btn-ghost mt-3">Pilih layanan lain</a>
     </div>
     <?php else: ?>
     <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         <?php foreach ($countries['items'] as $ct): ?>
+        <?php $cp = $sell($ct['price']); ?>
         <a href="nomor-kosong.php?service=<?= (int)$serviceId ?>&amp;number=<?= (int)$ct['id'] ?>" class="card p-3.5 hover:border-[#0E9594] transition-colors">
             <p class="text-[12.5px] font-bold truncate" title="<?= htmlspecialchars($ct['name']) ?>"><?= htmlspecialchars($ct['name']) ?></p>
             <p class="text-[11px] text-[#8B8B93] mt-0.5"><?= (int)$ct['stock'] > 0 ? (int)$ct['stock'] . ' nomor' : 'Tersedia' ?></p>
-            <?php $cp = $sell($ct['price']); ?>
             <p class="money text-[12.5px] font-extrabold mt-1.5"><?= $cp > 0 ? 'Rp ' . number_format($cp, 0, ',', '.') : 'Lihat harga' ?></p>
         </a>
         <?php endforeach; ?>
@@ -143,32 +172,55 @@ echo ark_page_head($page_title, 'Sewa nomor kosong untuk verifikasi OTP di ' . $
     <div class="flex items-end justify-between gap-3 mb-4">
         <div>
             <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">Nomor Kosong</h1>
-            <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= count($services['items']) ?> layanan · kode OTP masuk otomatis 24 jam</p>
+            <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= $total ?> layanan · kode OTP masuk otomatis 24 jam</p>
         </div>
         <span class="chip chip-live shrink-0"><i class="fa-solid fa-bolt text-[9px]"></i> Instan</span>
     </div>
 
-    <?php if (empty($services['items'])): ?>
+    <form method="get" action="nomor-kosong.php" class="flex gap-2 mb-4">
+        <label for="q" class="sr-only">Cari layanan</label>
+        <input id="q" name="q" class="field" placeholder="Cari layanan, cth: WhatsApp" value="<?= htmlspecialchars($search) ?>">
+        <button type="submit" class="btn btn-ghost shrink-0"><i class="fa-solid fa-magnifying-glass text-[11px]"></i> Cari</button>
+        <?php if ($search !== ''): ?>
+        <a href="nomor-kosong.php" class="btn btn-ghost shrink-0" aria-label="Reset"><i class="fa-solid fa-xmark text-[11px]"></i></a>
+        <?php endif; ?>
+    </form>
+
+    <?php if (empty($rows)): ?>
     <div class="card p-6 max-w-xl">
-        <p class="text-[13px] font-bold">Katalog nomor belum tersedia.</p>
-        <p class="text-[12.5px] text-[#A1A1AA] mt-1"><?= htmlspecialchars((string)($services['error'] ?? 'Admin perlu menyinkronkan katalog dari panel Arbakti.')) ?></p>
+        <p class="text-[13px] font-bold">Layanan belum tersedia.</p>
+        <p class="text-[12.5px] text-[#A1A1AA] mt-1">Coba kata kunci lain, atau minta admin menjalankan sinkron katalog dari panel Arbakti.</p>
+        <a href="nomor-kosong.php" class="btn btn-ghost mt-4">Lihat semua</a>
     </div>
     <?php else: ?>
     <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-        <?php foreach ($services['items'] as $sv): ?>
+        <?php foreach ($rows as $sv): ?>
+        <?php $sp = $sellOf($sv); ?>
         <a href="nomor-kosong.php?service=<?= (int)$sv['id'] ?>" class="card overflow-hidden group hover:border-[#0E9594] transition-colors">
             <div class="thumb h-24 flex items-center justify-center">
                 <div class="initial" aria-hidden="true"><?= htmlspecialchars(ark_initial($sv['name'])) ?></div>
             </div>
             <div class="p-3">
                 <p class="text-[12.5px] font-bold truncate" title="<?= htmlspecialchars($sv['name']) ?>"><?= htmlspecialchars($sv['name']) ?></p>
-                <p class="text-[11px] text-[#8B8B93] mt-0.5"><?= (int)$sv['stock'] > 0 ? (int)$sv['stock'] . ' nomor' : 'Tersedia' ?></p>
-                <?php $sp = $sell($sv['price']); ?>
+                <p class="text-[11px] text-[#8B8B93] mt-0.5">Pilih negara</p>
                 <p class="money text-[12.5px] font-extrabold mt-1.5"><?= $sp > 0 ? 'Rp ' . number_format($sp, 0, ',', '.') : 'Harga per operator' ?></p>
             </div>
         </a>
         <?php endforeach; ?>
     </section>
+
+    <?php if ($pages > 1): ?>
+    <nav class="flex items-center justify-center gap-2 mt-6" aria-label="Halaman layanan">
+        <?php $base = 'nomor-kosong.php?' . ($search !== '' ? 'q=' . urlencode($search) . '&' : ''); ?>
+        <?php if ($page > 1): ?>
+        <a href="<?= htmlspecialchars($base) ?>page=<?= $page - 1 ?>" class="btn btn-ghost px-3" aria-label="Sebelumnya"><i class="fa-solid fa-chevron-left text-[11px]"></i></a>
+        <?php endif; ?>
+        <span class="text-[12px] font-bold text-[#C7C7CE]">Halaman <?= $page ?> / <?= $pages ?></span>
+        <?php if ($page < $pages): ?>
+        <a href="<?= htmlspecialchars($base) ?>page=<?= $page + 1 ?>" class="btn btn-ghost px-3" aria-label="Berikutnya"><i class="fa-solid fa-chevron-right text-[11px]"></i></a>
+        <?php endif; ?>
+    </nav>
+    <?php endif; ?>
     <?php endif; ?>
     <?php endif; ?>
 
