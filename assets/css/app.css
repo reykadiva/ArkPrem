@@ -383,3 +383,31 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .dl dt { color: var(--text-3); }
 .dl dd { margin: 0; font-weight: 700; text-align: right; }
 @media (max-width: 767px) { .qr img, .qr canvas { width: 176px; height: 176px; } }
+
+/* ---------- sorotan beranda ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.hero-slider { position: relative; margin: 18px 0 34px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--panel); }
+.slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.slides::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; scroll-snap-align: start; aspect-ratio: 16 / 9; background: #0F1012; }
+.slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.slide-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid var(--border-strong);
+  background: rgba(10, 11, 13, .68); color: #fff; font-size: 22px; line-height: 1;
+  cursor: pointer;
+}
+.slide-nav:hover { background: rgba(10, 11, 13, .86); }
+.slide-nav.prev { left: 12px; }
+.slide-nav.next { right: 12px; }
+.slide-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; gap: 8px; justify-content: center; }
+.dot { width: 26px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .38); cursor: pointer; }
+.dot[aria-current="true"] { background: #fff; width: 34px; }
+@media (max-width: 767px) {
+  .hero-slider { margin: 12px 0 24px; border-radius: var(--r-md); }
+  .slide-nav { width: 44px; height: 44px; }
+  .dot { height: 8px; }
+}
+
+.home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 30px; }

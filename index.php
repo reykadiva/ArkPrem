@@ -88,17 +88,22 @@ foreach ($services as $svc) {
     if (!empty($svc['live'])) $active_services++;
 }
 
-$scene = 'assets/services/apps-premium.webp';
-if (!is_file(__DIR__ . '/' . $scene)) $scene = '';
+$slides = [];
+foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slideFile) {
+    $slidePath = 'assets/main_page_slides/' . $slideFile;
+    if (!is_file(__DIR__ . '/' . $slidePath)) continue;
+    $dim = @getimagesize(__DIR__ . '/' . $slidePath);
+    $slides[] = ['file' => $slidePath, 'w' => $dim ? $dim[0] : 1600, 'h' => $dim ? $dim[1] : 900];
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pilih Layanan - <?= htmlspecialchars($web_name) ?></title>
+    <title>ArkPrem - Layanan Digital Otomatis</title>
 
-    <meta name="description" content="Pilih layanan <?= htmlspecialchars($web_name) ?>: akun premium, top up game, bot WhatsApp dan Telegram, serta sosmed booster.">
+    <meta name="description" content="ArkPrem: akun premium, top up game, sosmed booster, dan bot WhatsApp/Telegram. Pembayaran QRIS otomatis 24 jam.">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#121212">
     <meta name="color-scheme" content="dark">
@@ -115,56 +120,73 @@ if (!is_file(__DIR__ . '/' . $scene)) $scene = '';
 </head>
 <body>
 
-<header class="topbar">
-    <div class="wrap topbar-in">
-        <a class="brand" href="index.php" aria-label="<?= htmlspecialchars($web_name) ?>">
-            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
-        </a>
-        <nav class="nav" aria-label="Navigasi utama">
-            <?php if ($is_reseller): ?>
-            <a href="appspremium.php" style="min-height:44px">Katalog</a>
-            <a href="riwayat.php" style="min-height:44px">Riwayat</a>
-            <a href="logout.php" style="min-height:44px">Logout</a>
-            <?php else: ?>
-            <a href="join.php" style="min-height:44px">Join Reseller</a>
-            <a href="login.php" style="min-height:44px">Login</a>
-            <?php endif; ?>
-        </nav>
-    </div>
-</header>
+
 
 <main class="wrap page">
-    <nav class="crumb" aria-label="Breadcrumb"><span>Layanan</span></nav>
+    <h1 class="sr-only">ArkPrem</h1>
 
-    <!-- Hero: satu scene besar, teks di sisi kiri -->
-    <section class="svc" aria-labelledby="heroTitle">
-        <?php if ($scene !== ''): ?>
-        <div class="svc-art">
-            <img src="<?= htmlspecialchars($scene) ?>" alt="" width="520" height="693" fetchpriority="high" decoding="async">
+    <?php if (!empty($slides)): ?>
+    <section class="hero-slider" aria-roledescription="carousel" aria-label="Sorotan ArkPrem">
+        <div class="slides" id="slides">
+            <?php foreach ($slides as $i => $slide): ?>
+            <div class="slide" role="group" aria-roledescription="slide" aria-label="Slide <?= $i + 1 ?> dari <?= count($slides) ?>">
+                <img src="<?= htmlspecialchars($slide['file']) ?>" alt="Sorotan ArkPrem <?= $i + 1 ?>" width="<?= (int)$slide['w'] ?>" height="<?= (int)$slide['h'] ?>" <?= $i === 0 ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"' ?>>
+            </div>
+            <?php endforeach; ?>
         </div>
-        <?php endif; ?>
-        <div class="svc-copy">
-            <p class="eyebrow">Toko digital otomatis</p>
-            <h1 id="heroTitle">Pilih layanan ArkPrem.</h1>
-            <p>Semua layanan sudah bisa dipesan sekarang: akun premium, top up game, sosmed booster, dan bot WhatsApp/Telegram. Pembayaran QRIS otomatis, pesanan jalan 24 jam.</p>
-            <div class="svc-actions">
-                <a href="#layanan" class="btn btn-primary">Lihat kategori layanan</a>
-                <?php if ($is_reseller): ?>
-                <a href="pricelist.php" class="btn btn-ghost">Pricelist real-time</a>
-                <?php else: ?>
-                <a href="join.php" class="btn btn-ghost">Join reseller</a>
-                <?php endif; ?>
-            </div>
-            <div class="svc-trust">
-                <span><b>QRIS</b> semua bank dan e-wallet</span>
-                <span><b><?= $is_reseller ? 'Harga reseller' : 'Harga buyer' ?></b> aktif di katalog</span>
-                <span><b>24 jam</b> pesanan diproses</span>
-                <?php if ($is_reseller): ?>
-                <span><b>Akun</b> <?= htmlspecialchars($current_reseller['username']) ?></span>
-                <?php endif; ?>
-            </div>
+        <button type="button" class="slide-nav prev" id="slidePrev" aria-label="Slide sebelumnya">&lsaquo;</button>
+        <button type="button" class="slide-nav next" id="slideNext" aria-label="Slide berikutnya">&rsaquo;</button>
+        <div class="slide-dots" id="slideDots" role="tablist" aria-label="Pilih slide">
+            <?php foreach ($slides as $i => $slide): ?>
+            <button type="button" class="dot" role="tab" aria-label="Slide <?= $i + 1 ?>" aria-current="<?= $i === 0 ? 'true' : 'false' ?>" data-i="<?= $i ?>"></button>
+            <?php endforeach; ?>
         </div>
     </section>
+    <script>
+    (function () {
+        var sc = document.getElementById('slides');
+        if (!sc) return;
+        var dots = Array.prototype.slice.call(document.querySelectorAll('#slideDots .dot'));
+        var total = dots.length;
+        var idx = 0;
+        var timer = null;
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function mark() { dots.forEach(function (d, n) { d.setAttribute('aria-current', n === idx ? 'true' : 'false'); }); }
+        function go(i) {
+            idx = (i + total) % total;
+            sc.scrollTo({ left: sc.clientWidth * idx, behavior: reduce ? 'auto' : 'smooth' });
+            mark();
+        }
+        function start() { if (reduce || timer) return; timer = setInterval(function () { go(idx + 1); }, 5000); }
+        function stop() { if (timer) { clearInterval(timer); timer = null; } }
+        document.getElementById('slidePrev').addEventListener('click', function () { stop(); go(idx - 1); start(); });
+        document.getElementById('slideNext').addEventListener('click', function () { stop(); go(idx + 1); start(); });
+        dots.forEach(function (d, i) { d.addEventListener('click', function () { stop(); go(i); start(); }); });
+        sc.addEventListener('pointerdown', stop, { passive: true });
+        sc.addEventListener('mouseenter', stop);
+        sc.addEventListener('mouseleave', start);
+        sc.addEventListener('focusin', stop);
+        sc.addEventListener('focusout', start);
+        sc.addEventListener('scroll', function () {
+            var i = Math.round(sc.scrollLeft / sc.clientWidth);
+            if (i !== idx && i >= 0 && i < total) { idx = i; mark(); }
+        }, { passive: true });
+        window.addEventListener('resize', function () { go(idx); });
+        start();
+    })();
+    </script>
+    <?php endif; ?>
+
+    <div class="home-actions">
+        <?php if ($is_reseller): ?>
+        <a href="appspremium.php" class="btn btn-ghost btn-sm">Katalog</a>
+        <a href="riwayat.php" class="btn btn-ghost btn-sm">Riwayat</a>
+        <a href="logout.php" class="btn btn-ghost btn-sm">Logout</a>
+        <?php else: ?>
+        <a href="join.php" class="btn btn-ghost btn-sm">Join Reseller</a>
+        <a href="login.php" class="btn btn-ghost btn-sm">Login</a>
+        <?php endif; ?>
+    </div>
 
     <!-- Kategori layanan -->
     <section id="layanan" aria-labelledby="layananTitle">
