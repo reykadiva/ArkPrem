@@ -384,7 +384,6 @@ if (!function_exists('arb_brand_allowed')) {
         if ($b === '') return false;
         foreach ($allow as $a) {
             if ($b === $a) return true;
-            if (strpos($b, $a . ' ') === 0) return true;
         }
         return false;
     }
