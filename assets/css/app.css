@@ -436,20 +436,32 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .gate-foot a { color: var(--text); text-decoration: underline; }
 @media (max-width: 640px) { .gate-grid { grid-template-columns: 1fr; } }
 
-/* ---------- sorotan: gaya panggung dengan pratinjau samping ---------- */
-.hero-slider { position: relative; max-width: 1120px; margin: 20px auto 4px; overflow: visible; background: transparent; border: 0; border-radius: 0; }
-.slide-stage { position: relative; overflow: hidden; border-radius: 18px; outline: none; }
-.slide-track { display: flex; gap: 14px; will-change: transform; }
-.slide { flex: 0 0 64%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; border: 1px solid transparent; background: #0F1012; opacity: .45; transform: scale(.9); cursor: pointer; transition: opacity .5s ease, transform .5s ease; scroll-snap-align: none; }
-.slide.is-active { opacity: 1; transform: scale(1); border-color: var(--border-strong); }
+/* ---------- sorotan: panggung dengan pratinjau samping ----------
+   Satu slide aktif di tengah, dua slide tetangga mengecil di kiri dan kanan.
+   Tiap slide diposisikan sendiri lewat transform, jadi jarak dan skala ikut
+   bergerak halus saat berganti slide. */
+.hero-slider { position: relative; max-width: none; margin: 20px auto 4px; overflow: visible; background: transparent; border: 0; border-radius: 0; }
+.slide-stage { position: relative; overflow: hidden; aspect-ratio: 1120 / 441; border-radius: 0; outline: none; }
+.slide-track { position: absolute; inset: 0; }
+.slide {
+  position: absolute; top: 50%; left: 50%; width: 70%; aspect-ratio: 16 / 9;
+  overflow: hidden; border-radius: 14px; background: #0F1012;
+  box-shadow: 0 16px 32px -20px rgba(0, 0, 0, .9);
+  cursor: pointer; opacity: 0; z-index: 1; transform: translate(-50%, -50%) scale(.72);
+  transition: transform .5s cubic-bezier(.22, .8, .24, 1), opacity .4s ease;
+  will-change: transform, opacity;
+}
+.slide.is-near { opacity: 1; z-index: 2; }
+.slide.is-active { opacity: 1; z-index: 3; cursor: default; box-shadow: 0 26px 54px -26px rgba(0, 0, 0, .95); }
+.slide::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); pointer-events: none; }
+.slide.is-active::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
 .slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.slide-dots { position: static; margin: 14px 0 30px; display: flex; gap: 8px; justify-content: center; }
+.slide-dots { position: static; margin: 16px 0 30px; display: flex; gap: 8px; justify-content: center; }
 .dot { width: 22px; height: 7px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .22); cursor: pointer; padding: 0; }
 .dot[aria-current="true"] { width: 30px; background: #fff; }
 @media (max-width: 767px) {
   .hero-slider { margin: 12px auto 0; }
-  .slide-stage { border-radius: 14px; }
-  .slide-track { gap: 10px; }
-  .slide { flex-basis: 84%; border-radius: 14px; transform: scale(.94); }
+  .slide-stage { aspect-ratio: 100 / 56; }
+  .slide { width: 94%; border-radius: 12px; }
   .slide-dots { margin: 12px 0 22px; }
 }

@@ -150,30 +150,57 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
         var real = Array.prototype.slice.call(track.children);
         var total = real.length;
         if (total < 2) return;
+
         var lastClone = real[total - 1].cloneNode(true);
         var firstClone = real[0].cloneNode(true);
         lastClone.setAttribute('aria-hidden', 'true');
         firstClone.setAttribute('aria-hidden', 'true');
         track.insertBefore(lastClone, real[0]);
         track.appendChild(firstClone);
+
         var slides = Array.prototype.slice.call(track.children);
         var dots = Array.prototype.slice.call(document.querySelectorAll('#slideDots .dot'));
         var pos = 1;
         var timer = null;
         var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        function gap() { return parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap) || 14; }
-        function offsetFor(i) {
-            var w = slides[0].getBoundingClientRect().width;
-            return (stage.clientWidth - w) / 2 - i * (w + gap());
+        var ACTIVE = 1, PEEK = 0.84, FAR = 0.72;
+
+        function metrics() {
+            var S = stage.clientWidth;
+            var narrow = S < 720;
+            var W = S * (narrow ? 0.94 : 0.70);
+            var peekW = W * PEEK;
+            var sliver = narrow ? 0 : S * 0.145;
+            return { narrow: narrow, dist: W / 2 + sliver - peekW / 2 };
         }
+
         function realIndex() { return (pos - 1 + total) % total; }
+
         function paint(animate) {
-            track.style.transition = (animate !== false && !reduce) ? 'transform .55s cubic-bezier(.22,.8,.24,1)' : 'none';
-            track.style.transform = 'translateX(' + offsetFor(pos) + 'px)';
-            slides.forEach(function (s, i) { s.classList.toggle('is-active', i === pos); });
+            var m = metrics();
+            var instant = (animate === false || reduce);
+            slides.forEach(function (s, i) {
+                var d = i - pos, ad = Math.abs(d);
+                var dx = 0, sc = FAR, op = 0, active = ad === 0, near = false;
+                if (active) { sc = ACTIVE; op = 1; }
+                else if (ad === 1) {
+                    dx = d * m.dist;
+                    sc = PEEK;
+                    op = m.narrow ? 0 : 1;
+                    near = !m.narrow;
+                } else {
+                    dx = d * m.dist * 1.6;
+                }
+                s.style.transitionDuration = instant ? '0s' : '';
+                s.style.transform = 'translate(-50%, -50%) translateX(' + dx.toFixed(2) + 'px) scale(' + sc + ')';
+                s.style.opacity = op;
+                s.style.zIndex = active ? 3 : (near ? 2 : 1);
+                s.className = 'slide' + (active ? ' is-active' : (near ? ' is-near' : ''));
+            });
             var r = realIndex();
             dots.forEach(function (d, i) { d.setAttribute('aria-current', i === r ? 'true' : 'false'); });
         }
+
         function settle() {
             if (pos === 0) { pos = total; paint(false); }
             else if (pos === total + 1) { pos = 1; paint(false); }
@@ -181,15 +208,18 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
         function go(i, animate) {
             pos = i;
             paint(animate);
-            if (animate !== false && !reduce) setTimeout(settle, 600); else settle();
+            if (animate !== false && !reduce) setTimeout(settle, 520); else settle();
         }
         function start() { if (reduce || timer) return; timer = setInterval(function () { go(pos + 1); }, 5000); }
         function stop() { if (timer) { clearInterval(timer); timer = null; } }
+
         dots.forEach(function (d, i) { d.addEventListener('click', function () { stop(); go(i + 1); start(); }); });
-        slides.forEach(function (s) { s.addEventListener('click', function () {
-            var i = slides.indexOf(s);
-            if (i !== pos) { stop(); go(i); start(); }
-        }); });
+        slides.forEach(function (s, i) {
+            s.addEventListener('click', function () {
+                if (Math.abs(i - pos) !== 1) return;
+                stop(); go(i); start();
+            });
+        });
         stage.addEventListener('keydown', function (e) {
             if (e.key === 'ArrowRight') { stop(); go(pos + 1); start(); }
             if (e.key === 'ArrowLeft') { stop(); go(pos - 1); start(); }
@@ -200,9 +230,8 @@ foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slide
         stage.addEventListener('focusout', start);
         stage.addEventListener('pointerdown', stop);
         window.addEventListener('resize', function () { paint(false); });
-        window.addEventListener('load', function () { paint(false); });
         paint(false);
-        requestAnimationFrame(function () { paint(false); });
+        requestAnimationFrame(function () { paint(true); });
         start();
     })();
     </script>
