@@ -126,18 +126,40 @@ if (!function_exists('arb_otp_countries')) {
     }
 }
 
+if (!function_exists('arb_otp_country_label')) {
+    /** Nama negara huruf kecil untuk parameter country, mis. indonesia. */
+    function arb_otp_country_label($serviceId, $numberId) {
+        $res = arb_otp_countries((int)$serviceId);
+        foreach ($res['items'] as $item) {
+            if ((int)$item['id'] === (int)$numberId) return strtolower(trim((string)$item['name']));
+        }
+        return '';
+    }
+}
+
 if (!function_exists('arb_otp_operators')) {
-    function arb_otp_operators($serviceId, $numberId, $refresh = false, $country = '') {
+    /**
+     * Daftar operator Arbakti. Endpoint resmi memakai country (nama negara
+     * huruf kecil) dan provider_id dari pricelist, bukan service_id.
+     */
+    function arb_otp_operators($serviceId, $numberId, $refresh = false, $country = '', $providerId = '') {
         $serviceId = (int)$serviceId;
         $numberId = (int)$numberId;
-        $country = trim((string)$country);
-        $key = 'otp_ops_v2_' . $serviceId . '_' . $numberId . '_' . md5($country);
+        $country = strtolower(trim((string)$country));
+        $providerId = trim((string)$providerId);
+        $key = 'otp_ops_v3_' . $serviceId . '_' . $numberId . '_' . md5($country . '|' . $providerId);
         if (!$refresh) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
         }
-        $query = ['service_id' => $serviceId, 'number_id' => $numberId];
-        if ($country !== '') $query['country'] = $country;
+
+        if ($country === '') $country = arb_otp_country_label($serviceId, $numberId);
+        if ($country === '') {
+            return ['ok' => false, 'error' => 'Nama negara tidak dikenal, pakai daftar operator dari pricelist.', 'items' => []];
+        }
+
+        $query = ['country' => $country];
+        if ($providerId !== '') $query['provider_id'] = $providerId;
         $r = arb_get(arb_otp_path('operators'), $query);
         if (!$r['ok']) {
             return ['ok' => false, 'error' => $r['error'] ?: 'Daftar operator tidak terbaca.', 'items' => []];
@@ -146,20 +168,21 @@ if (!function_exists('arb_otp_operators')) {
         $items = [];
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
-            $pid = (string)($row['provider_id'] ?? $row['operator_code'] ?? $row['provider'] ?? $row['id'] ?? '');
-            if ($pid === '') continue;
+            $opId = (int)($row['id'] ?? $row['operator_id'] ?? 0);
+            if ($opId <= 0) continue;
             $items[] = [
-                'provider_id' => $pid,
-                'operator_id' => (int)($row['operator_id'] ?? $row['id'] ?? 1),
-                'name' => (string)($row['operator_name'] ?? $row['name'] ?? $row['operator'] ?? ('Operator ' . $pid)),
-                'price' => (int)($row['price'] ?? $row['cost'] ?? $row['price_seller'] ?? 0),
-                'stock' => (int)($row['stock'] ?? 0),
+                'provider_id' => $providerId !== '' ? $providerId : (string)($row['provider_id'] ?? ''),
+                'operator_id' => $opId,
+                'name' => (string)($row['name'] ?? $row['operator_name'] ?? ('Operator ' . $opId)),
+                'price' => 0,
+                'stock' => 0,
             ];
         }
         arb_cache_set($key, $items, 600);
         return ['ok' => true, 'error' => '', 'items' => $items];
     }
 }
+
 
 if (!function_exists('arb_otp_sync')) {
     /**

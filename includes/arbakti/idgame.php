@@ -1,22 +1,19 @@
 <?php
 /**
  * ====================================================================
- * ArkPrem - ARBAKTI: validasi ID game
+ * ArkPrem - ARBAKTI: cek ID game
  * ====================================================================
+ * Alur resmi Arbakti: GET /api/v1/list-game untuk daftar slug, lalu
+ * GET /api/v1/game/:slug?id=..&zone=.. untuk membaca nickname.
+ *
  * Butuh cakupan 'idgame' pada kunci. Kalau kunci belum punya cakupan
- * itu, fungsi ini balik ok=false dan halaman tetap bisa lanjut tanpa
+ * itu, fungsi ini balik ok=false dan halaman tetap lanjut tanpa
  * validasi (fail-open), bukan menggagalkan pesanan pembeli.
  *
- * Jalur endpoint bisa diubah dari panel: setting arbakti_idgame_path.
+ * Pemetaan SKU ke slug bisa ditimpa manual lewat pengaturan
+ * arbakti_idgame_map berisi JSON {"SKU atau MEREK": "slug"}.
  * ====================================================================
  */
-
-if (!function_exists('arb_idgame_path')) {
-    function arb_idgame_path() {
-        $path = trim((string)ark_setting('arbakti_idgame_path', '/api/v1/idgame/check'));
-        return $path !== '' ? $path : '/api/v1/idgame/check';
-    }
-}
 
 if (!function_exists('arb_idgame_enabled')) {
     function arb_idgame_enabled() {
@@ -24,14 +21,129 @@ if (!function_exists('arb_idgame_enabled')) {
     }
 }
 
+if (!function_exists('arb_idgame_list_path')) {
+    function arb_idgame_list_path() {
+        $p = trim((string)ark_setting('arbakti_idgame_list_path', ''));
+        return $p !== '' ? $p : '/api/v1/list-game';
+    }
+}
+
+if (!function_exists('arb_idgame_norm')) {
+    /** Huruf besar, tanpa tanda baca, untuk mencocokkan nama game. */
+    function arb_idgame_norm($text) {
+        $t = mb_strtoupper(trim((string)$text));
+        $t = preg_replace('/[^A-Z0-9]+/u', ' ', $t);
+        return trim(preg_replace('/\s+/', ' ', (string)$t));
+    }
+}
+
+if (!function_exists('arb_idgame_words')) {
+    function arb_idgame_words($text) {
+        $stop = ['TOP', 'UP', 'GAME', 'DIAMOND', 'DIAMONDS', 'DM', 'UC', 'VOUCHER', 'PAKET', 'UNIT', 'GLOBAL', 'INDONESIA', 'ID', 'PROMO', 'MURAH'];
+        $words = explode(' ', arb_idgame_norm($text));
+        $out = [];
+        foreach ($words as $w) {
+            if (mb_strlen($w) < 2 || in_array($w, $stop, true)) continue;
+            if (!in_array($w, $out, true)) $out[] = $w;
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('arb_idgame_map')) {
+    /** Pemetaan manual dari panel: {"MLBB":"mobile-legends","FF":"free-fire-indonesia-gp"}. */
+    function arb_idgame_map() {
+        $raw = (string)ark_setting('arbakti_idgame_map', '');
+        if ($raw === '') return [];
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) return [];
+        $map = [];
+        foreach ($decoded as $k => $v) {
+            $key = arb_idgame_norm((string)$k);
+            $slug = trim((string)$v);
+            if ($key !== '' && $slug !== '') $map[$key] = $slug;
+        }
+        return $map;
+    }
+}
+
+if (!function_exists('arb_idgame_games')) {
+    /** Daftar game beserta slug, di-cache 6 jam. */
+    function arb_idgame_games($refresh = false) {
+        $key = 'idgame_games_v1';
+        if (!$refresh) {
+            $hit = arb_cache_get($key);
+            if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
+        }
+        $r = arb_get(arb_idgame_list_path());
+        if (!$r['ok']) {
+            return ['ok' => false, 'error' => $r['error'] ?: 'Daftar game tidak terbaca.', 'items' => []];
+        }
+        $rows = arb_rows_from($r['data'], ['data', 'games', 'items', 'result']);
+        $items = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) continue;
+            $slug = trim((string)($row['slug'] ?? ''));
+            if ($slug === '') continue;
+            $items[] = [
+                'name' => (string)($row['name'] ?? $slug),
+                'slug' => $slug,
+                'endpoint' => (string)($row['endpoint'] ?? ('/api/v1/game/' . $slug)),
+                'has_zone' => !empty($row['hasZoneId']),
+                'zone_list' => (string)($row['listZoneId'] ?? ''),
+            ];
+        }
+        arb_cache_set($key, $items, 21600);
+        return ['ok' => true, 'error' => '', 'items' => $items];
+    }
+}
+
+if (!function_exists('arb_idgame_resolve')) {
+    /**
+     * Cari slug paling cocok dari SKU, merek, atau nama produk.
+     * Pemetaan manual menang, lalu skor kata yang sama.
+     */
+    function arb_idgame_resolve($sku, $brand, $name, array $games) {
+        $map = arb_idgame_map();
+        $candidates = [arb_idgame_norm($sku), arb_idgame_norm($brand)];
+        foreach ($candidates as $key) {
+            if ($key !== '' && isset($map[$key])) return $map[$key];
+        }
+
+        $words = array_merge(arb_idgame_words($brand), arb_idgame_words($name));
+        $words = array_values(array_unique($words));
+        if (empty($words)) return '';
+
+        $best = '';
+        $bestScore = 0;
+        foreach ($games as $game) {
+            $hay = arb_idgame_norm($game['name']);
+            $score = 0;
+            foreach ($words as $w) {
+                if (strpos($hay, $w) !== false) $score++;
+            }
+            if ($score === 0) continue;
+            // Merek yang sama persis di awal nama game menang tipis.
+            if ($brand !== '' && strpos($hay, arb_idgame_norm($brand)) === 0) $score += 3;
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best = (string)$game['slug'];
+            }
+        }
+        return $bestScore > 0 ? $best : '';
+    }
+}
+
 if (!function_exists('arb_idgame_check')) {
     /**
      * @param string $sku    SKU produk top up
      * @param string $target ID tujuan, mis. "12345678" atau "12345678|1234"
-     * @return array{ok:bool,valid:bool,name:string,error:string,raw:mixed}
+     * @param string $brand  Merek produk, membantu pencocokan slug
+     * @param string $name   Nama produk, membantu pencocokan slug
+     * @return array{ok:bool,valid:bool,name:string,error:string,raw:mixed,slug:string}
      */
-    function arb_idgame_check($sku, $target) {
-        $out = ['ok' => false, 'valid' => false, 'name' => '', 'error' => '', 'raw' => null];
+    function arb_idgame_check($sku, $target, $brand = '', $name = '') {
+        $out = ['ok' => false, 'valid' => false, 'name' => '', 'error' => '', 'raw' => null, 'slug' => ''];
         if (!arb_ready()) {
             $out['error'] = 'Arbakti belum aktif.';
             return $out;
@@ -43,32 +155,84 @@ if (!function_exists('arb_idgame_check')) {
             return $out;
         }
 
-        $body = ['sku' => $sku, 'target' => $target];
+        $id = $target;
+        $zone = '';
         if (strpos($target, '|') !== false) {
             $parts = explode('|', $target, 2);
-            $body['target'] = trim($parts[0]);
-            $body['zone'] = trim($parts[1]);
+            $id = trim($parts[0]);
+            $zone = trim($parts[1]);
         }
-
-        $r = arb_post(arb_idgame_path(), $body);
-        $out['raw'] = $r['data'];
-        if (!$r['ok']) {
-            $out['error'] = $r['error'] ?: 'Validasi ID gagal.';
+        if ($id === '') {
+            $out['error'] = 'ID tujuan kosong.';
             return $out;
         }
 
-        $d = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : (is_array($r['data']) ? $r['data'] : []);
-        $name = trim((string)($d['name'] ?? $d['username'] ?? $d['nickname'] ?? ''));
-        $valid = null;
-        foreach (['valid', 'is_valid', 'found', 'exists'] as $flag) {
-            if (array_key_exists($flag, $d)) { $valid = (bool)$d[$flag]; break; }
+        // Jalur custom dari panel (mis. proxy sendiri) tetap dihormati.
+        $legacy = trim((string)ark_setting('arbakti_idgame_path', ''));
+        if ($legacy !== '') {
+            $body = ['sku' => $sku, 'target' => $id];
+            if ($zone !== '') $body['zone'] = $zone;
+            $r = arb_post($legacy, $body);
+            $out['raw'] = $r['data'];
+            if (!$r['ok']) {
+                $out['error'] = $r['error'] ?: 'Validasi ID gagal.';
+                return $out;
+            }
+            return arb_idgame_read($r['data'], $out);
         }
-        if ($valid === null) $valid = $name !== '';
+
+        $games = arb_idgame_games();
+        if (empty($games['ok'])) {
+            $out['error'] = $games['error'];
+            return $out;
+        }
+        $slug = arb_idgame_resolve($sku, $brand, $name, $games['items']);
+        if ($slug === '') {
+            $out['error'] = 'Game belum dipetakan ke daftar idgame.';
+            return $out;
+        }
+        $out['slug'] = $slug;
+
+        $hasZone = false;
+        foreach ($games['items'] as $game) {
+            if ($game['slug'] === $slug) { $hasZone = $game['has_zone']; break; }
+        }
+        if ($hasZone && $zone === '') {
+            $out['error'] = 'Game ini butuh zona. Tulis ID dalam bentuk id|zona.';
+            return $out;
+        }
+
+        $query = ['id' => $id];
+        if ($zone !== '') $query['zone'] = $zone;
+        $r = arb_get('/api/v1/game/' . rawurlencode($slug), $query);
+        $out['raw'] = $r['data'];
+
+        if (!$r['ok']) {
+            $msg = (string)($r['error'] ?? '');
+            if ((int)$r['status'] === 404) {
+                $out['ok'] = true;
+                $out['valid'] = false;
+                $out['error'] = $msg !== '' ? $msg : 'ID tidak ditemukan.';
+                return $out;
+            }
+            $out['error'] = $msg !== '' ? $msg : 'Validasi ID gagal.';
+            return $out;
+        }
+        return arb_idgame_read($r['data'], $out);
+    }
+}
+
+if (!function_exists('arb_idgame_read')) {
+    /** Baca balasan cek ID jadi bentuk baku. */
+    function arb_idgame_read($payload, array $out) {
+        $d = is_array($payload['data'] ?? null) ? $payload['data'] : (is_array($payload) ? $payload : []);
+        $nick = trim((string)($d['username'] ?? $d['name'] ?? $d['nickname'] ?? ''));
+        $status = $payload['status'] ?? ($d['status'] ?? null);
 
         $out['ok'] = true;
-        $out['valid'] = $valid;
-        $out['name'] = $name;
-        if (!$valid) $out['error'] = (string)($d['message'] ?? $d['msg'] ?? 'ID tidak ditemukan.');
+        $out['valid'] = $nick !== '' && $status !== false;
+        $out['name'] = $nick;
+        if (!$out['valid']) $out['error'] = (string)($payload['message'] ?? $d['message'] ?? 'ID tidak ditemukan.');
         return $out;
     }
 }
@@ -76,14 +240,28 @@ if (!function_exists('arb_idgame_check')) {
 if (!function_exists('arb_idgame_gate')) {
     /**
      * Dipakai halaman order: hanya menolak kalau Arbakti menjawab jelas
-     * bahwa ID salah. Kalau endpoint belum tersedia, pesanan diteruskan.
+     * bahwa ID salah. Kalau pemetaan atau cakupan belum siap, pesanan
+     * diteruskan supaya pembeli tidak terhalang.
      */
     function arb_idgame_gate($sku, $target) {
         if (!arb_idgame_enabled()) {
             return ['pass' => true, 'checked' => false, 'name' => '', 'error' => ''];
         }
-        $res = arb_idgame_check($sku, $target);
+        $brand = '';
+        $name = '';
+        global $conn;
+        if ($conn) {
+            $s = mysqli_real_escape_string($conn, (string)$sku);
+            $q = mysqli_query($conn, "SELECT brand, name FROM arbakti_products WHERE source='topup' AND ext_id='$s' LIMIT 1");
+            if ($q && ($row = mysqli_fetch_assoc($q))) {
+                $brand = (string)($row['brand'] ?? '');
+                $name = (string)($row['name'] ?? '');
+            }
+        }
+
+        $res = arb_idgame_check($sku, $target, $brand, $name);
         if (!$res['ok']) {
+            arb_log('idgame', 'cek dilewati ' . $sku, ['error' => $res['error']]);
             return ['pass' => true, 'checked' => false, 'name' => '', 'error' => $res['error']];
         }
         return ['pass' => $res['valid'], 'checked' => true, 'name' => $res['name'], 'error' => $res['error']];

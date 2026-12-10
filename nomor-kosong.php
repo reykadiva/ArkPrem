@@ -46,7 +46,7 @@ if ($ready) {
                 }
                 $operators = arb_otp_providers($apiId, $numberId);
                 if (empty($operators['items'])) {
-                    $operators = arb_otp_operators($apiId, $numberId);
+                    $operators = arb_otp_operators($apiId, $numberId, false, (string)($picked['name'] ?? ''));
                 }
             }
         }

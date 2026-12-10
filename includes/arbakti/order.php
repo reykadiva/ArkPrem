@@ -133,7 +133,9 @@ if (!function_exists('arb_place_order')) {
                 'quantity' => $qty,
                 'ref_id' => $ref,
             ];
-            if (!empty($meta['comments'])) $body['comments'] = $meta['comments'];
+            // Layanan custom_comments memakai nama field additional, satu komentar per baris.
+            $additional = (string)($meta['additional'] ?? ($meta['comments'] ?? ''));
+            if (trim($additional) !== '') $body['additional'] = $additional;
             $r = arb_post('/api/v1/sosmed/order', $body);
             if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null];
             $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];

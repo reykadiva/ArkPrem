@@ -25,14 +25,23 @@ if (!function_exists('arb_sosmed_services')) {
             if (!is_array($row)) continue;
             $id = (int)($row['id'] ?? $row['service'] ?? 0);
             if ($id <= 0) continue;
+            $name = (string)($row['service_name'] ?? $row['name'] ?? ('Layanan ' . $id));
+            $platform = trim((string)($row['platform_name'] ?? ''));
+            if ($platform === '') $platform = trim((string)($row['category_name'] ?? ''));
+            if ($platform === '') $platform = trim((string)($row['platform'] ?? ''));
+            if ($platform === '') $platform = trim((string)($row['category'] ?? ''));
+            if ($platform === '') $platform = arb_sosmed_platform($name);
             $items[] = [
                 'id' => $id,
-                'name' => (string)($row['name'] ?? $row['service_name'] ?? ('Layanan ' . $id)),
+                'name' => $name,
                 'price' => (float)($row['price'] ?? $row['rate'] ?? 0),
                 'min' => (int)($row['min'] ?? $row['min_order'] ?? 1),
                 'max' => (int)($row['max'] ?? $row['max_order'] ?? 0),
-                'platform' => (string)($row['platform'] ?? $row['category'] ?? '') !== '' ? (string)($row['platform'] ?? $row['category']) : arb_sosmed_platform((string)($row['name'] ?? $row['service_name'] ?? '')),
-                'note' => (string)($row['desc'] ?? $row['description'] ?? ''),
+                'platform' => $platform,
+                'server' => (int)($row['server'] ?? 0),
+                'type' => (string)($row['type'] ?? ''),
+                'refill' => !empty($row['refill']),
+                'note' => (string)($row['description'] ?? $row['desc'] ?? ''),
             ];
         }
         return ['ok' => true, 'error' => '', 'items' => $items];
@@ -50,6 +59,11 @@ if (!function_exists('arb_sosmed_sync')) {
         $ins = 0;
         $upd = 0;
         foreach ($res['items'] as $item) {
+            $bits = [];
+            if ($item['min'] > 0) $bits[] = 'min ' . $item['min'];
+            if ($item['max'] > 0) $bits[] = 'maks ' . $item['max'];
+            if (!empty($item['refill'])) $bits[] = 'garansi refill';
+            if ($item['note'] !== '') $bits[] = $item['note'];
             $row = [
                 'ext_id' => (string)$item['id'],
                 'variant' => '',
@@ -62,7 +76,7 @@ if (!function_exists('arb_sosmed_sync')) {
                 'max' => (int)$item['max'],
                 'stock' => 0,
                 'status' => 1,
-                'note' => trim(($item['min'] ? 'min ' . $item['min'] : '') . ($item['max'] ? ' maks ' . $item['max'] : '') . ' ' . $item['note']),
+                'note' => mb_substr(implode(' · ', $bits), 0, 250),
             ];
             $saved = arb_product_save('sosmed', $row, $c['markup']);
             if ($saved === 'insert') $ins++;

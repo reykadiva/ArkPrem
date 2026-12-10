@@ -148,18 +148,45 @@ if (!function_exists('arb_withdraw_save')) {
     function arb_withdraw_save(array $row) {
         global $conn;
         if (!$conn) return false;
-        $ext = mysqli_real_escape_string($conn, (string)($row['id'] ?? $row['reference_id'] ?? ''));
+        $ref = mysqli_real_escape_string($conn, mb_substr((string)($row['reference_id'] ?? ''), 0, 80));
+        $ext = mysqli_real_escape_string($conn, mb_substr((string)($row['id'] ?? ''), 0, 64));
         $amount = (int)($row['amount'] ?? 0);
-        $bank = mysqli_real_escape_string($conn, (string)($row['bank_code'] ?? $row['bank'] ?? ''));
-        $acc = mysqli_real_escape_string($conn, (string)($row['account_number'] ?? $row['account'] ?? ''));
-        $name = mysqli_real_escape_string($conn, mb_substr((string)($row['account_name'] ?? $row['name'] ?? ''), 0, 96));
-        $status = mysqli_real_escape_string($conn, strtoupper((string)($row['status'] ?? 'PENDING')));
-        $note = mysqli_real_escape_string($conn, mb_substr((string)($row['note'] ?? $row['message'] ?? ''), 0, 255));
+        $bank = mysqli_real_escape_string($conn, mb_substr((string)($row['bank_code'] ?? ''), 0, 32));
+        $acc = mysqli_real_escape_string($conn, mb_substr((string)($row['account_number'] ?? $row['bank_account'] ?? ''), 0, 64));
+        $name = mysqli_real_escape_string($conn, mb_substr((string)($row['account_name'] ?? $row['bank_holder'] ?? ''), 0, 96));
+        $status = mysqli_real_escape_string($conn, strtoupper((string)($row['status'] ?? 'REQUESTED')));
+        $note = mysqli_real_escape_string($conn, mb_substr((string)($row['failure'] ?? $row['note'] ?? $row['message'] ?? ''), 0, 255));
         return (bool)mysqli_query($conn, "INSERT INTO arbakti_withdrawals
-            (ext_id, amount, bank_code, account_number, account_name, status, note)
-            VALUES ('$ext', $amount, '$bank', '$acc', '$name', '$status', '$note')");
+            (reference_id, ext_id, amount, bank_code, account_number, account_name, status, note)
+            VALUES ('$ref', '$ext', $amount, '$bank', '$acc', '$name', '$status', '$note')");
     }
 }
+
+if (!function_exists('arb_withdraw_by_ref')) {
+    /** Cari penarikan lokal lewat reference_id, dipakai supaya tidak dobel. */
+    function arb_withdraw_by_ref($refId) {
+        global $conn;
+        $refId = trim((string)$refId);
+        if ($refId === '' || !$conn) return null;
+        $r = mysqli_real_escape_string($conn, mb_substr($refId, 0, 80));
+        $q = mysqli_query($conn, "SELECT * FROM arbakti_withdrawals WHERE reference_id='$r' LIMIT 1");
+        return $q ? mysqli_fetch_assoc($q) : null;
+    }
+}
+
+if (!function_exists('arb_withdraw_error')) {
+    /** Terjemahkan kode tolok Arbakti ke kalimat yang berguna di panel. */
+    function arb_withdraw_error($raw) {
+        $u = strtoupper((string)$raw);
+        if (strpos($u, 'BANK_ACCOUNT_NOT_SET') !== false) return 'Rekening penarikan belum diatur di dashboard PG Otomatis.';
+        if (strpos($u, 'INSUFFICIENT') !== false) return 'Saldo available kurang untuk nominal ini.';
+        if (strpos($u, 'WITHDRAW_FROZEN') !== false) return 'Penarikan sedang dibekukan di sisi Arbakti.';
+        if (strpos($u, 'WHITELIST') !== false || strpos($u, 'IP_NOT') !== false) return 'IP server belum masuk whitelist Arbakti.';
+        if (strpos($u, 'UNAUTHORIZED') !== false) return 'Kunci payment gateway ditolak Arbakti.';
+        return trim((string)$raw) !== '' ? (string)$raw : 'Penarikan ditolak.';
+    }
+}
+
 
 if (!function_exists('arb_withdrawals')) {
     function arb_withdrawals($limit = 10) {
@@ -173,10 +200,12 @@ if (!function_exists('arb_withdrawals')) {
 
 if (!function_exists('arb_withdraw_create')) {
     /**
-     * Minta penarikan saldo PG ke rekening bank.
+     * Minta penarikan saldo PG ke rekening yang sudah disetujui di dashboard.
+     * Body resmi hanya amount + reference_id; reference_id yang sama diulang
+     * mengembalikan penarikan yang sama, bukan penarikan baru.
      * @return array{ok:bool,error:string,data:mixed}
      */
-    function arb_withdraw_create($amount, $bankCode, $accountNumber, $accountName) {
+    function arb_withdraw_create($amount, $bankCode = '', $accountNumber = '', $accountName = '', $refId = '') {
         $c = arb_cfg();
         if (!$c['enabled'] || $c['pg_key'] === '') {
             return ['ok' => false, 'error' => 'Kunci Payment Gateway belum diisi.', 'data' => null];
@@ -185,27 +214,36 @@ if (!function_exists('arb_withdraw_create')) {
         if ($amount < 10000) {
             return ['ok' => false, 'error' => 'Minimal penarikan Rp 10.000.', 'data' => null];
         }
-        $bankCode = strtoupper(trim((string)$bankCode));
-        $accountNumber = preg_replace('/\D+/', '', (string)$accountNumber);
-        $accountName = trim((string)$accountName);
-        if ($bankCode === '' || $accountNumber === '' || $accountName === '') {
-            return ['ok' => false, 'error' => 'Bank, nomor rekening, dan nama pemilik wajib diisi.', 'data' => null];
+
+        $refId = trim((string)$refId);
+        if ($refId === '' || mb_strlen($refId) < 5 || mb_strlen($refId) > 50) {
+            $refId = 'WD-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
         }
 
-        $body = [
-            'amount' => $amount,
-            'bank_code' => $bankCode,
-            'account_number' => $accountNumber,
-            'account_name' => $accountName,
-        ];
-        $r = arb_post('/api/v1/withdrawals', $body, 'pg');
-        if (!$r['ok']) {
-            return ['ok' => false, 'error' => $r['error'] ?: 'Penarikan ditolak.', 'data' => $r['data']];
+        $known = arb_withdraw_by_ref($refId);
+        if ($known) {
+            return ['ok' => true, 'error' => '', 'data' => [
+                'id' => (string)$known['ext_id'],
+                'reference_id' => $refId,
+                'status' => (string)$known['status'],
+                'duplicate' => true,
+            ]];
         }
-        $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : (is_array($r['data']) ? $r['data'] : []);
-        $data += ['amount' => $amount, 'bank_code' => $bankCode, 'account_number' => $accountNumber, 'account_name' => $accountName];
+
+        $r = arb_post('/api/v1/withdrawals', ['amount' => $amount, 'reference_id' => $refId], 'pg');
+        if (!$r['ok']) {
+            arb_log('withdraw', 'penarikan ditolak ' . $amount, ['error' => $r['error'], 'ref' => $refId]);
+            return ['ok' => false, 'error' => arb_withdraw_error($r['error']), 'data' => $r['data']];
+        }
+
+        $data = is_array($r['data']) ? $r['data'] : [];
+        $data['reference_id'] = (string)($data['reference_id'] ?? $refId);
+        $data['bank_code'] = (string)($data['bank_code'] ?? strtoupper(trim((string)$bankCode)));
+        $data['account_number'] = (string)($data['bank_account'] ?? preg_replace('/\D+/', '', (string)$accountNumber));
+        $data['account_name'] = (string)($data['bank_holder'] ?? trim((string)$accountName));
+        $data['amount'] = (int)($data['amount'] ?? $amount);
         arb_withdraw_save($data);
-        arb_log('withdraw', 'permintaan penarikan ' . $amount, ['bank' => $bankCode]);
+        arb_log('withdraw', 'permintaan penarikan ' . $amount, ['ref' => $data['reference_id'], 'id' => $data['id'] ?? '']);
         return ['ok' => true, 'error' => '', 'data' => $data];
     }
 }
@@ -217,17 +255,21 @@ if (!function_exists('arb_withdraw_sync')) {
     function arb_withdraw_sync() {
         global $conn;
         if (!$conn) return 0;
-        $r = arb_get('/api/v1/withdrawals', [], 'pg');
+        $r = arb_get('/api/v1/withdrawals', ['limit' => 50], 'pg');
         if (!$r['ok']) return 0;
         $rows = arb_rows_from($r['data'], ['data', 'withdrawals', 'items', 'result']);
         $n = 0;
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
-            $ext = mysqli_real_escape_string($conn, (string)($row['id'] ?? $row['reference_id'] ?? ''));
-            if ($ext === '') continue;
-            $status = mysqli_real_escape_string($conn, strtoupper((string)($row['status'] ?? 'PENDING')));
-            $note = mysqli_real_escape_string($conn, mb_substr((string)($row['note'] ?? $row['message'] ?? ''), 0, 255));
-            if (mysqli_query($conn, "UPDATE arbakti_withdrawals SET status='$status', note='$note' WHERE ext_id='$ext'")) {
+            $ext = mysqli_real_escape_string($conn, mb_substr((string)($row['id'] ?? ''), 0, 64));
+            $ref = mysqli_real_escape_string($conn, mb_substr((string)($row['reference_id'] ?? ''), 0, 80));
+            if ($ext === '' && $ref === '') continue;
+            $where = [];
+            if ($ext !== '') $where[] = "ext_id='$ext'";
+            if ($ref !== '') $where[] = "reference_id='$ref'";
+            $status = mysqli_real_escape_string($conn, strtoupper((string)($row['status'] ?? 'REQUESTED')));
+            $note = mysqli_real_escape_string($conn, mb_substr((string)($row['failure'] ?? $row['note'] ?? $row['message'] ?? ''), 0, 255));
+            if (mysqli_query($conn, "UPDATE arbakti_withdrawals SET status='$status', note='$note' WHERE " . implode(' OR ', $where))) {
                 if (mysqli_affected_rows($conn) > 0) $n++;
             }
         }

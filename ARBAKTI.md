@@ -22,7 +22,7 @@ Cakupan layanan Arbakti di ArkPrem: **top up game**, **nomor kosong (OTP)**, dan
 | `topup.php`, `topup-order.php` | Katalog top up game dan pembuatan tagihan |
 | `nomor-kosong.php`, `nomor-kosong-order.php` | Sewa nomor untuk OTP |
 | `sosmed.php`, `sosmed-order.php` | Jasa suntik sosmed |
-| `pay-arbakti.php` | Invoice QRIS/VA, hitung mundur, polling status |
+| `pay-arbakti.php` | Bagian invoice Arbakti (QRIS/VA, hitung mundur, polling) yang dimuat oleh `pay.php` |
 | `cron_arbakti.php` | Jaring pengaman webhook dan sinkron katalog |
 
 Peta lengkap ada di `ARSITEKTUR.md`.
@@ -45,8 +45,10 @@ Semua kunci disimpan di tabel `settings`, bukan di berkas repo. Isi lewat `admin
 | `arbakti_markup_reseller` | markup harga reseller (persen) |
 | `arbakti_timeout` | timeout request ke Arbakti |
 | `arbakti_block_brands` | daftar merek yang tidak dijual, format JSON larik |
-| `arbakti_idgame` | `1` untuk mengaktifkan validasi ID game |
-| `arbakti_idgame_path` | jalur endpoint validasi, bawaan `/api/v1/idgame/check` |
+| `arbakti_idgame` | `1` untuk mengaktifkan cek ID game |
+| `arbakti_idgame_map` | peta manual SKU/merek ke slug, JSON `{"MLBB":"mobile-legends"}` |
+| `arbakti_idgame_list_path` | jalur daftar game, bawaan `/api/v1/list-game` |
+| `arbakti_idgame_path` | opsional, endpoint cek ID sendiri. Kosong berarti memakai alur resmi |
 
 ## Blokir merek
 
@@ -78,11 +80,17 @@ IP server hosting harus sudah masuk whitelist Arbakti, kalau tidak semua request
 
 ## Penarikan saldo
 
-Form **Tarik saldo** di panel mengirim permintaan ke `/api/v1/withdrawals` memakai kunci payment gateway. Minimal Rp 10.000. Riwayat lokal disimpan di tabel `arbakti_withdrawals` dan statusnya disegarkan dari Arbakti, baik lewat tombol segarkan maupun webhook `withdrawal.succeeded`/`withdrawal.failed`.
+Form **Tarik saldo** di panel mengirim `POST /api/v1/withdrawals` memakai kunci payment gateway. Body resmi hanya `amount` dan `reference_id`; rekening tujuan dikunci dari dashboard PG Otomatis, bukan dari body. Minimal Rp 10.000.
+
+`reference_id` dibuat otomatis (`WD-ymmdd-xxxxxx`) dan disimpan. Kalau permintaan diulang dengan `reference_id` yang sama, Arbakti mengembalikan penarikan yang sudah ada, jadi tidak ada penarikan ganda saat timeout. Kolom bank, nomor rekening, dan nama pemilik di form hanya dicatat di riwayat panel.
+
+Riwayat lokal disimpan di tabel `arbakti_withdrawals` (kolom `reference_id` dan `ext_id`) dan statusnya disegarkan dari Arbakti, baik lewat tombol segarkan maupun webhook `withdrawal.succeeded`/`withdrawal.failed`.
 
 ## Validasi ID game
 
-Butuh cakupan `idgame` pada kunci. Bila aktif, halaman order memanggil endpoint validasi sebelum membuat tagihan. Bila kunci belum punya cakupan itu atau endpoint menolak, pesanan tetap lanjut tanpa validasi supaya pembeli tidak terhalang. Jalur endpoint bisa diubah lewat setting `arbakti_idgame_path`.
+Alur resmi Arbakti: `GET /api/v1/list-game` untuk daftar slug, lalu `GET /api/v1/game/:slug?id=...&zone=...` untuk membaca nickname. Game dengan `hasZoneId: true` wajib diisi zona; halaman order memakai bentuk `id|zona`.
+
+Slug dicari dari merek dan nama produk. Kalau pencocokan ragu, isi `arbakti_idgame_map` dari panel, mis. `{"MLBB":"mobile-legends"}`. Bila cakupan `idgame` belum ada pada kunci, slug tidak ketemu, atau Arbakti menolak, pesanan tetap lanjut tanpa cek supaya pembeli tidak terhalang. Tombol **Muat daftar game** di panel menguji apakah cakupan itu sudah aktif.
 
 ## Pemetaan event
 
@@ -98,8 +106,13 @@ Butuh cakupan `idgame` pada kunci. Bila aktif, halaman order memanggil endpoint 
 | `withdrawal.succeeded`, `withdrawal.failed` | Status penarikan di `arbakti_withdrawals` |
 | `deposit.*`, `report.*` | Dicatat tanpa aksi lokal |
 
+## Batas laju
+
+Arbakti menghitung batas laju per akun. Request yang dibalas 429 atau 5xx diulang sampai tiga kali dengan jeda naik (sekitar 0,9 detik lalu 1,8 detik untuk 429). Sinkron katalog hanya memanggil satu endpoint per sumber. Daftar negara dan operator diambil saat halaman dibuka lalu disimpan di `arbakti_cache` selama 15 menit, jadi tidak ada ledakan request saat sinkron.
+
 ## Keamanan
 
+- Nama event dibaca dari header `X-Arbakti-Event` lebih dulu. Body top up memakai format lama tanpa field `event`, jadi header itu yang menentukan `order.success` atau `order.failed`.
 - Signature: `sha256=` + HMAC SHA-256 dari `timestamp + "." + raw body`, dihitung dari body mentah.
 - Timestamp lebih tua dari 5 menit ditolak, perbandingan memakai `hash_equals`.
 - Setiap event disimpan di `arbakti_events` dengan sidik jari `sha1(event|ref|otp_code)`, kiriman ganda dibalas 200 tanpa diproses ulang.
@@ -109,4 +122,5 @@ Butuh cakupan `idgame` pada kunci. Bila aktif, halaman order memanggil endpoint 
 ## Batasan saat ini
 
 - Kunci Arbakti harus punya cakupan `topup`, `otp`, dan `sosmed`. Kalau sinkron menghasilkan nol baris, panel menampilkan bentuk balasan API supaya cepat dilacak.
+- Platform sosmed diambil dari `platform_name` (cadangan `category_name`) yang dikirim Arbakti, bukan ditebak dari nama layanan.
 - Penarikan saldo langsung diproses Arbakti; status akhir tetap mengikuti persetujuan di sisi mereka.

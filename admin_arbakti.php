@@ -71,8 +71,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!empty($_POST['clear_pg'])) ark_save_setting('arbakti_pg_key', '');
             if (!empty($_POST['clear_secret'])) ark_save_setting('arbakti_secret', '');
 
+            ark_save_setting('arbakti_idgame', isset($_POST['idgame']) ? '1' : '0');
+            $mapRaw = trim((string)($_POST['idgame_map'] ?? ''));
+            if ($mapRaw === '') {
+                ark_save_setting('arbakti_idgame_map', '');
+            } else {
+                $decodedMap = json_decode($mapRaw, true);
+                if (is_array($decodedMap)) {
+                    ark_save_setting('arbakti_idgame_map', json_encode($decodedMap, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                } else {
+                    $flash[] = ['err', 'Peta ID game bukan JSON yang sah. Peta lama tetap dipakai.'];
+                }
+            }
+
             arb_cfg(true);
             $flash[] = ['ok', 'Pengaturan Arbakti disimpan.'];
+        }
+
+        if ($action === 'idgame_games') {
+            $g = arb_idgame_games(true);
+            if (!empty($g['ok'])) {
+                $flash[] = ['ok', 'Daftar game idgame terbaca: ' . count($g['items']) . ' game siap cek ID.'];
+            } else {
+                $flash[] = ['err', 'Daftar game idgame gagal: ' . $g['error']];
+            }
         }
 
         if ($action === 'test') {
@@ -121,7 +143,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'withdraw') {
             $res = arb_withdraw_create($_POST['amount'] ?? 0, $_POST['bank'] ?? '', $_POST['account'] ?? '', $_POST['holder'] ?? '');
             if (!empty($res['ok'])) {
-                $flash[] = ['ok', 'Penarikan Rp ' . number_format((int)($_POST['amount'] ?? 0), 0, ',', '.') . ' diajukan ke Arbakti.'];
+                $wdRef = (string)($res['data']['reference_id'] ?? '');
+                $flash[] = ['ok', 'Penarikan Rp ' . number_format((int)($_POST['amount'] ?? 0), 0, ',', '.') . ' diajukan ke Arbakti' . ($wdRef !== '' ? ' · ref ' . $wdRef : '') . '.'];
             } else {
                 $flash[] = ['err', 'Penarikan gagal: ' . $res['error']];
             }
@@ -171,6 +194,8 @@ if ($q) while ($r = mysqli_fetch_assoc($q)) $productCounts[$r['source']] = (int)
 
 $blockList = arb_block_brands();
 $withdrawals = arb_withdrawals(8);
+$idgameOn = ark_setting('arbakti_idgame', '0') === '1';
+$idgameMapRaw = (string)ark_setting('arbakti_idgame_map', '');
 
 $mapped = 0;
 $q = mysqli_query($conn, "SELECT COUNT(*) c FROM services WHERE arb_product_id IS NOT NULL");
@@ -398,6 +423,16 @@ $channelLabels = [
                     </div>
                 </div>
 
+                <div class="pt-1">
+                    <label class="flex items-center gap-3 p-3 rounded-xl bg-[#151517] border border-[#34343A]">
+                        <input type="checkbox" name="idgame" value="1" class="w-4 h-4 accent-[#0E9594]" <?= $idgameOn ? 'checked' : '' ?>>
+                        <span class="text-[12.5px] font-semibold">Cek ID game sebelum menagih</span>
+                    </label>
+                    <label class="label mt-3" for="idgame_map">Peta SKU ke slug game (opsional)</label>
+                    <textarea id="idgame_map" name="idgame_map" class="field font-mono text-[11.5px]" rows="3" placeholder='{"MLBB":"mobile-legends","FF":"free-fire-indonesia-gp"}'><?= htmlspecialchars($idgameMapRaw) ?></textarea>
+                    <p class="hint mt-1">Butuh cakupan idgame pada kunci. Kalau slug tidak ditemukan atau cakupan belum ada, pesanan tetap lanjut tanpa cek.</p>
+                </div>
+
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                     <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk text-[11px]"></i> Simpan pengaturan</button>
                     <span class="hint">Perubahan berlaku langsung setelah disimpan.</span>
@@ -407,6 +442,11 @@ $channelLabels = [
             <div class="mt-5 pt-4 border-t border-[#323236]">
                 <h3 class="text-[11px] font-extrabold tracking-widest uppercase text-[#9A9AA3] mb-3">Aksi cepat</h3>
                 <div class="flex flex-wrap gap-2">
+                    <form method="post">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+                        <input type="hidden" name="action" value="idgame_games">
+                        <button class="btn btn-ghost" type="submit"><i class="fa-solid fa-id-card-clip text-[11px]"></i> Muat daftar game</button>
+                    </form>
                     <form method="post">
                         <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
                         <input type="hidden" name="action" value="test">
@@ -519,20 +559,20 @@ $channelLabels = [
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="label" for="wd_bank">Bank</label>
-                            <input id="wd_bank" name="bank" class="field" placeholder="BCA" required maxlength="20">
+                            <label class="label" for="wd_bank">Bank (catatan)</label>
+                            <input id="wd_bank" name="bank" class="field" placeholder="BCA" maxlength="20">
                         </div>
                         <div>
-                            <label class="label" for="wd_acc">No rekening</label>
-                            <input id="wd_acc" name="account" class="field" placeholder="1234567890" inputmode="numeric" required maxlength="30">
+                            <label class="label" for="wd_acc">No rekening (catatan)</label>
+                            <input id="wd_acc" name="account" class="field" placeholder="1234567890" inputmode="numeric" maxlength="30">
                         </div>
                     </div>
                     <div>
-                        <label class="label" for="wd_holder">Nama pemilik</label>
-                        <input id="wd_holder" name="holder" class="field" placeholder="Nama sesuai rekening" required maxlength="80">
+                        <label class="label" for="wd_holder">Nama pemilik (catatan)</label>
+                        <input id="wd_holder" name="holder" class="field" placeholder="Nama sesuai rekening" maxlength="80">
                     </div>
                     <button class="btn btn-primary w-full" type="submit"><i class="fa-solid fa-money-bill-transfer text-[11px]"></i> Ajukan penarikan</button>
-                    <p class="hint">Dana dikirim ke rekening sesuai data di atas. Cek ulang nama pemilik sebelum mengajukan.</p>
+                    <p class="hint">Rekening tujuan dikunci dari dashboard PG Otomatis. Kolom di atas hanya dicatat di riwayat panel.</p>
                 </form>
 
                 <?php if (!empty($withdrawals)): ?>
@@ -541,7 +581,8 @@ $channelLabels = [
                     <li class="flex items-center justify-between gap-2 text-[11.5px]">
                         <span class="min-w-0">
                             <span class="money font-bold text-white">Rp <?= number_format((int)$w['amount'], 0, ',', '.') ?></span>
-                            <span class="text-[#8B8B93]">· <?= htmlspecialchars($w['bank_code']) ?> <?= htmlspecialchars($w['account_number']) ?></span>
+                            <?php $wdAcc = trim((string)$w['bank_code'] . ' ' . (string)$w['account_number']); ?>
+                            <span class="text-[#8B8B93]">· <?= htmlspecialchars($wdAcc !== '' ? $wdAcc : (string)($w['reference_id'] ?? '—')) ?></span>
                         </span>
                         <span class="shrink-0 font-semibold <?= strtoupper((string)$w['status']) === 'SUCCEEDED' ? 'text-emerald-300' : (strtoupper((string)$w['status']) === 'FAILED' ? 'text-[#FFB1A0]' : 'text-[#C7C7CE]') ?>"><?= htmlspecialchars(strtolower((string)$w['status'])) ?></span>
                     </li>

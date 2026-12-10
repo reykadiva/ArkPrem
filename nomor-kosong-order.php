@@ -44,7 +44,7 @@ if (strlen($wa) < 8 || strlen($wa) > 16) {
 // Harga diambil dari daftar operator resmi supaya tidak bisa diubah dari form.
 $operators = arb_otp_providers($serviceId, $numberId);
 if (empty($operators['items'])) {
-    $operators = arb_otp_operators($serviceId, $numberId);
+    $operators = arb_otp_operators($serviceId, $numberId, false, '', $providerId);
 }
 $picked = null;
 foreach ($operators['items'] as $op) {

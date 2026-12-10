@@ -7,7 +7,7 @@
 
 if (!defined('ARB_LIB_LOADED')) {
     define('ARB_LIB_LOADED', true);
-    define('ARB_SCHEMA_VERSION', '5');
+    define('ARB_SCHEMA_VERSION', '6');
     define('ARB_DEFAULT_BASE', 'https://arbakti.id');
     define('ARB_ROOT', dirname(__DIR__, 2));
     define('ARB_LOG_FILE', ARB_ROOT . '/storage/arbakti.log');
@@ -189,6 +189,7 @@ if (!function_exists('arb_migrate')) {
 
         ark_add_column('arbakti_products', 'min_qty', "INT NOT NULL DEFAULT 1");
         ark_add_column('arbakti_products', 'max_qty', "INT NOT NULL DEFAULT 0");
+        ark_add_column('arbakti_withdrawals', 'reference_id', "VARCHAR(80) NOT NULL DEFAULT ''");
 
         ark_add_column('services', 'arb_product_id', "INT NULL DEFAULT NULL");
         ark_add_column('services', 'arb_source', "VARCHAR(16) NULL DEFAULT NULL");
@@ -226,7 +227,6 @@ if (!function_exists('arb_request')) {
         $url = $c['base'] . $path;
         if (!empty($query)) $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query($query);
 
-        $ch = curl_init($url);
         $headers = [
             $auth === 'pg' ? 'x-api-key: ' . $key : 'x-apikey: ' . $key,
             'Accept: application/json',
@@ -238,20 +238,33 @@ if (!function_exists('arb_request')) {
             $headers[] = 'Content-Type: application/json';
         }
 
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
-        if ($payload !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_TIMEOUT, $c['timeout']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $c['verify_ssl']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $c['verify_ssl'] ? 2 : 0);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        // Rate limit Arbakti dihitung per akun. Kiriman yang ditolak 429 atau
+        // 5xx diulang sebentar dengan jeda naik, bukan langsung menyerah.
+        $raw = false;
+        $status = 0;
+        $curlErr = '';
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
+            if ($payload !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $c['timeout']);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $c['verify_ssl']);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $c['verify_ssl'] ? 2 : 0);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
-        $raw = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_error($ch);
-        curl_close($ch);
+            $raw = curl_exec($ch);
+            $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
+            curl_close($ch);
+
+            $worthRetry = ($raw === false || $raw === '' || $status === 429 || $status >= 500);
+            if (!$worthRetry || $attempt === 3) break;
+            arb_log('http', $method . ' ' . $path . ' diulang', ['attempt' => $attempt, 'status' => $status]);
+            usleep(($status === 429 ? 900000 : 350000) * $attempt);
+        }
 
         $out['status'] = $status;
         $out['raw'] = is_string($raw) ? $raw : '';
