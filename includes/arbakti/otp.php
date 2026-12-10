@@ -80,7 +80,7 @@ if (!function_exists('arb_otp_services')) {
 if (!function_exists('arb_otp_countries')) {
     function arb_otp_countries($serviceId, $refresh = false) {
         $serviceId = (int)$serviceId;
-        $key = 'otp_countries_v2_' . $serviceId;
+        $key = 'otp_countries_v3_' . $serviceId;
         if (!$refresh) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
