@@ -400,7 +400,7 @@ if (!function_exists('arb_idgame_message')) {
     function arb_idgame_message($msg) {
         $msg = trim((string)$msg);
         $low = strtolower($msg);
-        foreach (['invalid user account', 'not recognized', 'not found', 'user not exist'] as $needle) {
+        foreach (['invalid user', 'not recognized', 'not found', 'unknown user', 'unknown', 'user not exist'] as $needle) {
             if ($low !== '' && strpos($low, $needle) !== false) {
                 return 'ID atau Zone tidak dikenali server game. Periksa lagi sebelum membayar.';
             }
