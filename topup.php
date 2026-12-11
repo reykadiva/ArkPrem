@@ -234,9 +234,16 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
         $brandBack = 'topup.php?brand=' . urlencode($brand) . ($region !== '' ? '&region=' . urlencode($region) : '');
         $idValue = (string)($_GET['target'] ?? '');
         $zoneValue = (string)($_GET['zone'] ?? '');
+        // Kata sambungan di banner: menyebut Server atau Zone sesuai bentuk kolomnya.
+        $warnPart = $needZone ? ($useZoneSelect ? '&amp; Server ' : '&amp; Zone ') : '';
+        $warnText = $warnPart === ''
+            ? 'Pastikan ID Tujuan sudah benar. Pesanan yang sudah diproses tidak dapat di-refund.'
+            : 'Pastikan ID ' . $warnPart . 'tujuan sudah benar. Pesanan yang sudah diproses tidak dapat di-refund.';
         $targetHelp = $idCheck
             ? ($needZone ? 'Nama akun dicek otomatis begitu ID dan server terisi.' : 'Nama akun dicek otomatis begitu ID terisi.')
             : 'Game ini tidak mendukung cek nickname otomatis. Pastikan User ID sudah benar sebelum membayar.';
+        $helpManual = 'Cek nickname otomatis sedang tidak tersedia. Pastikan ID '
+            . ($needZone ? 'dan server ' : '') . 'sudah benar sebelum membayar.';
     ?>
     <nav class="crumb" aria-label="Breadcrumb">
         <a href="index.php">Layanan</a><em>/</em>
@@ -276,11 +283,8 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 
                 <div class="form-head">
                     <p class="form-head-title">Data akun</p>
-                    <?php if ($idCheck): ?>
-                    <span class="form-badge form-badge-auto">Auto-Cek Nickname</span>
-                    <?php else: ?>
-                    <span class="form-badge form-badge-manual">Input Manual</span>
-                    <?php endif; ?>
+                    <span class="form-badge form-badge-auto" id="badgeAuto"<?= $idCheck ? '' : ' hidden' ?>>Auto-Cek Nickname</span>
+                    <span class="form-badge form-badge-manual" id="badgeManual"<?= $idCheck ? ' hidden' : '' ?>>Input Manual</span>
                 </div>
 
                 <div class="form-row">
@@ -332,7 +336,9 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                         <span class="id-status-text"></span>
                     </div>
                     <?php endif; ?>
-                    <p class="field-help"><?= htmlspecialchars($targetHelp) ?></p>
+                    <p class="field-help" id="targetHelp"
+                       data-auto="<?= htmlspecialchars($targetHelp) ?>"
+                       data-manual="<?= htmlspecialchars($helpManual) ?>"><?= htmlspecialchars($targetHelp) ?></p>
                 </div>
 
                 <div class="id-memo" id="idMemo" hidden>
@@ -363,7 +369,13 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 <?php if (!$idCheck): ?>
                 <p class="warn-line">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4.5 21 19.5H3z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>
-                    <span>Pastikan ID Tujuan sudah benar. Pesanan yang sudah diproses tidak dapat di-refund.</span>
+                    <span><?= $warnText ?></span>
+                </p>
+                <?php else: ?>
+                <?php /* Muncul otomatis kalau cek nickname dari Arbakti sedang tidak menjawab. */ ?>
+                <p class="warn-line" id="manualWarn" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4.5 21 19.5H3z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>
+                    <span><?= $warnText ?></span>
                 </p>
                 <?php endif; ?>
 
@@ -386,6 +398,23 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 var sku = form.getAttribute('data-sku') || '';
                 var timer = 0, ctrl = null, seq = 0, guardId = 0;
                 var done = { key: '', state: '', text: '' };
+                var manualMode = false;
+
+                // Modul cek Arbakti kadang tidak menjawab untuk game tertentu.
+                // Form pindah ke mode input manual tanpa pesan gagal, dan kembali
+                // sendiri ke auto-cek begitu balasan nickname normal lagi.
+                var helpEl = document.getElementById('targetHelp');
+                function setManual(on) {
+                    manualMode = !!on;
+                    if (badgeAuto) badgeAuto.hidden = manualMode;
+                    if (badgeManual) badgeManual.hidden = !manualMode;
+                    if (manualWarn) manualWarn.hidden = !manualMode;
+                    if (helpEl) {
+                        var alt = manualMode ? helpEl.getAttribute('data-manual') : helpEl.getAttribute('data-auto');
+                        if (alt) helpEl.textContent = alt;
+                    }
+                    if (manualMode) paint('manual', '', true);
+                }
 
                 function pair() {
                     var zone = zoneEl ? zoneEl.value.trim() : '';
@@ -407,6 +436,8 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     valid: 'Akun ditemukan: ',
                     invalid: 'ID tidak ditemukan, periksa lagi datanya.',
                     need: 'Silakan pilih server terlebih dahulu.',
+                    busy: 'Pengecekan nickname otomatis sedang sibuk. Pastikan ID dan Zone/Server tujuan sudah benar sebelum membayar.',
+                    busySimple: 'Pengecekan nickname otomatis sedang sibuk. Pastikan ID tujuan sudah benar sebelum membayar.',
                     broken: 'Gagal mengecek ID, silakan coba beberapa saat lagi.'
                 };
 
@@ -416,7 +447,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     var t = String(raw || '').replace(/\s+/g, ' ').trim();
                     for (var i = 0; i < 3; i++) {
                         t = t.replace(/(^|\s)(null|undefined|n\/?a|none|kosong)(\s|$)/gi, '$1$3').trim();
-                        t = t.replace(/^[-–—"'` ]+|[-–—"'` ]+$/g, '').trim();
+                        t = t.replace(/^[-\u2013\u2014"'` ]+|[-\u2013\u2014"'` ]+$/g, '').trim();
                     }
                     if (/^(null|undefined|n\/?a|none|kosong)$/i.test(t)) return '';
                     if (/^(null|undefined)(\s|$)/i.test(t)) return cleanNick(t.replace(/^(null|undefined)\s*/i, ''));
@@ -488,14 +519,24 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                         if (my !== seq) return;
                         if (j.state === 'valid') {
                             var nick = cleanNick(j.name);
-                            if (nick === '') { settle('invalid', MSG.invalid, false); return; }
+                            if (nick === '') { setManual(false); settle('invalid', MSG.invalid, false); return; }
+                            setManual(false);
                             settle('valid', MSG.valid + nick, true);
                         } else if (j.state === 'invalid') {
+                            setManual(false);
                             settle('invalid', MSG.invalid, false);
                         } else if (j.state === 'need') {
+                            setManual(false);
                             paint('need', MSG.need, false);
+                        } else if (j.state === 'busy') {
+                            // Kuota habis: beri keterangan sibuk, tombol tetap terbuka.
+                            // Game tanpa kolom Zone memakai kalimat yang lebih pendek.
+                            var busyText = zoneEl ? MSG.busy : MSG.busySimple;
+                            settle('busy', busyText, true);
                         } else if (j.state === 'error') {
-                            settle('skip', j.message || MSG.broken, true);
+                            // Modul cek tidak menjawab: pindah halus ke input manual.
+                            settle('manual', '', true);
+                            setManual(true);
                         } else {
                             // Cek ID tidak tersedia: jangan kunci pembeli.
                             settle('skip', '', true);
@@ -503,7 +544,8 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     }).catch(function (err) {
                         if (my !== seq) return;
                         if (err && err.name === 'AbortError' && !timed) return;
-                        settle('skip', MSG.broken, true);
+                        settle('manual', '', true);
+                        setManual(true);
                     });
                 }
 
@@ -513,9 +555,29 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     timer = window.setTimeout(function () { check(false); }, delay);
                 }
 
+                // Spasi di awal/akhir dibuang saat mengetik maupun menempel.
+                function trimField(el) {
+                    if (!el || el.tagName === 'SELECT') return;
+                    var v = el.value;
+                    var t = v.replace(/^\s+/, '');
+                    if (t !== v) el.value = t;
+                }
+
+                // Di akhir (blur atau tempel) spasi akhir juga dibuang.
+                function trimBoth(el) {
+                    if (!el || el.tagName === 'SELECT') return;
+                    var v = el.value, t = v.replace(/^\s+|\s+$/g, '');
+                    if (t !== v) el.value = t;
+                }
+
                 function watch(el) {
                     if (!el) return;
                     var kind = el.tagName === 'SELECT' ? 'change' : 'input';
+                    if (kind === 'input') {
+                        el.addEventListener('input', function () { trimField(el); });
+                        el.addEventListener('paste', function () { window.setTimeout(function () { trimBoth(el); }, 0); });
+                        el.addEventListener('blur', function () { trimBoth(el); }, true);
+                    }
                     el.addEventListener(kind, function () {
                         // Kolom dikosongkan: status lama tidak boleh tertinggal.
                         if (el.value.trim() === '') { reset(); return; }
@@ -539,7 +601,10 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 watch(zoneEl);
 
                 form.addEventListener('submit', function (ev) {
+                    trimBoth(idEl);
+                    if (zoneEl && zoneEl.tagName !== 'SELECT') trimBoth(zoneEl);
                     var p = pair();
+                    if (manualMode || done.state === 'busy' || done.state === 'skip' || done.state === 'manual') return;
                     if (done.key === p.id + '|' + p.zone && done.state === 'valid') return;
                     ev.preventDefault();
                     check(true);
@@ -560,6 +625,28 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 if (!idEl || !btn) return;
                 var auto = form.getAttribute('data-idcheck') === '1';
                 var key = 'arkprem.id.' + (form.getAttribute('data-brand') || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+                // Spasi di awal/akhir dibuang, termasuk dari hasil tempel.
+                function trimField(el) {
+                    if (!el || el.tagName === 'SELECT') return;
+                    var v = el.value, t = v.replace(/^\s+/, '');
+                    if (t !== v) el.value = t;
+                }
+
+                // Di akhir (blur atau tempel) spasi akhir juga dibuang.
+                function trimBoth(el) {
+                    if (!el || el.tagName === 'SELECT') return;
+                    var v = el.value, t = v.replace(/^\s+|\s+$/g, '');
+                    if (t !== v) el.value = t;
+                }
+                idEl.addEventListener('input', function () { trimField(idEl); });
+                idEl.addEventListener('paste', function () { window.setTimeout(function () { trimBoth(idEl); }, 0); });
+                idEl.addEventListener('blur', function () { trimBoth(idEl); });
+                if (zoneEl && zoneEl.tagName !== 'SELECT') {
+                    zoneEl.addEventListener('input', function () { trimField(zoneEl); });
+                    zoneEl.addEventListener('paste', function () { window.setTimeout(function () { trimBoth(zoneEl); }, 0); });
+                    zoneEl.addEventListener('blur', function () { trimBoth(zoneEl); });
+                }
 
                 // Game tanpa cek otomatis: tombol cukup menunggu ID terisi.
                 function gateManual() {
@@ -611,7 +698,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                         b.type = 'button';
                         b.className = 'id-memo-chip';
                         var label = String(row.id || '');
-                        if (row.zone) label += ' / ' + row.zone;
+                        if (row.zone) label += ' (' + row.zone + ')';
                         b.textContent = label;
                         b.setAttribute('aria-label', 'Isi ulang ID ' + label);
                         b.addEventListener('click', function () { fill(row); });

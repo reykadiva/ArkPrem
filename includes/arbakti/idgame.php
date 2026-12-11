@@ -449,7 +449,7 @@ if (!function_exists('arb_idgame_check')) {
      * @return array{ok:bool,valid:bool,name:string,error:string,raw:mixed,slug:string}
      */
     function arb_idgame_check($sku, $target, $brand = '', $name = '') {
-        $out = ['ok' => false, 'valid' => false, 'name' => '', 'error' => '', 'raw' => null, 'slug' => ''];
+        $out = ['ok' => false, 'valid' => false, 'name' => '', 'error' => '', 'raw' => null, 'slug' => '', 'busy' => false];
         if (!arb_ready()) {
             $out['error'] = 'Arbakti belum aktif.';
             return $out;
@@ -475,6 +475,7 @@ if (!function_exists('arb_idgame_check')) {
             $r = arb_post($legacy, $body);
             $out['raw'] = $r['data'];
             if (!$r['ok']) {
+                if ((int)$r['status'] === 429 || arb_idgame_busy((string)$r['error'])) $out['busy'] = true;
                 $out['error'] = $r['error'] ?: 'Validasi ID gagal.';
                 return $out;
             }
@@ -530,6 +531,13 @@ if (!function_exists('arb_idgame_check')) {
             // jawaban permintaan yang sampai, jadi pesan soal akun tetap ditolak.
             // 5xx dan 429 dibiarkan lewat supaya gangguan Arbakti tidak mengunci pembeli.
             $answered = ($status >= 200 && $status < 300) || $status === 404 || in_array($status, [400, 422], true);
+            // Kuota cek habis dibedakan dari ID yang salah supaya form bisa
+            // memberi keterangan sibuk tanpa mengunci pembeli.
+            if ($status === 429 || arb_idgame_busy($msg)) {
+                $out['busy'] = true;
+                $out['error'] = $msg !== '' ? $msg : 'Kuota cek ID sedang habis.';
+                return $out;
+            }
             if ($status === 404 || ($answered && arb_idgame_id_error($msg))) {
                 $out['ok'] = true;
                 $out['valid'] = false;
@@ -559,6 +567,18 @@ if (!function_exists('arb_idgame_remember')) {
         if (mt_rand(1, 40) === 1) {
             mysqli_query($conn, "DELETE FROM arbakti_cache WHERE cache_key LIKE 'idchk_%' AND expires_at < NOW() LIMIT 200");
         }
+    }
+}
+
+if (!function_exists('arb_idgame_busy')) {
+    /** Balasan yang menandakan kuota cek sedang habis, bukan ID yang salah. */
+    function arb_idgame_busy($msg) {
+        $low = strtolower(trim((string)$msg));
+        if ($low === '') return false;
+        foreach (['too many', 'rate limit', 'ratelimit', 'limit:', 'limit exceeded', 'quota', 'throttl'] as $needle) {
+            if (strpos($low, $needle) !== false) return true;
+        }
+        return false;
     }
 }
 
