@@ -186,6 +186,7 @@ $total_orders = count($history);
             </a>
 
             <div class="flex items-center gap-2">
+            <?= ark_head_badge('tw', $current_reseller) ?>
                 <a href="appspremium.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
                     <i class="fa-solid fa-store text-xs"></i>

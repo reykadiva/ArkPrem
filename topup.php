@@ -200,7 +200,10 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
         <nav class="nav" aria-label="Navigasi utama">
             <a href="index.php">Layanan</a>
             <?php if ($is_reseller): ?>
-            <a href="riwayat.php">Riwayat</a>
+            <div class="top-actions">
+                <?= ark_head_badge('css') ?>
+                <?= ark_head_riwayat('css') ?>
+            </div>
             <?php else: ?>
             <a href="login.php">Login</a>
             <?php endif; ?>

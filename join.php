@@ -182,6 +182,10 @@ $compare_ready = count(array_filter($compare, fn($r) => $r['ready']));
                 <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" width="112" height="36" class="h-8 w-auto object-contain">
             </a>
             <div class="flex items-center gap-2">
+            <?php if ($is_reseller): ?>
+            <?= ark_head_badge('tw', $current_reseller) ?>
+            <?= ark_head_riwayat('tw') ?>
+            <?php endif; ?>
                 <a href="index.php" class="px-3 py-2 rounded-lg bg-[#1B1B1E] hover:bg-[#232327] border border-[#34343A] text-white text-xs font-semibold transition-colors">
                     Katalog
                 </a>

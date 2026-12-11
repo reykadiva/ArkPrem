@@ -957,5 +957,56 @@ if (!function_exists('ark_order_product_label')) {
     }
 }
 
+// ============================================================
+// IDENTITAS RESELLER DI KEPALA HALAMAN
+// Satu sumber untuk semua halaman: nama konter (kolom name),
+// ukuran pil disalin dari komponen di appspremium.php.
+// ============================================================
+if (!function_exists('ark_reseller_label')) {
+    function ark_reseller_label($row = null) {
+        if ($row === null) $row = ark_reseller();
+        if (!$row) return '';
+        $name = trim((string)($row['name'] ?? ''));
+        if ($name !== '') return $name;
+        return trim((string)($row['username'] ?? ''));
+    }
+}
+
+if (!function_exists('ark_head_badge')) {
+    /**
+     * $variant 'tw' untuk halaman dengan Tailwind dan Font Awesome,
+     * 'css' untuk halaman dengan assets/css/app.css. Ukurannya sama.
+     */
+    function ark_head_badge($variant = 'tw', $row = null) {
+        $label = ark_reseller_label($row);
+        if ($label === '') return '';
+        $safe = htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+
+        if ($variant === 'css') {
+            return '<span class="top-user" title="Akun reseller ' . $safe . '">'
+                . '<svg viewBox="0 0 576 512" fill="currentColor" aria-hidden="true"><path d="M547.6 103.8L490.3 13.1C485.2 5 476.1 0 466.4 0H109.6C99.9 0 90.8 5 85.7 13.1L28.3 103.8c-29.6 46.8-3.4 111.9 51.9 119.4c4 .5 8.1 .8 12.1 .8c26.1 0 49.3-11.4 65.2-29c15.9 17.6 39.1 29 65.2 29c26.1 0 49.3-11.4 65.2-29c15.9 17.6 39.1 29 65.2 29c26.2 0 49.3-11.4 65.2-29c16 17.6 39.1 29 65.2 29c4.1 0 8.1-.3 12.1-.8c55.5-7.4 81.8-72.5 52.1-119.4zM499.7 254.9l-.1 0c-5.3 .7-10.7 1.1-16.2 1.1c-12.4 0-24.3-1.9-35.4-5.3V384H128V250.6c-11.2 3.5-23.2 5.4-35.6 5.4c-5.5 0-11-.4-16.3-1.1l-.1 0c-4.1-.6-8.1-1.3-12-2.3V384v64c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V384 252.6c-4 1-8 1.8-12.3 2.3z"/></svg>'
+                . '<b>' . $safe . '</b></span>';
+        }
+
+        return '<span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-deepTeal/10 border border-deepTeal/30 text-deepTeal text-[11px] font-bold">'
+            . '<i class="fa-solid fa-store text-[10px]" aria-hidden="true"></i>'
+            . $safe . '</span>';
+    }
+}
+
+if (!function_exists('ark_head_riwayat')) {
+    function ark_head_riwayat($variant = 'tw') {
+        if ($variant === 'css') {
+            return '<a class="top-tab" href="riwayat.php" aria-label="Riwayat transaksi">'
+                . '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg>'
+                . '<span class="top-label">Riwayat</span></a>';
+        }
+
+        return '<a href="riwayat.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">'
+            . '<i class="fa-solid fa-clock-rotate-left text-xs" aria-hidden="true"></i>'
+            . '<span class="hidden sm:inline">Riwayat</span></a>';
+    }
+}
+
 // Jalankan migrasi sekali per request, hanya kalau versi belum cocok.
 ark_migrate();

@@ -61,9 +61,8 @@ if (!function_exists('ark_page_head')) {
                 <i class="fa-solid fa-layer-group text-xs" aria-hidden="true"></i> <span class="hidden sm:inline">Layanan</span>
             </a>
             <?php if (ark_role() === 'reseller'): ?>
-            <a href="riwayat.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] text-white text-xs font-semibold">
-                <i class="fa-solid fa-clock-rotate-left text-xs" aria-hidden="true"></i> <span class="hidden sm:inline">Riwayat</span>
-            </a>
+            <?= ark_head_badge('tw') ?>
+            <?= ark_head_riwayat('tw') ?>
             <?php else: ?>
             <a href="login.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] text-white text-xs font-semibold">
                 <i class="fa-solid fa-right-to-bracket text-xs" aria-hidden="true"></i> Login

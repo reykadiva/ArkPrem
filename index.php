@@ -169,19 +169,12 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
             <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
         </a>
         <?php if ($is_reseller): ?>
-        <?php $reseller_label = trim((string)($current_reseller['name'] ?? '')) ?: (string)($current_reseller['username'] ?? ''); ?>
         <div class="top-actions">
-            <span class="top-user" title="Akun reseller <?= htmlspecialchars($reseller_label) ?>">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.6 4.8 3 9.2V10a3 3 0 0 0 3 3v6.5a1 1 0 0 0 1 1h4v-5h2v5h4a1 1 0 0 0 1-1V13a3 3 0 0 0 3-3v-.8l-1.6-4.4a2 2 0 0 0-1.9-1.3h-11a2 2 0 0 0-1.9 1.3Z"/></svg>
-                <b><?= htmlspecialchars($reseller_label) ?></b>
-            </span>
-            <a class="top-tab" href="riwayat.php">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4.5l3 1.7"/></svg>
-                Riwayat
-            </a>
-            <a class="top-exit" href="logout.php" aria-label="Logout akun reseller">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-                <span>Logout</span>
+            <?= ark_head_badge('css', $current_reseller) ?>
+            <?= ark_head_riwayat('css') ?>
+            <a class="top-exit" href="logout.php" title="Keluar akun reseller" aria-label="Logout akun reseller">
+                <svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M502.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L402.7 224 192 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l210.7 0-73.4 73.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0l128-128zM160 96c17.7 0 32-14.3 32-32s-14.3-32-32-32L96 32C43 32 0 75 0 128L0 384c0 53 43 96 96 96l64 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-64 0c-17.7 0-32-14.3-32-32l0-256c0-17.7 14.3-32 32-32l64 0z"/></svg>
+                <span class="top-label">Logout</span>
             </a>
         </div>
         <?php else: ?>

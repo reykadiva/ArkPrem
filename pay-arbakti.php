@@ -74,6 +74,12 @@ $pill_class = $status_tone === 'ok' ? 'pill-ok' : ($status_tone === 'bad' ? 'pil
         </a>
         <nav class="nav" aria-label="Navigasi utama">
             <a href="topup.php">Top Up</a>
+            <?php if (ark_role() === 'reseller'): ?>
+            <div class="top-actions">
+                <?= ark_head_badge('css') ?>
+                <?= ark_head_riwayat('css') ?>
+            </div>
+            <?php endif; ?>
         </nav>
     </div>
 </header>

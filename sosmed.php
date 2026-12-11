@@ -101,7 +101,10 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
         <nav class="nav" aria-label="Navigasi utama">
             <a href="index.php">Layanan</a>
             <?php if ($is_reseller): ?>
-            <a href="riwayat.php">Riwayat</a>
+            <div class="top-actions">
+                <?= ark_head_badge('css') ?>
+                <?= ark_head_riwayat('css') ?>
+            </div>
             <?php else: ?>
             <a href="login.php">Login</a>
             <?php endif; ?>

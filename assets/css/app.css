@@ -68,7 +68,7 @@ img { max-width: 100%; }
 }
 .topbar-in { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand img { height: 26px; width: auto; display: block; }
-.nav { display: flex; gap: 8px; }
+.nav { display: flex; align-items: center; gap: 8px; }
 .nav a {
   display: inline-flex; align-items: center; height: 40px; padding: 0 13px;
   border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--panel);
@@ -77,36 +77,34 @@ img { max-width: 100%; }
 }
 .nav a:hover { color: var(--text); border-color: var(--border-strong); background: var(--raise); }
 
-/* aksi reseller di kepala halaman */
+/* aksi reseller di kepala halaman, ukuran disalin dari appspremium.
+   Selektornya dikunci ke .top-actions supaya tidak kalah dari .nav a. */
 .top-actions { display: flex; align-items: center; gap: 8px; }
-.top-user {
-  display: inline-flex; align-items: center; gap: 7px; max-width: 190px;
-  height: 44px; padding: 0 12px; border-radius: var(--r-sm);
-  background: #132524; border: 1px solid #1E4643; color: #14B8A6;
-  font-size: 12px; font-weight: 700;
+.top-actions .top-user {
+  display: none; align-items: center; gap: 6px; max-width: 220px;
+  padding: 6px 10px; border-radius: 8px;
+  background: rgba(14, 149, 148, .1); border: 1px solid rgba(14, 149, 148, .3);
+  color: #0E9594; font-size: 11px; font-weight: 700; line-height: 1.5;
 }
-.top-user svg { flex: none; }
-.top-user b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-tab {
-  display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 13px;
-  border-radius: var(--r-sm); background: #1C1E22; border: 1px solid rgba(255, 255, 255, .1);
-  color: #fff; font-size: 12px; font-weight: 800;
-  transition: background var(--t-fast), border-color var(--t-fast);
+.top-actions .top-user svg { flex: none; height: 10px; width: auto; }
+.top-actions .top-user b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-actions .top-tab, .top-actions .top-exit {
+  display: inline-flex; align-items: center; gap: 6px; height: auto;
+  padding: 8px 12px; border-radius: 8px;
+  border: 1px solid transparent; font-size: 12px; font-weight: 600; line-height: 1rem;
+  transition: background-color .15s cubic-bezier(.4, 0, .2, 1), border-color .15s cubic-bezier(.4, 0, .2, 1);
 }
-.top-tab:hover { background: #26282D; border-color: rgba(255, 255, 255, .22); }
-.top-exit {
-  display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 13px;
-  border-radius: var(--r-sm); background: rgba(248, 113, 113, .1);
-  border: 1px solid rgba(248, 113, 113, .38); color: #FCA5A5;
-  font-size: 12px; font-weight: 800;
-  transition: background var(--t-fast), border-color var(--t-fast);
-}
-.top-exit:hover { background: rgba(248, 113, 113, .18); border-color: rgba(248, 113, 113, .62); }
-@media (max-width: 620px) {
-  .top-actions { gap: 6px; }
-  .top-user { padding: 0 10px; }
-  .top-user b, .top-exit span { display: none; }
-  .top-exit { padding: 0 11px; }
+.top-actions .top-tab { background: #1E1E20; border-color: #323236; color: #fff; }
+.top-actions .top-tab:hover { background: #27272A; border-color: rgba(255, 255, 255, .4); }
+.top-actions .top-exit { background: rgba(239, 68, 68, .1); border-color: rgba(239, 68, 68, .2); color: #FCA5A5; font-weight: 700; }
+.top-actions .top-exit:hover { background: rgba(239, 68, 68, .2); }
+.top-actions .top-tab svg, .top-actions .top-exit svg { flex: none; height: 12px; width: auto; }
+.top-actions .top-tab:focus-visible, .top-actions .top-exit:focus-visible { outline: 2px solid #0E9594; outline-offset: 2px; }
+.top-label { display: none; }
+@media (min-width: 640px) {
+  .top-actions { gap: 12px; }
+  .top-actions .top-user { display: inline-flex; }
+  .top-label { display: inline; }
 }
 
 /* ---------- breadcrumb & judul ---------- */

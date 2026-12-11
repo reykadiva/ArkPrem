@@ -300,7 +300,7 @@ uasort($library, function($a, $b) {
                 <?php if($is_reseller): ?>
                 <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-deepTeal/10 border border-deepTeal/30 text-deepTeal text-[11px] font-bold">
                     <i class="fa-solid fa-store text-[10px]"></i>
-                    <?= htmlspecialchars($current_reseller['username']) ?>
+                    <?= htmlspecialchars(ark_reseller_label($current_reseller)) ?>
                 </span>
                 <a href="riwayat.php"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] hover:border-white/40 text-white text-xs font-semibold transition-colors focus:outline-none">
