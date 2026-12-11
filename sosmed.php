@@ -415,13 +415,18 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         <span><?= htmlspecialchars($plat) ?></span>
     </nav>
 
-    <div class="page-head">
-        <div>
+    <section class="svc-hero" aria-labelledby="sosmedHeroTitle">
+        <div class="svc-hero-art"><img src="assets/services/sosmed-booster.webp" alt="" width="520" height="693" fetchpriority="high" decoding="async"></div>
+        <div class="svc-hero-copy">
             <p class="eyebrow">Sosmed booster</p>
-            <h1><?= htmlspecialchars($plat) ?></h1>
-            <p class="lede"><?= (int)($platforms[$plat]['jumlah'] ?? 0) ?> layanan · harga per 1.000 unit</p>
+            <h1 id="sosmedHeroTitle">Sosmed Booster · <?= htmlspecialchars($plat) ?></h1>
+            <p class="lead"><?= (int)($platforms[$plat]['jumlah'] ?? 0) ?> layanan siap diproses otomatis. Pilih server dan kategori, lalu bayar QRIS.</p>
+            <div class="svc-hero-actions">
+                <a href="#sosmedList" class="btn btn-primary btn-sm">Lihat layanan</a>
+                <a href="sosmed.php" class="btn btn-ghost btn-sm">Ganti platform</a>
+            </div>
         </div>
-    </div>
+    </section>
 
     <form method="get" action="sosmed.php" class="sosmed-pick" id="sosmedPick">
         <input type="hidden" name="p" value="<?= htmlspecialchars($plat) ?>">
@@ -466,7 +471,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
     })();
     </script>
 
-    <div class="toolbar" style="margin-top:18px">
+    <div class="toolbar" id="sosmedList" style="margin-top:18px">
         <p class="count"><?= (int)$total ?> layanan<?= $search !== '' ? ' cocok' : '' ?> · <?= htmlspecialchars($server) ?> · <?= htmlspecialchars($category) ?></p>
         <a class="btn btn-ghost btn-sm" href="sosmed.php">Ganti platform</a>
     </div>
@@ -507,12 +512,18 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
 
 <?php elseif ($ready): ?>
     <nav class="crumb" aria-label="Breadcrumb"><a href="index.php">Layanan</a><em>/</em><span>Sosmed Booster</span></nav>
-    <div class="page-head">
-        <div>
-            <h1>Sosmed Booster</h1>
-            <p class="lede"><?= count($platforms) ?> platform · harga per 1.000 unit · diproses otomatis</p>
+    <section class="svc-hero" aria-labelledby="sosmedHeroTitle">
+        <div class="svc-hero-art"><img src="assets/services/sosmed-booster.webp" alt="" width="520" height="693" fetchpriority="high" decoding="async"></div>
+        <div class="svc-hero-copy">
+            <p class="eyebrow">Sosmed booster</p>
+            <h1 id="sosmedHeroTitle">Sosmed Booster</h1>
+            <p class="lead"><?= count($platforms) ?> platform · followers, likes, views, dan komentar. Harga per 1.000 unit, diproses otomatis.</p>
+            <div class="svc-hero-actions">
+                <a href="#sosmedList" class="btn btn-primary btn-sm">Lihat layanan</a>
+                <a href="sosmed.php" class="btn btn-ghost btn-sm">Ganti platform</a>
+            </div>
         </div>
-    </div>
+    </section>
 
     <?php if (empty($platforms)): ?>
     <div class="detail-main" style="max-width:560px">
@@ -526,7 +537,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         <a class="plat" href="sosmed.php?p=<?= urlencode($canon) ?>">
             <div class="plat-art" data-media-initial="<?= htmlspecialchars($canon) ?>">
                 <?php if ($img !== ''): ?>
-                <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($canon) ?>" width="300" height="300" loading="lazy" decoding="async">
+                <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($canon) ?>" width="300" height="300" decoding="async">
                 <?php endif; ?>
             </div>
             <div class="plat-name"><?= htmlspecialchars($canon) ?></div>

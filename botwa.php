@@ -198,7 +198,61 @@ foreach (ark_manual_catalog() as $mp) {
             .bp-badge { font-size: 10.5px; }
             .bp-order { font-size: 11.5px; padding: .45rem .55rem; }
         }
-    </style>
+    
+        /* hero compact */
+        .bp-hero { position: relative; overflow: hidden; min-height: 190px; max-height: 220px; border-radius: 16px;
+            border: 1px solid #323236; background: #151517; display: flex; align-items: center; margin-bottom: 18px; }
+        .bp-hero-art { position: absolute; inset: 0 0 0 auto; width: 58%; height: 100%; object-fit: cover; object-position: center; }
+        .bp-hero::after { content: ""; position: absolute; inset: 0;
+            background: linear-gradient(90deg, #151517 0%, rgba(21,21,23,.92) 42%, rgba(21,21,23,.35) 74%, rgba(21,21,23,.1) 100%); }
+        .bp-hero-copy { position: relative; z-index: 2; padding: 20px 22px; max-width: 60%; }
+        .bp-hero-tag { position: absolute; z-index: 2; top: 16px; right: 18px; padding: 4px 10px; border-radius: 999px;
+            background: rgba(14,149,148,.16); border: 1px solid rgba(14,149,148,.42); color: #5EEAD4; font-size: 10.5px; font-weight: 800; }
+        @media (max-width: 640px) {
+            .bp-hero { min-height: 168px; max-height: 190px; }
+            .bp-hero-copy { max-width: 72%; padding: 16px; }
+            .bp-hero-tag { display: none; }
+        }
+
+        /* slider foto demo 16:9 */
+        .bp-slider { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #101113; overflow: hidden; border-bottom: 1px solid #26262A; }
+        .bp-slides { position: absolute; inset: 0; }
+        .bp-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .28s ease; }
+        .bp-slide.is-active { opacity: 1; }
+        .bp-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%;
+            border: 1px solid rgba(255,255,255,.22); background: rgba(10,11,13,.66); color: #fff; cursor: pointer; z-index: 3;
+            display: grid; place-items: center; font-size: 11px; }
+        .bp-nav:hover { background: rgba(10,11,13,.9); }
+        .bp-nav--prev { left: 8px; }
+        .bp-nav--next { right: 8px; }
+        .bp-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; gap: 5px; justify-content: center; z-index: 3; }
+        .bp-dot { width: 6px; height: 6px; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,.4); cursor: pointer; }
+        .bp-dot.is-active { background: #EA580C; width: 16px; border-radius: 999px; }
+        .bp-zoom { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 8px; z-index: 3;
+            border: 1px solid rgba(255,255,255,.2); background: rgba(10,11,13,.66); color: #fff; cursor: pointer; display: grid; place-items: center; font-size: 11px; }
+
+        /* paket 2x2 + CTA tunggal */
+        .bp-pkggrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+        .bp-pkgcard { display: block; cursor: pointer; }
+        .bp-pkgcard-in { display: flex; flex-direction: column; gap: 2px; padding: 9px 11px; border-radius: 10px;
+            border: 1px solid #34343A; background: #191A1D; transition: border-color .15s, background .15s; }
+        .bp-pkgcard input:checked + .bp-pkgcard-in { border-color: #0E9594; background: rgba(14,149,148,.12); }
+        .bp-pkgcard-name { font-size: 11.5px; font-weight: 700; color: #E4E4E7; }
+        .bp-pkgcard-price { font-size: 12px; font-weight: 800; color: #5EEAD4; }
+        .bp-main-cta { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+            height: 40px; border-radius: 10px; background: #0E9594; color: #06201f; font-size: 12px; font-weight: 800; text-decoration: none; }
+        .bp-main-cta:hover { background: #12b3b2; }
+        .bp-main-cta--off { background: #27272A; color: #9A9AA3; cursor: not-allowed; }
+        .bp-custom { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+        .bp-custom-note { font-size: 10.5px; color: #9A9AA3; }
+        /* lightbox */
+        .bp-lightbox { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center;
+            background: rgba(8,8,10,.9); padding: 20px; }
+        .bp-lightbox.is-open { display: flex; }
+        .bp-lightbox img { max-width: min(1100px, 94vw); max-height: 88vh; border-radius: 12px; border: 1px solid #323236; }
+        .bp-lightbox-close { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%;
+            border: 1px solid rgba(255,255,255,.2); background: rgba(10,11,13,.7); color: #fff; cursor: pointer; }
+</style>
 </head>
 <body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col">
 
@@ -248,36 +302,22 @@ foreach (ark_manual_catalog() as $mp) {
         </div>
     </header>
 
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        <div class="mb-5 rounded-2xl border border-darkSlate-border bg-darkSlate-card p-4 sm:p-5">
-            <label for="wa" class="block text-xs font-bold text-white mb-2">Nomor WhatsApp</label>
-            <div class="relative max-w-sm">
-                <span class="absolute left-1 top-1 bottom-1 w-12 flex items-center justify-center rounded-l-xl bg-[#202126] border-r border-[#323236] text-xs font-extrabold text-[#B4B6BD] select-none">+62</span>
-                <input id="wa" name="wa" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel"
-                       placeholder="81234567890"
-                       class="w-full h-11 rounded-xl bg-[#191A1D] border border-[#323236] pl-16 pr-3 text-sm font-medium text-white placeholder-[#7C7F88] focus:outline-none focus:border-[#0E9594]">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <?php $botwaArt = 'assets/services/bot-wa.webp'; ?>
+        <section class="bp-hero" aria-labelledby="botwaTitle">
+            <?php if (is_file(__DIR__ . '/' . $botwaArt)): ?>
+            <img class="bp-hero-art" src="<?= htmlspecialchars($botwaArt) ?>" alt="" width="520" height="693" fetchpriority="high" decoding="async">
+            <?php endif; ?>
+            <div class="bp-hero-copy">
+                <p class="text-[10.5px] font-extrabold tracking-[.14em] uppercase text-[#5EEAD4]">Bot otomatis</p>
+                <h1 id="botwaTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight mt-1">Bot WA &amp; Telegram</h1>
+                <p class="mt-1.5 text-[12.5px] text-[#B4B6BD] leading-relaxed max-w-[62ch]">Bot pesan otomatis untuk jualan, CS, dan notifikasi order. Pilih paket, lanjutkan order lewat WhatsApp admin.</p>
             </div>
-            <p class="text-[11px] text-[#A1A1AA] mt-2">Masukkan nomor tanpa angka 0 atau 62 di awal (contoh: 81234567890)</p>
-        </div>
-        <div class="max-w-3xl mb-8">
-            <p class="text-[11px] font-bold text-[#9A9AA3] mb-2">
-                <a href="index.php" class="hover:text-white transition-colors">Layanan</a>
-                <span aria-hidden="true">/</span>
-                <span class="text-[#C7C7CE]">Bot WA &amp; Telegram</span>
-            </p>
-            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">Bot WA &amp; Telegram</h1>
-            <p class="mt-2 text-sm text-[#A1A1AA] leading-relaxed">
-                Bot pesan otomatis untuk jualan, CS, dan notifikasi order. Pilih paket, lalu lanjutkan order lewat WhatsApp admin.
-            </p>
-            <p class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1B1B1E] border border-[#34343A] text-[11px] font-bold text-[#C7C7CE]">
-                <i class="fa-solid fa-tag text-deepTeal" aria-hidden="true"></i>
-                Harga aktif:
-                <span class="text-white"><?= $is_reseller ? 'Harga Reseller' : 'Harga Buyer' ?></span>
-            </p>
-        </div>
+            <span class="bp-hero-tag"><?= $is_reseller ? 'Harga Reseller' : 'Harga Buyer' ?></span>
+        </section>
 
         <?php if (!empty($products)): ?>
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
             <?php foreach ($products as $prod): ?>
             <?php
             $ready = $prod['stock'] > 0;
@@ -285,10 +325,30 @@ foreach (ark_manual_catalog() as $mp) {
             $fallback = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#151517"/><text x="48" y="62" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="36" font-weight="800" fill="#0E9594" text-anchor="middle">' . $initial . '</text></svg>');
             ?>
             <article class="bp-card">
-                <div class="bp-cover">
+                <?php
+                $images = array_values(array_filter((array)($prod['images'] ?? []), static function ($im) {
+                    return trim((string)$im) !== '';
+                }));
+                if (empty($images) && !empty($prod['cover'])) $images = [$prod['cover']];
+                if (empty($images)) $images = [$fallback];
+                $ready = $prod['stock'] > 0;
+                $is_custom_card = (count($prod['packages']) === 1 && ((float)$prod['packages'][0]['price'] <= 1 || stripos((string)$prod['packages'][0]['name'], 'custom') !== false));
+                ?>
+                <div class="bp-slider" data-slider>
                     <span class="bp-badge<?= $ready ? ' bp-badge--ready' : '' ?>"><?= $ready ? 'Ready' : 'Stok habis' ?></span>
-                    <img src="<?= htmlspecialchars($prod['cover'] ?: $fallback) ?>" alt="<?= htmlspecialchars($prod['name']) ?>" width="64" height="64" loading="lazy"
-                         onerror="this.onerror=null;this.src='<?= htmlspecialchars($fallback, ENT_QUOTES) ?>';">
+                    <div class="bp-slides">
+                        <?php foreach ($images as $idx => $img): ?>
+                        <img class="bp-slide<?= $idx === 0 ? ' is-active' : '' ?>" src="<?= htmlspecialchars($img) ?>" alt="Demo <?= htmlspecialchars($prod['name']) ?> <?= $idx + 1 ?>" width="640" height="360" loading="<?= $idx === 0 ? 'eager' : 'lazy' ?>" decoding="async">
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if (count($images) > 1): ?>
+                    <button type="button" class="bp-nav bp-nav--prev" data-dir="-1" aria-label="Foto sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
+                    <button type="button" class="bp-nav bp-nav--next" data-dir="1" aria-label="Foto berikutnya"><i class="fa-solid fa-chevron-right"></i></button>
+                    <div class="bp-dots">
+                        <?php foreach ($images as $idx => $img): ?><button type="button" class="bp-dot<?= $idx === 0 ? ' is-active' : '' ?>" data-i="<?= $idx ?>" aria-label="Foto <?= $idx + 1 ?>"></button><?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+                    <button type="button" class="bp-zoom" data-zoom aria-label="Perbesar foto"><i class="fa-solid fa-expand"></i></button>
                 </div>
                 <div class="bp-body">
                     <h2 class="bp-name"><?= htmlspecialchars($prod['name']) ?></h2>
@@ -299,50 +359,67 @@ foreach (ark_manual_catalog() as $mp) {
                         $desc = 'Konsultasi & penyesuaian fitur via Admin';
                     }
                     ?>
-                    <?php if ($desc !== ''): ?>
-                    <p class="bp-desc"><?= htmlspecialchars($desc) ?></p>
-                    <?php endif; ?>
-                    <div class="bp-pkgs">
-                        <?php foreach ($prod['packages'] as $pkg): ?>
+                    <?php if ($desc !== ''): ?><p class="bp-desc"><?= htmlspecialchars($desc) ?></p><?php endif; ?>
+
+                    <?php if ($is_custom_card): $pkg = $prod['packages'][0]; ?>
                         <?php
-                        // Paket yang belum berharga resmi ditandai "Harga Custom",
-                        // bukan angka Rp 1 yang membingungkan.
-                        $is_custom = ($pkg['price'] <= 1) || (stripos((string)$pkg['name'], 'custom') !== false);
-                        // Nama paket yang kosong atau hanya "-" diganti label jelas.
-                        $pkg_label = trim((string)$pkg['name']);
-                        if ($pkg_label === '' || $pkg_label === '-') $pkg_label = 'Paket Custom';
-                        $price_fmt = $is_custom ? 'Harga Custom' : 'Rp ' . number_format($pkg['price'], 0, ',', '.');
-                        $pkg_note = $is_custom ? 'Konsultasi & penyesuaian fitur via Admin' : '';
+                        $price_fmt = 'Harga Custom';
                         $message = ark_wa_fill($wa_template, [
-                            'web_name' => $web_name,
-                            'produk'   => $prod['name'],
-                            'paket'    => $pkg_label,
-                            'jenis'    => 'Bot WA/Telegram',
-                            'qty'      => '1',
-                            'role'     => $role_label,
-                            'harga'    => $price_fmt,
-                            'kupon'    => '-',
-                            'total'    => $price_fmt,
+                            'web_name' => $web_name, 'produk' => $prod['name'], 'paket' => 'Paket Custom',
+                            'jenis' => 'Bot WA/Telegram', 'qty' => '1', 'role' => $role_label,
+                            'harga' => $price_fmt, 'kupon' => '-', 'total' => $price_fmt,
                         ]);
                         $order_url = ark_wa_link($message);
                         ?>
-                        <div class="bp-pkg">
-                            <span class="min-w-0">
-                                <span class="bp-pkg-name block"><?= htmlspecialchars($pkg_label) ?></span>
-                                <span class="bp-pkg-price block"><?= $price_fmt ?></span>
-                                <?php if ($pkg_note !== ''): ?><span class="bp-pkg-note block" style="font-size:10.5px;color:#9A9AA3;margin-top:2px"><?= $pkg_note ?></span><?php endif; ?>
-                            </span>
-                            <?php if ($ready): ?>
-                            <a class="bp-order" href="<?= htmlspecialchars($order_url) ?>" target="_blank" rel="noopener noreferrer">
-                                Order
-                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.8 14.06c-.24.68-1.4 1.3-1.93 1.35-.53.05-1.03.24-3.47-.72-2.94-1.16-4.79-4.2-4.93-4.4-.14-.2-1.17-1.55-1.17-2.96 0-1.41.74-2.1 1-2.39.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 1.99.88 2.13.07.14.12.31.02.5-.1.19-.15.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.29-.12.57.17.28.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.29 1.41.28.14.44.12.6-.07.17-.19.69-.8.87-1.08.18-.28.36-.23.61-.14.25.09 1.59.75 1.86.89.27.14.45.21.52.33.07.12.07.7-.17 1.38z"/></svg>
-                            </a>
-                            <?php else: ?>
-                            <span class="bp-order bp-order--off">Stok habis</span>
-                            <?php endif; ?>
+                        <div class="bp-custom">
+                            <span class="bp-pkg-price">Harga Custom</span>
+                            <span class="bp-custom-note">Konsultasi &amp; penyesuaian fitur via Admin</span>
                         </div>
-                        <?php endforeach; ?>
-                    </div>
+                        <?php if ($ready): ?>
+                        <a class="bp-main-cta" href="<?= htmlspecialchars($order_url) ?>" target="_blank" rel="noopener noreferrer">
+                            <i class="fa-brands fa-whatsapp"></i> Konsultasi via WhatsApp
+                        </a>
+                        <?php else: ?><span class="bp-main-cta bp-main-cta--off">Stok habis</span><?php endif; ?>
+                    <?php else: ?>
+                        <div class="bp-pkggrid" role="radiogroup" aria-label="Pilih paket <?= htmlspecialchars($prod['name']) ?>">
+                            <?php foreach ($prod['packages'] as $pi => $pkg): ?>
+                            <?php
+                            $pkg_label = trim((string)$pkg['name']);
+                            if ($pkg_label === '' || $pkg_label === '-') $pkg_label = 'Paket ' . ($pi + 1);
+                            $price_fmt = 'Rp ' . number_format((float)$pkg['price'], 0, ',', '.');
+                            $message = ark_wa_fill($wa_template, [
+                                'web_name' => $web_name, 'produk' => $prod['name'], 'paket' => $pkg_label,
+                                'jenis' => 'Bot WA/Telegram', 'qty' => '1', 'role' => $role_label,
+                                'harga' => $price_fmt, 'kupon' => '-', 'total' => $price_fmt,
+                            ]);
+                            $order_url = ark_wa_link($message);
+                            ?>
+                            <label class="bp-pkgcard">
+                                <input type="radio" name="pkg-<?= (int)$prod['id'] ?>" value="<?= htmlspecialchars($order_url) ?>" data-label="<?= htmlspecialchars($pkg_label . ' · ' . $price_fmt) ?>" <?= $pi === 0 ? 'checked' : '' ?> class="peer sr-only">
+                                <span class="bp-pkgcard-in">
+                                    <span class="bp-pkgcard-name"><?= htmlspecialchars($pkg_label) ?></span>
+                                    <span class="bp-pkgcard-price"><?= $price_fmt ?></span>
+                                </span>
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php
+                        $first = $prod['packages'][0];
+                        $first_label = trim((string)$first['name']);
+                        if ($first_label === '' || $first_label === '-') $first_label = 'Paket 1';
+                        $first_msg = ark_wa_fill($wa_template, [
+                            'web_name' => $web_name, 'produk' => $prod['name'], 'paket' => $first_label,
+                            'jenis' => 'Bot WA/Telegram', 'qty' => '1', 'role' => $role_label,
+                            'harga' => 'Rp ' . number_format((float)$first['price'], 0, ',', '.'),
+                            'kupon' => '-', 'total' => 'Rp ' . number_format((float)$first['price'], 0, ',', '.'),
+                        ]);
+                        ?>
+                        <?php if ($ready): ?>
+                        <a class="bp-main-cta" data-cta href="<?= htmlspecialchars(ark_wa_link($first_msg)) ?>" target="_blank" rel="noopener noreferrer">
+                            <i class="fa-brands fa-whatsapp"></i> Pesan via WhatsApp
+                        </a>
+                        <?php else: ?><span class="bp-main-cta bp-main-cta--off">Stok habis</span><?php endif; ?>
+                    <?php endif; ?>
                 </div>
             </article>
             <?php endforeach; ?>
@@ -361,44 +438,76 @@ foreach (ark_manual_catalog() as $mp) {
         <?php endif; ?>
         <script>
     (function () {
-        var wa = document.getElementById('wa');
-        if (!wa) return;
-        var digits = function (v) {
-            var d = String(v || '').replace(/\D+/g, '');
-            while (d.indexOf('62') === 0) d = d.slice(2);
-            while (d.charAt(0) === '0') d = d.slice(1);
-            return d;
-        };
-        try {
-            var saved = window.localStorage.getItem('arkprem.wa');
-            if (saved) wa.value = digits(saved);
-        } catch (e) {}
-        wa.addEventListener('input', function () {
-            var d = digits(wa.value);
-            if (wa.value !== d) wa.value = d;
-        });
-        wa.addEventListener('paste', function () { window.setTimeout(function () { wa.value = digits(wa.value); }, 0); });
-
-        // Nomor ikut dilampirkan ke pesan WhatsApp saat tombol Order ditekan.
-        document.addEventListener('click', function (ev) {
-            var link = ev.target.closest ? ev.target.closest('.bp-order') : null;
-            if (!link || !link.getAttribute('href')) return;
-            var d = digits(wa.value);
-            if (d.length < 8 || d.length > 14) {
-                ev.preventDefault();
-                wa.focus();
-                wa.classList.add('border-red-400');
-                return;
+        // Slider foto demo per kartu produk.
+        document.querySelectorAll('[data-slider]').forEach(function (box) {
+            var slides = Array.prototype.slice.call(box.querySelectorAll('.bp-slide'));
+            var dots = Array.prototype.slice.call(box.querySelectorAll('.bp-dot'));
+            var i = 0;
+            function paint(n) {
+                if (!slides.length) return;
+                i = (n + slides.length) % slides.length;
+                slides.forEach(function (img, k) { img.classList.toggle('is-active', k === i); });
+                dots.forEach(function (d, k) { d.classList.toggle('is-active', k === i); });
             }
-            try { window.localStorage.setItem('arkprem.wa', d); } catch (e) {}
-            var url = new URL(link.href);
-            var text = url.searchParams.get('text') || '';
-            text += '\nNomor WhatsApp: +62' + d;
-            url.searchParams.set('text', text);
-            link.href = url.toString();
-        }, true);
+            box.querySelectorAll('.bp-nav').forEach(function (btn) {
+                btn.addEventListener('click', function () { paint(i + parseInt(btn.getAttribute('data-dir'), 10)); });
+            });
+            dots.forEach(function (d) {
+                d.addEventListener('click', function () { paint(parseInt(d.getAttribute('data-i'), 10)); });
+            });
+            var zoom = box.querySelector('[data-zoom]');
+            if (zoom) {
+                zoom.addEventListener('click', function () {
+                    var img = slides[i];
+                    if (!img) return;
+                    openLightbox(img.getAttribute('src'), img.getAttribute('alt'));
+                });
+            }
+        });
+
+        // Lightbox sederhana.
+        var lb = document.getElementById('bpLightbox');
+        var lbImg = document.getElementById('bpLightboxImg');
+        function openLightbox(src, alt) {
+            if (!lb || !lbImg) return;
+            lbImg.src = src;
+            lbImg.alt = alt || '';
+            lb.classList.add('is-open');
+        }
+        if (lb) {
+            lb.addEventListener('click', function (e) {
+                if (e.target === lb || e.target.closest('[data-lb-close]')) lb.classList.remove('is-open');
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') lb.classList.remove('is-open');
+            });
+        }
+
+        // Pemilih paket: satu tombol WhatsApp mengikuti paket terpilih.
+        document.querySelectorAll('.bp-card').forEach(function (card) {
+            var cta = card.querySelector('[data-cta]');
+            var radios = Array.prototype.slice.call(card.querySelectorAll('.bp-pkggrid input[type="radio"]'));
+            if (!cta || !radios.length) return;
+            radios.forEach(function (r) {
+                r.addEventListener('change', function () {
+                    if (r.checked) cta.href = r.value;
+                });
+            });
+            card.querySelectorAll('.bp-pkgcard').forEach(function (cardLabel) {
+                cardLabel.addEventListener('click', function () {
+                    var r = cardLabel.querySelector('input[type="radio"]');
+                    if (r) cta.href = r.value;
+                });
+            });
+        });
     })();
     </script>
+
+    <div class="bp-lightbox" id="bpLightbox" role="dialog" aria-modal="true" aria-label="Foto demo">
+        <button type="button" class="bp-lightbox-close" data-lb-close aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+        <img id="bpLightboxImg" src="" alt="">
+    </div>
+
 </main>
 
     <?php require_once __DIR__ . '/includes/footer.php'; ?>

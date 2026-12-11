@@ -787,35 +787,21 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
         <span><?= htmlspecialchars($brand) ?><?= $region_active !== '' ? ' · ' . htmlspecialchars($region_label_active) : '' ?></span>
     </nav>
 
-    <section class="game-hero">
-        <div class="game-hero-art">
-            <?php if ($cover !== ''): ?>
+    <section class="svc-hero" aria-labelledby="brandHeroTitle">
+        <?php if ($cover !== ''): ?>
+        <div class="svc-hero-art">
             <img src="<?= htmlspecialchars($cover) ?>" alt="Artwork <?= htmlspecialchars($brand) ?>" width="520" height="736" fetchpriority="high" decoding="async">
-            <?php endif; ?>
         </div>
-        <div>
+        <?php endif; ?>
+        <div class="svc-hero-copy">
             <p class="eyebrow">Top up game</p>
-            <h1>Top Up <?= htmlspecialchars($brand) ?></h1>
-            <div class="stats">
-                <span class="stat"><b><?= (int)$brand_total ?></b> paket</span>
-                <span class="stat">mulai <b>Rp <?= number_format($brand_min, 0, ',', '.') ?></b></span>
-            </div>
-            <p class="lead"><?= $region_active !== ''
-                ? 'Paket ' . htmlspecialchars($region_label_active) . ' untuk ' . htmlspecialchars($brand) . '. Isi ID akun, bayar QRIS, pesanan diproses otomatis.'
-                : 'Pilih paket, isi ID akun, lalu bayar QRIS. Pesanan diproses otomatis setelah dana masuk.' ?></p>
-            <div class="game-actions">
-                <a href="#paket" class="btn btn-primary">Lihat paket</a>
-                <a href="topup.php" class="btn btn-ghost">Ganti game</a>
+            <h1 id="brandHeroTitle">Top Up <?= htmlspecialchars($brand) ?></h1>
+            <p class="lead"><b><?= (int)$brand_total ?></b> paket · mulai Rp <?= number_format($brand_min, 0, ',', '.') ?><?= $region_active !== '' ? ' · ' . htmlspecialchars($region_label_active) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
+            <div class="svc-hero-actions">
+                <a href="#paket" class="btn btn-primary btn-sm">Lihat paket</a>
+                <a href="topup.php" class="btn btn-ghost btn-sm">Ganti game</a>
             </div>
         </div>
-        <aside class="game-side">
-            <p>Order dalam 3 langkah</p>
-            <ol>
-                <li><b>Isi ID</b>Pakai ID dan zone bila game meminta</li>
-                <li><b>Bayar QRIS</b>Semua bank dan e-wallet</li>
-                <li><b>Otomatis</b>Status berubah sendiri di invoice</li>
-            </ol>
-        </aside>
     </section>
 
     <section id="paket" aria-labelledby="paketTitle">

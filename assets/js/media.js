@@ -56,10 +56,9 @@
             host.classList.add('is-broken');
             img.style.visibility = 'hidden';
         }
-        if (img.complete) {
-            if (img.naturalWidth > 0) done(); else broken();
-            return;
-        }
+        // Gambar lazy yang belum masuk viewport bisa "complete" dengan
+        // naturalWidth 0. Itu belum tentu rusak, jadi tunggu event load/error.
+        if (img.complete && img.naturalWidth > 0) { done(); return; }
         img.addEventListener('load', done);
         img.addEventListener('error', broken);
     }

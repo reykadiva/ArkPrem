@@ -644,6 +644,12 @@ foreach (ark_manual_catalog() as $mp) {
 </section>
 <?php endif; ?>
 
+<div class="rule-divider rule-divider--gap wrap" role="presentation" aria-hidden="true">
+    <span class="rule-line rule-line-left"></span>
+    <span class="rule-mark"><span class="rule-core"></span></span>
+    <span class="rule-line rule-line-right"></span>
+</div>
+
 <section class="testi wrap" aria-labelledby="testiTitle">
     <div class="testi-head">
         <span class="testi-ico" aria-hidden="true">
