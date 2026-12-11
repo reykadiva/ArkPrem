@@ -488,8 +488,12 @@ $prod_name_esc = mysqli_real_escape_string($conn, $prod_name);
 $package_esc = mysqli_real_escape_string($conn, $package_name);
 $role_esc = mysqli_real_escape_string($conn, $role);
 
-$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status, product_name, package_name, role_type, order_kind)
-        VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, $reseller_sql, 'WAITING', '$prod_name_esc', '$package_esc', '$role_esc', '$order_type')";
+$cost_modal = (float)$api_price * max(1, (int)$qty);
+$profit = ark_trx_profit($total_final, $cost_modal);
+$cost_sql = (string)$profit['cost'];
+$profit_sql = (string)$profit['profit'];
+$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status, product_name, package_name, role_type, order_kind, cost_modal, profit_net)
+        VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, $reseller_sql, 'WAITING', '$prod_name_esc', '$package_esc', '$role_esc', '$order_type', $cost_sql, $profit_sql)";
 
 if (mysqli_query($conn, $sql)) {
     if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");

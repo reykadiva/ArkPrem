@@ -10,6 +10,8 @@
  */
 require 'config.php';
 require 'core.php';
+require_once __DIR__ . '/includes/manual_products.php';
+
 
 // Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
 // permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
@@ -1095,7 +1097,9 @@ uasort($library, function($a, $b) {
     </div>
 
     <!-- Footer -->
-    <?php require_once __DIR__ . '/includes/footer.php'; ?>
+    <?php ark_render_manual_products('appspremium'); ?>
+
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
 
     <!-- Scripts: Modal & AJAX -->
     <script>

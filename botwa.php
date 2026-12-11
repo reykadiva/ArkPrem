@@ -31,7 +31,10 @@ $role_label = ark_role_label($role);
 if ($is_reseller) $role_label .= ' (' . $current_reseller['username'] . ')';
 
 $products = [];
+$allowedPlacements = ['', 'botwa', 'all'];
 foreach (ark_manual_catalog() as $mp) {
+    $mpPlace = (string)($mp['manual_placement'] ?? '');
+    if (!in_array($mpPlace, $allowedPlacements, true)) continue;
     $name = trim((string)($mp['name'] ?? ''));
     if ($name === '') continue;
     $stock = max(0, (int)($mp['stock'] ?? 0));

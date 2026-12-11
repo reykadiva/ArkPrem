@@ -179,6 +179,167 @@ if (!function_exists('ark_trx_status')) {
     }
 }
 
+if (!function_exists('ark_manual_products_for')) {
+    /**
+     * Produk manual yang ditugaskan ke satu halaman layanan.
+     * Produk lama tanpa penempatan dianggap milik botwa.
+     */
+    function ark_manual_products_for($placement) {
+        global $conn;
+        if (!$conn) return [];
+        $p = mysqli_real_escape_string($conn, (string)$placement);
+        $where = "order_type='manual' AND status='available' AND (manual_placement='$p' OR manual_placement='all'";
+        if ($placement === 'botwa') $where .= " OR manual_placement=''";
+        $where .= ")";
+        $q = mysqli_query($conn, "SELECT * FROM services WHERE $where ORDER BY id ASC");
+        if (!$q) return [];
+        $rows = [];
+        while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
+        return $rows;
+    }
+}
+
+if (!function_exists('ark_service_registry')) {
+    /**
+     * Satu sumber daftar layanan publik. Dipakai form produk manual dan
+     * halaman publik. Entri tambahan bisa dimasukkan lewat pengaturan
+     * ark_service_registry_extra tanpa mengubah kode.
+     */
+    function ark_service_registry() {
+        $base = [
+            'appspremium' => ['name' => 'Akun Premium', 'href' => 'appspremium.php', 'file' => 'appspremium.php'],
+            'topup' => ['name' => 'Top Up Game', 'href' => 'topup.php', 'file' => 'topup.php'],
+            'sosmed' => ['name' => 'Sosmed Booster', 'href' => 'sosmed.php', 'file' => 'sosmed.php'],
+            'botwa' => ['name' => 'Bot WA & Telegram', 'href' => 'botwa.php', 'file' => 'botwa.php'],
+        ];
+        $out = [];
+        foreach ($base as $key => $row) {
+            $out[$key] = [
+                'name' => $row['name'],
+                'href' => $row['href'],
+                'active' => is_file(__DIR__ . '/' . $row['file']),
+            ];
+        }
+        $raw = trim((string)ark_setting('ark_service_registry_extra', ''));
+        if ($raw !== '') {
+            $extra = json_decode($raw, true);
+            if (is_array($extra)) {
+                foreach ($extra as $key => $row) {
+                    $key = strtolower(preg_replace('/[^a-z0-9_]+/i', '_', (string)$key));
+                    if ($key === '' || isset($out[$key])) continue;
+                    if (is_string($row)) $row = ['name' => $row, 'href' => $row];
+                    if (!is_array($row)) continue;
+                    $name = trim((string)($row['name'] ?? ''));
+                    $href = trim((string)($row['href'] ?? ''));
+                    if ($name === '' || $href === '') continue;
+                    $out[$key] = ['name' => $name, 'href' => $href, 'active' => true];
+                }
+            }
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('ark_service_label')) {
+    function ark_service_label($key) {
+        $reg = ark_service_registry();
+        return $reg[$key]['name'] ?? 'Semua Halaman Layanan';
+    }
+}
+
+if (!function_exists('ark_arbakti_pricing')) {
+    /** Konfigurasi harga tiga lapis untuk produk Arbakti. */
+    function ark_arbakti_pricing() {
+        $int = static function ($key, $default) {
+            $v = ark_setting($key, null);
+            return $v === null ? $default : (float)$v;
+        };
+        $rules = [];
+        $raw = trim((string)ark_setting('arbakti_brand_rules', ''));
+        if ($raw !== '') {
+            $dec = json_decode($raw, true);
+            if (is_array($dec)) {
+                foreach ($dec as $k => $row) {
+                    if (!is_array($row)) continue;
+                    $rules[(string)$k] = [
+                        'reseller' => isset($row['reseller']) ? (float)$row['reseller'] : null,
+                        'buyer' => isset($row['buyer']) ? (float)$row['buyer'] : null,
+                    ];
+                }
+            }
+        }
+        return [
+            'topup' => ['reseller' => $int('arbakti_markup_topup_reseller', 15), 'buyer' => $int('arbakti_markup_topup_buyer', 30)],
+            'sosmed' => ['reseller' => $int('arbakti_markup_sosmed_reseller', 12), 'buyer' => $int('arbakti_markup_sosmed_buyer', 20)],
+            'round' => (string)ark_setting('arbakti_round_topup', 'none'),
+            'rules' => $rules,
+        ];
+    }
+}
+
+if (!function_exists('ark_price_round')) {
+    function ark_price_round($value, $mode) {
+        $v = (float)$value;
+        $step = (int)$mode;
+        if ($step <= 1) return $v;
+        return ceil($v / $step) * $step;
+    }
+}
+
+if (!function_exists('ark_arbakti_prices')) {
+    /**
+     * Harga jual satu produk Arbakti.
+     * Urutan prioritas: override item, aturan brand, lalu global default.
+     * @return array{reseller:float,buyer:float,source:string}
+     */
+    function ark_arbakti_prices($source, $brand, $modal, array $override = []) {
+        $p = ark_arbakti_pricing();
+        $src = $source === 'sosmed' ? 'sosmed' : 'topup';
+        $modal = (float)$modal;
+
+        $res = isset($override['reseller']) && $override['reseller'] !== null && (float)$override['reseller'] > 0
+            ? (float)$override['reseller'] : null;
+        $buy = isset($override['buyer']) && $override['buyer'] !== null && (float)$override['buyer'] > 0
+            ? (float)$override['buyer'] : null;
+        $from = 'item';
+        if ($res === null || $buy === null) {
+            $key = strtoupper(trim((string)$brand));
+            $rule = $p['rules'][$key] ?? null;
+            if ($rule) {
+                if ($res === null && isset($rule['reseller']) && $rule['reseller'] !== null) { $res = (float)$rule['reseller']; $from = 'brand'; }
+                if ($buy === null && isset($rule['buyer']) && $rule['buyer'] !== null) { $buy = (float)$rule['buyer']; $from = 'brand'; }
+            }
+        }
+        if ($res === null) { $res = (float)$p[$src]['reseller']; $from = 'global'; }
+        if ($buy === null) { $buy = (float)$p[$src]['buyer']; $from = 'global'; }
+
+        // Markup berupa persen. Nilai di atas 1 dianggap persen, 0-1 dianggap rasio.
+        $apply = static function ($base, $markup) {
+            $rate = $markup > 1 ? ($markup / 100) : $markup;
+            return $base * (1 + $rate);
+        };
+        $resVal = $apply($modal, $res);
+        $buyVal = $apply($modal, $buy);
+
+        // Pembulatan hanya untuk Top Up Game.
+        if ($src === 'topup' && $p['round'] !== 'none') {
+            $resVal = ark_price_round($resVal, $p['round']);
+            $buyVal = ark_price_round($buyVal, $p['round']);
+        }
+        return ['reseller' => $resVal, 'buyer' => $buyVal, 'source' => $from];
+    }
+}
+
+if (!function_exists('ark_trx_profit')) {
+    /** Hitung modal, profit, dan pastikan tidak negatif berlebihan. */
+    function ark_trx_profit($amount, $cost) {
+        $a = (float)$amount;
+        $c = (float)$cost;
+        if ($c < 0) $c = 0;
+        return ['cost' => $c, 'profit' => $a - $c];
+    }
+}
+
 if (!function_exists('ark_admin_wa')) {
     function ark_admin_wa() {
         return ark_wa_digits(ark_setting('nomor_admin', ''));
@@ -346,6 +507,8 @@ if (!function_exists('ark_migrate')) {
         ark_add_column('services', 'price_reseller', "DOUBLE NULL DEFAULT NULL");
         ark_add_column('services', 'price_buyer', "DOUBLE NULL DEFAULT NULL");
         ark_add_column('services', 'stock', "INT NOT NULL DEFAULT 0");
+        // Halaman tempat produk manual ditampilkan (key dari ark_service_registry).
+        ark_add_column('services', 'manual_placement', "VARCHAR(64) NOT NULL DEFAULT ''");
 
         // --- transaksi: snapshot produk, role pembeli, jenis order ---
         ark_add_column('transactions', 'product_name', "VARCHAR(255) NULL DEFAULT NULL");

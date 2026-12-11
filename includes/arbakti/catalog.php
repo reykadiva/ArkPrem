@@ -174,9 +174,16 @@ if (!function_exists('arb_product_save')) {
         $brand = mysqli_real_escape_string($conn, mb_substr((string)($row['brand'] ?? ''), 0, 96));
         $img = mysqli_real_escape_string($conn, mb_substr((string)($row['image'] ?? ''), 0, 255));
         $modal = (float)($row['price'] ?? 0);
-        $buyer = arb_price_for($modal, $markup);
-        $c = arb_cfg();
-        $reseller = arb_price_for($modal, $c['markup_reseller']);
+        $over = ['reseller' => null, 'buyer' => null];
+        $ovq = mysqli_query($conn, "SELECT price_manual_reseller, price_manual_buyer FROM arbakti_products
+                                    WHERE source='$src' AND ext_id='$ext' AND variant='$var' LIMIT 1");
+        if ($ovq && ($ovr = mysqli_fetch_assoc($ovq))) {
+            $over['reseller'] = $ovr['price_manual_reseller'] !== null ? (float)$ovr['price_manual_reseller'] : null;
+            $over['buyer'] = $ovr['price_manual_buyer'] !== null ? (float)$ovr['price_manual_buyer'] : null;
+        }
+        $prices = ark_arbakti_prices($source, (string)($row['brand'] ?? ''), $modal, $over);
+        $buyer = round((float)$prices['buyer']);
+        $reseller = round((float)$prices['reseller']);
         $stock = (int)($row['stock'] ?? 0);
         $status = !empty($row['status']) ? 1 : 0;
         $note = mysqli_real_escape_string($conn, mb_substr((string)($row['note'] ?? ''), 0, 255));

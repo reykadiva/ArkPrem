@@ -11,6 +11,8 @@
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
+require_once __DIR__ . '/includes/manual_products.php';
+
 arb_migrate();
 
 // Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
@@ -535,6 +537,8 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
     <?php endif; ?>
 <?php endif; ?>
 </main>
+
+<?php ark_render_manual_products('sosmed'); ?>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
 

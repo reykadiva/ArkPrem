@@ -413,6 +413,8 @@ if(isset($_POST['add_manual_product'])) {
         $sql = "INSERT INTO services (id, name, description, price_modal, price_jual, price_reseller, price_buyer, stock, order_type, status, category)
                 VALUES ('$new_id', '$n', '$d', 0, '$min_buyer', '$min_reseller', '$min_buyer', '$stock', 'manual', 'available', 'Manual Order')";
         if (mysqli_query($conn, $sql)) {
+            $placeNew = mysqli_real_escape_string($conn, (string)($_POST['manual_placement'] ?? 'botwa'));
+            mysqli_query($conn, "UPDATE services SET manual_placement='$placeNew' WHERE id='$new_id' LIMIT 1");
             admin_manual_save_packages($new_id, $packages);
             list($saved, $skipped) = admin_manual_upload_images($new_id, 0);
             $text = $name . ' sudah tampil di katalog Manual Order dengan ' . count($packages) . ' paket.';
@@ -447,7 +449,8 @@ if(isset($_POST['update_manual_product'])) {
 
         try {
             mysqli_begin_transaction($conn);
-            mysqli_query($conn, "UPDATE services SET name='$n', description='$d', price_reseller='$min_reseller', price_buyer='$min_buyer', price_jual='$min_buyer', stock='$stock' WHERE id='$id' AND order_type='manual'");
+            $placeUpd = mysqli_real_escape_string($conn, (string)($_POST['manual_placement'] ?? 'botwa'));
+            mysqli_query($conn, "UPDATE services SET name='$n', description='$d', price_reseller='$min_reseller', price_buyer='$min_buyer', price_jual='$min_buyer', stock='$stock', manual_placement='$placeUpd' WHERE id='$id' AND order_type='manual'");
             admin_manual_save_packages($id, $packages);
             mysqli_commit($conn);
 
@@ -641,7 +644,18 @@ $favicon = $web_logo ? $web_logo : 'https://cdn-icons-png.flaticon.com/512/3003/
 $total_income = mysqli_fetch_assoc(mysqli_query($conn, "SELECT SUM(amount_pay) as total FROM transactions WHERE status = 'COMPLETED'"))['total'] ?? 0;
 list($mk_res_type, $mk_res_val) = ark_markup('reseller');
 list($mk_buy_type, $mk_buy_val) = ark_markup('buyer');
-$total_cuan = ($mk_res_type == 'nominal') ? ((float)$total_trx * $mk_res_val) : ((float)$total_income - ((float)$total_income / (1 + ($mk_res_val / 100))));
+// Profit bersih: total bayar dikurangi modal supplier yang dibekukan saat order.
+// Transaksi lama yang belum punya modal dihitung lewat backfill di core.php.
+$profit_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT
+        COALESCE(SUM(CASE WHEN profit_net IS NOT NULL THEN profit_net ELSE 0 END), 0) AS net,
+        COALESCE(SUM(CASE WHEN profit_net IS NOT NULL AND (role_type='buyer' OR reseller_id IS NULL) THEN profit_net ELSE 0 END), 0) AS buyer,
+        COALESCE(SUM(CASE WHEN profit_net IS NOT NULL AND role_type='reseller' AND reseller_id IS NOT NULL THEN profit_net ELSE 0 END), 0) AS reseller,
+        COALESCE(SUM(CASE WHEN cost_modal IS NULL THEN 1 ELSE 0 END), 0) AS missing
+    FROM transactions WHERE status='COMPLETED'"));
+$total_cuan = (float)($profit_row['net'] ?? 0);
+$cuan_buyer = (float)($profit_row['buyer'] ?? 0);
+$cuan_reseller = (float)($profit_row['reseller'] ?? 0);
+$cuan_missing = (int)($profit_row['missing'] ?? 0);
 
 $search_query = ""; $search_val = "";
 if(!empty($_GET['search_order'])) {
@@ -666,6 +680,7 @@ if (isset($res_profile['success']) && $res_profile['success']) {
 }
 
 $service_rows = ark_load_service_overrides();
+$manualPlacements = ark_service_registry();
 $manual_products = ark_manual_catalog();
 $terms_admin = ark_reseller_terms();
 $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM_TEMPLATE);
@@ -801,7 +816,8 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
                 <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA]">Estimasi Cuan</p>
                 <h2 class="text-lg md:text-2xl font-bold leading-tight">Rp <?= number_format((float)$total_cuan, 0, ',', '.') ?></h2>
-                <p class="text-[10px] font-bold text-[#9A9AA3]">Dihitung dari markup reseller</p>
+                <p class="text-[10px] font-bold text-[#9A9AA3]">Profit bersih seluruh order COMPLETED</p>
+                <p class="text-[10px] font-bold text-[#6E707A]">Buyer Rp <?= number_format($cuan_buyer, 0, ',', '.') ?> &middot; Reseller Rp <?= number_format($cuan_reseller, 0, ',', '.') ?><?= $cuan_missing > 0 ? ' &middot; ' . $cuan_missing . ' order belum bermodal' : '' ?></p>
             </div>
             <div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
                 <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA]">Transaksi Sukses</p>
@@ -1244,6 +1260,15 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         <input id="mp-stock" type="number" name="stock" min="0" value="0" class="w-full border border-[#323236] px-3 py-2 font-bold">
                     </div>
                     <div class="lg:col-span-4">
+                        <label for="mp-placement" class="text-[10px] font-bold tracking-wide block mb-1">Tampilkan di Halaman Layanan</label>
+                        <select id="mp-placement" name="manual_placement" class="w-full border border-[#323236] px-3 py-2 font-bold">
+                            <option value="all">Semua Halaman Layanan</option>
+                            <?php foreach ($manualPlacements as $pkey => $prow): ?>
+                            <option value="<?= htmlspecialchars($pkey) ?>"<?= $pkey === 'botwa' ? ' selected' : '' ?>><?= htmlspecialchars($prow['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="lg:col-span-4">
                         <label for="mp-images" class="text-[10px] font-bold tracking-wide block mb-1">Foto Pratinjau (1 sampai 5)</label>
                         <input id="mp-images" type="file" name="manual_images[]" accept="image/*" multiple class="w-full text-xs font-bold">
                         <p class="text-[10px] text-[#9A9AA3] mt-1">JPG, PNG, WEBP, atau GIF. Maksimal 3MB per foto.</p>
@@ -1291,6 +1316,16 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             <div class="md:col-span-2">
                                 <label class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Stok</label>
                                 <input type="number" name="stock" value="<?= (int)($mp['stock'] ?? 0) ?>" min="0" class="w-full border border-[#323236] px-2 py-1.5 font-bold text-xs">
+                            </div>
+                            <div class="md:col-span-4">
+                                <label class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Tampilkan di Halaman</label>
+                                <?php $mpPlace = (string)($mp['manual_placement'] ?? ''); if ($mpPlace === '') $mpPlace = 'botwa'; ?>
+                                <select name="manual_placement" class="w-full border border-[#323236] px-2 py-1.5 font-bold text-xs">
+                                    <option value="all"<?= $mpPlace === 'all' ? ' selected' : '' ?>>Semua Halaman Layanan</option>
+                                    <?php foreach ($manualPlacements as $pkey => $prow): ?>
+                                    <option value="<?= htmlspecialchars($pkey) ?>"<?= $mpPlace === $pkey ? ' selected' : '' ?>><?= htmlspecialchars($prow['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
                             <div class="md:col-span-4">
                                 <label class="text-[9px] font-bold tracking-wide text-[#A1A1AA] block mb-1">Tambah Foto (maksimal 5 total)</label>

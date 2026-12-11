@@ -11,6 +11,8 @@
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
+require_once __DIR__ . '/includes/manual_products.php';
+
 arb_migrate();
 
 // Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
@@ -1021,6 +1023,8 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 <?php endif; ?>
 
 </main>
+
+<?php ark_render_manual_products('topup'); ?>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
