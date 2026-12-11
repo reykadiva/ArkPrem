@@ -160,7 +160,12 @@ $wa_link = ark_wa_link("Halo Admin " . $web_name . ", saya butuh bantuan akun re
                         </span>
                         <input id="reseller-password" type="password" name="password" required autocomplete="current-password"
                                placeholder="Password reseller"
-                               class="w-full h-11 bg-[#232327] border border-[#34343A] rounded-xl pl-9 pr-3.5 text-xs sm:text-sm font-medium text-white placeholder-gray-500 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all">
+                               class="w-full h-11 bg-[#232327] border border-[#34343A] rounded-xl pl-9 pr-11 text-xs sm:text-sm font-medium text-white placeholder-gray-500 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all">
+                        <button type="button" id="togglePassword" aria-label="Tampilkan kata sandi" aria-pressed="false"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 flex items-center justify-center transition-colors">
+                            <svg id="eyeOpen" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+                            <svg id="eyeClosed" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M6.7 6.7C4.6 8.1 2 12 2 12s3.6 6.5 10 6.5c1.6 0 3-.4 4.3-1"/><path d="M14 5.9A11 11 0 0 1 22 12s-1 1.9-2.9 3.6"/></svg>
+                        </button>
                     </div>
                 </div>
 
@@ -197,11 +202,25 @@ $wa_link = ark_wa_link("Halo Admin " . $web_name . ", saya butuh bantuan akun re
         </div>
     </main>
 
-    <footer class="py-6 text-center text-[11px] text-gray-500 font-medium border-t border-[#1B1B1E] px-4">
-        <div class="max-w-md mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5">
-            <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-        </div>
-    </footer>
+    <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
+<script>
+(function () {
+    var btn = document.getElementById('togglePassword');
+    var input = document.getElementById('reseller-password');
+    if (!btn || !input) return;
+    var open = document.getElementById('eyeOpen');
+    var closed = document.getElementById('eyeClosed');
+    btn.addEventListener('click', function () {
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+        btn.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        if (open) open.style.display = show ? 'none' : '';
+        if (closed) closed.style.display = show ? '' : 'none';
+        input.focus();
+    });
+})();
+</script>
 </body>
 </html>

@@ -11,6 +11,11 @@
 require 'config.php';
 require 'core.php';
 
+// Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
+// permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login ketat)
 // ============================================================
@@ -1090,114 +1095,7 @@ uasort($library, function($a, $b) {
     </div>
 
     <!-- Footer -->
-    <footer class="bg-white dark:bg-darkSlate-card border-t border-deepTeal/15 dark:border-darkSlate-border mt-auto transition-colors">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 md:py-16">
-            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-12 gap-x-6 gap-y-8 lg:gap-12 items-start text-left">
-                
-                <!-- Kolom 1 Kiri: Logo, Deskripsi Singkat, & Tombol Ikon Bulat WA -->
-                <div class="col-span-full md:col-span-6 flex flex-col items-start text-left">
-                    <div class="flex items-center gap-2 mb-3">
-                        <img src="logo_kit/masters/arkprem-horizontal.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain dark:hidden">
-                        <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 sm:h-7 object-contain hidden dark:block">
-                    </div>
-                    <p class="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 max-w-md leading-relaxed mb-4">
-                        ArkPrem adalah platform penyedia layanan digital dan akun premium terpercaya dengan sistem transaksi otomatis 24 jam yang cepat, aman, dan hemat.
-                    </p>
-                    <?php if($admin_wa_link): ?>
-                    <div>
-                        <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                           class="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-deepTeal/30 dark:border-white/20 text-deepTeal hover:text-white dark:text-gray-300 dark:hover:text-white hover:bg-deepTeal dark:hover:bg-deepTeal hover:border-deepTeal flex items-center justify-center transition-all shadow-sm focus:outline-none"
-                           title="Hubungi WhatsApp Admin">
-                            <i class="fa-brands fa-whatsapp text-base sm:text-lg"></i>
-                        </a>
-                    </div>
-                    <?php endif; ?>
-                </div>
-
-                <!-- Kolom 2 Tengah: LAYANAN -->
-                <div class="col-span-1 md:col-span-3 flex flex-col items-start text-left">
-                    <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-3 sm:mb-4">
-                        LAYANAN
-                    </h4>
-                    <ul class="space-y-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
-                        <?php if($is_reseller): ?>
-                        <li>
-                            <a href="pricelist.php" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
-                                <span>Pricelist Real-Time</span>
-                            </a>
-                        </li>
-                        <?php endif; ?>
-                        <li>
-                            <button type="button" onclick="openInfoModal('warranty')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
-                                <span>Klaim Garansi</span>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" onclick="openInfoModal('terms')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
-                                <span>Syarat & Ketentuan</span>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" onclick="openInfoModal('order')" class="hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal transition-transform group-hover:translate-x-0.5 shrink-0"></i>
-                                <span>Cara Order</span>
-                            </button>
-                        </li>
-                        <li>
-                            <?php if($is_reseller): ?>
-                            <button type="button" onclick="openInfoModal('reseller')" class="hover:text-deepTeal dark:hover:text-white transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
-                                <span>Panduan Reseller</span>
-                            </button>
-                            <?php else: ?>
-                            <a href="join.php" class="hover:text-deepTeal dark:hover:text-white transition-colors focus:outline-none flex items-center gap-1.5 sm:gap-2 group text-left">
-                                <i class="fa-solid fa-chevron-right text-[10px] text-deepTeal dark:text-white transition-transform group-hover:translate-x-0.5 shrink-0"></i>
-                                <span>Join Reseller</span>
-                            </a>
-                            <?php endif; ?>
-                        </li>
-                    </ul>
-                </div>
-
-                <!-- Kolom 3 Kanan: HUBUNGI KAMI -->
-                <div class="col-span-1 md:col-span-3 flex flex-col items-start text-left">
-                    <h4 class="text-xs font-extrabold uppercase tracking-widest text-charcoal dark:text-white mb-3 sm:mb-4">
-                        HUBUNGI KAMI
-                    </h4>
-                    <div class="space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
-                        <!-- a. Pin Lokasi -->
-                        <div class="flex items-start gap-2">
-                            <i class="fa-solid fa-location-dot text-[#0E9594] text-sm shrink-0 mt-0.5"></i>
-                            <span class="font-medium leading-tight">Jawa Barat, Indonesia</span>
-                        </div>
-
-                        <!-- b. WhatsApp Admin -->
-                        <?php if($admin_wa_link): ?>
-                        <div class="flex items-start gap-2">
-                            <i class="fa-brands fa-whatsapp text-[#0E9594] text-sm shrink-0 mt-0.5"></i>
-                            <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"
-                               class="font-medium hover:text-deepTeal dark:hover:text-[#38b2ac] transition-colors whitespace-nowrap leading-tight">
-                                <?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?>
-                            </a>
-                        </div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- Copyright & Mandatory Original Author Attribution -->
-        <div class="border-t border-gray-100 dark:border-darkSlate-border py-4 text-[11px] text-gray-500 dark:text-[#A1A1AA] font-medium">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-left sm:text-center">
-                <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-                <span>Original Script Engine by <strong class="text-charcoal dark:text-white">MARSHEP OLLO</strong> &copy; 2026</span>
-            </div>
-        </div>
-    </footer>
+    <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
     <!-- Scripts: Modal & AJAX -->
     <script>
@@ -1627,5 +1525,6 @@ uasort($library, function($a, $b) {
         });
     })();
     </script>
+    <script src="assets/js/media.js" defer></script>
 </body>
 </html>

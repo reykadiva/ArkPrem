@@ -173,6 +173,11 @@ if (!function_exists('arb_sosmed_asset')) {
         $list = arb_sosmed_platform_list();
         $slug = $list[$canon]['asset'] ?? '';
         if ($slug === '') return '';
+        // Ikon persegi lebih tajam untuk kartu; banner lama dipakai sebagai cadangan.
+        foreach (['png', 'webp', 'svg'] as $ext) {
+            $rel = 'assets/sosmed/sq/' . $slug . '.' . $ext;
+            if (is_file(ARB_ROOT . '/' . $rel)) return $rel;
+        }
         foreach (['webp', 'png', 'jpg', 'jpeg'] as $ext) {
             $rel = 'assets/sosmed/' . $slug . '.' . $ext;
             if (is_file(ARB_ROOT . '/' . $rel)) return $rel;

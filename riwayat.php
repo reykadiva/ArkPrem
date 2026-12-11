@@ -387,9 +387,7 @@ $total_orders = count($history);
         </p>
     </main>
 
-    <footer class="border-t border-[#323236] py-6 text-center text-[11px] font-semibold text-[#9A9AA3]">
-        &copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. Riwayat pesanan reseller.
-    </footer>
+    <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
     <script>
         function copyFallback(text) {

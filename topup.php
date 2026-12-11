@@ -13,6 +13,11 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
 arb_migrate();
 
+// Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
+// permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+
 $ready = arb_ready();
 $role = ark_role();
 $is_reseller = $role === 'reseller';
@@ -925,7 +930,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <a class="gcard" href="topup.php?brand=<?= urlencode($g['brand']) ?>"
                <?= $g['picker'] ? 'data-region-picker="' . $pickerJson . '"' : '' ?>
                aria-label="Top up <?= htmlspecialchars($g['brand']) ?><?= $g['picker'] ? ', pilih region dulu' : '' ?>">
-                <div class="gcard-art">
+                <div class="gcard-art" data-media-initial="<?= htmlspecialchars($g['brand']) ?>">
                     <?php if ($gCover !== ''): ?>
                     <img src="<?= htmlspecialchars($gCover) ?>" alt="Artwork <?= htmlspecialchars($g['brand']) ?>" width="520" height="736" loading="lazy" decoding="async">
                     <?php else: ?>
@@ -1017,15 +1022,8 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 
 </main>
 
-<footer class="wrap foot">
-    <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?></span>
-    <nav aria-label="Tautan kaki">
-        <a href="index.php">Layanan</a>
-        <a href="topup.php">Top Up Game</a>
-        <a href="appspremium.php">Apps Premium</a>
-        <a href="botwa.php">Bot WA</a>
-    </nav>
-</footer>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
 
+    <script src="assets/js/media.js" defer></script>
 </body>
 </html>

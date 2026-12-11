@@ -15,6 +15,11 @@ require 'config.php';
 require 'core.php';
 require __DIR__ . '/includes/arbakti/init.php';
 
+// Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
+// permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login ketat)
 // ============================================================
@@ -90,7 +95,7 @@ foreach ($services as $svc) {
 }
 
 $slides = [];
-foreach (['slides1.webp', 'slides2.webp', 'slide3.jpg', 'slide4.webp'] as $slideFile) {
+foreach (['slides1.webp', 'slides2.webp', 'slide3.webp', 'slide4.webp'] as $slideFile) {
     $slidePath = 'assets/main_page_slides/' . $slideFile;
     if (!is_file(__DIR__ . '/' . $slidePath)) continue;
     $dim = @getimagesize(__DIR__ . '/' . $slidePath);
@@ -639,6 +644,60 @@ foreach (ark_manual_catalog() as $mp) {
 </section>
 <?php endif; ?>
 
+<section class="testi wrap" aria-labelledby="testiTitle">
+    <div class="testi-head">
+        <span class="testi-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>
+        </span>
+        <h2 id="testiTitle">Testimoni Pembeli</h2>
+        <p class="testi-sub">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>
+            Rating 4.9/5 dari 1.200+ transaksi sukses
+        </p>
+    </div>
+
+    <div class="testi-grid">
+        <article class="testi-card">
+            <div class="testi-stars" aria-label="5 dari 5 bintang">
+                <?php for ($i = 0; $i < 5; $i++): ?><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg><?php endfor; ?>
+            </div>
+            <p class="testi-text">Udah join reseller di sini lumayan lama, harga modal buat top up game sama sosmed booster-nya beneran bersaing buat dijual lagi. Pernah sekali orderan buyerku nyangkut, adminnya langsung tanggung jawab bantu follow up sampai tuntas dan aman.</p>
+            <div class="testi-foot">
+                <span class="testi-name">Dzahara P.
+                    <svg class="testi-check" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" role="img" aria-label="Terverifikasi"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.7 7.6-5.4 5.4a1 1 0 0 1-1.4 0L7.3 12.4l1.4-1.4 1.9 1.9 4.7-4.7z"/></svg>
+                </span>
+                <span class="testi-badge testi-badge-gold">Reseller Terverifikasi</span>
+            </div>
+        </article>
+
+        <article class="testi-card">
+            <div class="testi-stars" aria-label="5 dari 5 bintang">
+                <?php for ($i = 0; $i < 5; $i++): ?><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg><?php endfor; ?>
+            </div>
+            <p class="testi-text">Awalnya cuma coba langganan Akun Premium, eh malah keterusan pakai Bot WA-nya juga karena praktis banget. Pas akun sempat minta verifikasi ulang, adminnya gercep banget garansian gapernah kurang dari 1x24 jam.</p>
+            <div class="testi-foot">
+                <span class="testi-name">Jannah H.
+                    <svg class="testi-check" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" role="img" aria-label="Terverifikasi"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.7 7.6-5.4 5.4a1 1 0 0 1-1.4 0L7.3 12.4l1.4-1.4 1.9 1.9 4.7-4.7z"/></svg>
+                </span>
+                <span class="testi-badge">Buyer &bull; Akun Premium &amp; Bot WA</span>
+            </div>
+        </article>
+
+        <article class="testi-card">
+            <div class="testi-stars" aria-label="5 dari 5 bintang">
+                <?php for ($i = 0; $i < 5; $i++): ?><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg><?php endfor; ?>
+            </div>
+            <p class="testi-text">Top up game tengah malam pakai QRIS langsung masuk hitungan detik, layanan sosmed-nya juga stabil. Kalaupun ada kendala teknis, adminnya langsung bertanggung jawab penuh beresin sampai kelar kalau memang lagi standby.</p>
+            <div class="testi-foot">
+                <span class="testi-name">Axel J.
+                    <svg class="testi-check" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" role="img" aria-label="Terverifikasi"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.7 7.6-5.4 5.4a1 1 0 0 1-1.4 0L7.3 12.4l1.4-1.4 1.9 1.9 4.7-4.7z"/></svg>
+                </span>
+                <span class="testi-badge">Buyer &bull; Top Up Game &amp; Sosmed</span>
+            </div>
+        </article>
+    </div>
+</section>
+
 <?php
 $faq = [
     [
@@ -719,59 +778,7 @@ $faq = [
 })();
 </script>
 
-<footer class="site-foot">
-    <div class="wrap">
-        <div class="foot-grid">
-            <div class="foot-brand">
-                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
-                <p>ArkPrem adalah platform penyedia layanan digital dan akun premium terpercaya dengan sistem transaksi otomatis 24 jam yang cepat, aman, dan hemat.</p>
-                <?php if ($admin_wa_link): ?>
-                <a class="foot-wa" href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer" aria-label="Hubungi WhatsApp admin">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.97L2 22l5.17-1.5A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.07.89.9-3-.19-.31a8.2 8.2 0 1 1 6.84 3.75Zm4.5-6.14c-.25-.13-1.46-.72-1.68-.8-.23-.09-.39-.13-.55.12-.16.25-.64.8-.78.96-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-1.97-1.21 7.4 7.4 0 0 1-1.36-1.7c-.14-.25-.02-.38.11-.5.11-.12.25-.29.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.55-1.34-.76-1.83-.2-.48-.4-.42-.55-.42h-.47c-.16 0-.42.06-.64.31-.22.25-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.47-.28Z"/></svg>
-                </a>
-                <?php endif; ?>
-            </div>
-
-            <div class="foot-col">
-                <h2 class="foot-h">Layanan</h2>
-                <ul class="foot-list">
-                    <li><a href="appspremium.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Katalog Akun Premium</a></li>
-                    <li><a href="topup.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Top Up Game</a></li>
-                    <li><a href="botwa.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Bot WA &amp; Telegram</a></li>
-                    <li><a href="sosmed.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Sosmed Booster</a></li>
-                    <?php if ($is_reseller): ?>
-                    <li><a href="riwayat.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Riwayat pesanan</a></li>
-                    <li><a href="pricelist.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Pricelist real-time</a></li>
-                    <?php else: ?>
-                    <li><a href="join.php"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Join Reseller</a></li>
-                    <?php endif; ?>
-                </ul>
-            </div>
-
-            <div class="foot-col">
-                <h2 class="foot-h">Hubungi kami</h2>
-                <div class="foot-info">
-                    <div>
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-                        <span>Jawa Barat, Indonesia</span>
-                    </div>
-                    <?php if ($admin_wa_link): ?>
-                    <div>
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.97L2 22l5.17-1.5A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.07.89.9-3-.19-.31a8.2 8.2 0 1 1 6.84 3.75Zm4.5-6.14c-.25-.13-1.46-.72-1.68-.8-.23-.09-.39-.13-.55.12-.16.25-.64.8-.78.96-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-1.97-1.21 7.4 7.4 0 0 1-1.36-1.7c-.14-.25-.02-.38.11-.5.11-.12.25-.29.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.55-1.34-.76-1.83-.2-.48-.4-.42-.55-.42h-.47c-.16 0-.42.06-.64.31-.22.25-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.47-.28Z"/></svg>
-                        <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($admin_wa_formatted ?: ('+' . $admin_wa_link)) ?></a>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="foot-legal">
-        <div class="wrap foot-legal-in">
-            <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-        </div>
-    </div>
-</footer>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
 
 
 <?php if (!$is_reseller && empty($_COOKIE[ARK_MODE_COOKIE])): ?>
@@ -824,5 +831,6 @@ function dismissRoleGate() {
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dismissRoleGate(); });
 })();
 </script>
+    <script src="assets/js/media.js" defer></script>
 </body>
 </html>

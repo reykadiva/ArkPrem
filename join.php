@@ -420,11 +420,7 @@ $compare_ready = count(array_filter($compare, fn($r) => $r['ready']));
         </section>
     </main>
 
-    <footer class="border-t border-[#323236] py-5">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-gray-500 font-medium">
-            <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-        </div>
-    </footer>
+    <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
     <script>
         // Label kolom untuk tampilan kartu di layar sempit.

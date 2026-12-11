@@ -11,6 +11,11 @@
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
 
+// Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
+// permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+
 $role = ark_role();
 $is_reseller = $role === 'reseller';
 $current_reseller = $is_reseller ? ark_reseller() : null;
@@ -123,15 +128,7 @@ $web_name = ark_setting('web_name', 'ArkPrem');
     </div>
 </main>
 
-<footer class="wrap foot">
-    <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?></span>
-    <nav aria-label="Tautan kaki">
-        <a href="index.php">Layanan</a>
-        <a href="topup.php">Top Up Game</a>
-        <a href="appspremium.php">Apps Premium</a>
-        <a href="botwa.php">Bot WA</a>
-    </nav>
-</footer>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
 
 <script>
 (function () {
@@ -233,5 +230,6 @@ $web_name = ark_setting('web_name', 'ArkPrem');
 })();
 </script>
 
+    <script src="assets/js/media.js" defer></script>
 </body>
 </html>

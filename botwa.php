@@ -13,6 +13,11 @@
 require 'config.php';
 require 'core.php';
 
+// Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
+// permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+
 $current_reseller = ark_reseller();
 $is_reseller     = (bool)$current_reseller;
 $role            = $is_reseller ? 'reseller' : 'buyer';
@@ -284,13 +289,24 @@ foreach (ark_manual_catalog() as $mp) {
                 </div>
                 <div class="bp-body">
                     <h2 class="bp-name"><?= htmlspecialchars($prod['name']) ?></h2>
-                    <?php if ($prod['description'] !== ''): ?>
-                    <p class="bp-desc"><?= htmlspecialchars($prod['description']) ?></p>
+                    <?php
+                    $desc = trim((string)$prod['description']);
+                    if ($desc === '-' || $desc === '') $desc = '';
+                    if ($desc === '' && stripos((string)$prod['name'], 'custom') !== false) {
+                        $desc = 'Konsultasi & penyesuaian fitur via Admin';
+                    }
+                    ?>
+                    <?php if ($desc !== ''): ?>
+                    <p class="bp-desc"><?= htmlspecialchars($desc) ?></p>
                     <?php endif; ?>
                     <div class="bp-pkgs">
                         <?php foreach ($prod['packages'] as $pkg): ?>
                         <?php
-                        $price_fmt = 'Rp ' . number_format($pkg['price'], 0, ',', '.');
+                        // Paket yang belum berharga resmi ditandai "Harga Custom",
+                        // bukan angka Rp 1 yang membingungkan.
+                        $is_custom = ($pkg['price'] <= 1) || (stripos((string)$pkg['name'], 'custom') !== false);
+                        $price_fmt = $is_custom ? 'Harga Custom' : 'Rp ' . number_format($pkg['price'], 0, ',', '.');
+                        $pkg_note = $is_custom ? 'Konsultasi & penyesuaian fitur via Admin' : '';
                         $message = ark_wa_fill($wa_template, [
                             'web_name' => $web_name,
                             'produk'   => $prod['name'],
@@ -308,6 +324,7 @@ foreach (ark_manual_catalog() as $mp) {
                             <span class="min-w-0">
                                 <span class="bp-pkg-name block"><?= htmlspecialchars($pkg['name']) ?></span>
                                 <span class="bp-pkg-price block"><?= $price_fmt ?></span>
+                                <?php if ($pkg_note !== ''): ?><span class="bp-pkg-note block" style="font-size:10.5px;color:#9A9AA3;margin-top:2px"><?= $pkg_note ?></span><?php endif; ?>
                             </span>
                             <?php if ($ready): ?>
                             <a class="bp-order" href="<?= htmlspecialchars($order_url) ?>" target="_blank" rel="noopener noreferrer">
@@ -378,26 +395,7 @@ foreach (ark_manual_catalog() as $mp) {
     </script>
 </main>
 
-    <footer class="bg-darkSlate-card border-t border-darkSlate-border mt-auto">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div class="flex items-center gap-2">
-                    <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" class="h-6 object-contain">
-                </div>
-                <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-gray-300">
-                    <a href="index.php" class="hover:text-white transition-colors">Layanan</a>
-                    <a href="appspremium.php" class="hover:text-white transition-colors">Apps Premium</a>
-                    <?php if ($admin_wa_link): ?>
-                    <a href="https://wa.me/<?= htmlspecialchars($admin_wa_link) ?>" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">WhatsApp Admin</a>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-        <div class="border-t border-[#323236] py-4 text-[11px] text-[#A1A1AA] font-medium">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?>. All rights reserved.</span>
-            </div>
-        </div>
-    </footer>
+    <?php require_once __DIR__ . '/includes/footer.php'; ?>
+    <script src="assets/js/media.js" defer></script>
 </body>
 </html>

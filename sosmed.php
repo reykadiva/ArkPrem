@@ -13,6 +13,11 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
 arb_migrate();
 
+// Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
+// permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+
 $ready = arb_ready();
 $role = ark_role();
 $is_reseller = $role === 'reseller';
@@ -517,7 +522,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         <?php foreach (arb_sosmed_platform_list() as $canon => $info): if (!isset($platforms[$canon])) continue; ?>
         <?php $img = arb_sosmed_asset($canon); ?>
         <a class="plat" href="sosmed.php?p=<?= urlencode($canon) ?>">
-            <div class="plat-art">
+            <div class="plat-art" data-media-initial="<?= htmlspecialchars($canon) ?>">
                 <?php if ($img !== ''): ?>
                 <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($canon) ?>" width="300" height="300" loading="lazy" decoding="async">
                 <?php endif; ?>
@@ -531,15 +536,8 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
 <?php endif; ?>
 </main>
 
-<footer class="wrap foot">
-    <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($web_name) ?></span>
-    <nav aria-label="Tautan kaki">
-        <a href="index.php">Layanan</a>
-        <a href="topup.php">Top Up Game</a>
-        <a href="appspremium.php">Apps Premium</a>
-        <a href="botwa.php">Bot WA</a>
-    </nav>
-</footer>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
 
+    <script src="assets/js/media.js" defer></script>
 </body>
 </html>
