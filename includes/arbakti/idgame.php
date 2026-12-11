@@ -429,7 +429,7 @@ if (!function_exists('arb_idgame_remember')) {
 }
 
 if (!function_exists('arb_idgame_id_error')) {
-    /** Pesan 400/422 yang memang menunjuk akun atau zona yang salah. */
+    /** Pesan Arbakti yang menunjuk akun atau zona yang salah, bukan gangguan layanan. */
     function arb_idgame_id_error($msg) {
         $msg = trim((string)$msg);
         if ($msg === '') return true;
@@ -438,6 +438,7 @@ if (!function_exists('arb_idgame_id_error')) {
             'invalid user', 'user account', 'not recognized', 'not found', 'not exist',
             'does not exist', 'unknown', 'salah', 'tidak ditemukan', 'tidak ada',
             'kosong', 'invalid', 'wrong', 'could not find', 'not find', 'no user',
+            'not available user', 'user not available', 'player not found', 'no such user',
         ] as $needle) {
             if (strpos($low, $needle) !== false) return true;
         }
@@ -450,7 +451,7 @@ if (!function_exists('arb_idgame_message')) {
     function arb_idgame_message($msg) {
         $msg = trim((string)$msg);
         $low = strtolower($msg);
-        foreach (['invalid user', 'not recognized', 'not found', 'unknown user', 'unknown', 'user not exist', 'could not find', 'not find', 'no user'] as $needle) {
+        foreach (['invalid user', 'not recognized', 'not found', 'unknown user', 'unknown', 'user not exist', 'could not find', 'not find', 'no user', 'not available user', 'user not available', 'player not found', 'no such user'] as $needle) {
             if ($low !== '' && strpos($low, $needle) !== false) {
                 return 'ID atau Zone tidak dikenali server game. Periksa lagi sebelum membayar.';
             }
