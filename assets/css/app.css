@@ -264,8 +264,9 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
   position: relative; overflow: hidden; display: flex; align-items: flex-end;
   min-height: 132px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel);
 }
-.svc-tile img { position: absolute; right: -8%; bottom: -16%; height: 132%; width: auto; }
-.svc-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(25, 26, 29, .92) 0%, rgba(25, 26, 29, .36) 56%, rgba(25, 26, 29, 0) 100%); }
+.svc-tile-art { position: absolute; right: -6%; bottom: -14%; width: 64%; height: 130%; z-index: 0;
+  background-repeat: no-repeat; background-position: right bottom; background-size: contain; pointer-events: none; }
+.svc-tile::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(25, 26, 29, .92) 0%, rgba(25, 26, 29, .36) 56%, rgba(25, 26, 29, 0) 100%); }
 .svc-tile div { position: relative; z-index: 2; padding: 14px; }
 .svc-tile b { display: block; font-size: 12.5px; font-weight: 800; }
 .svc-tile span { display: block; margin-top: 2px; font-size: 11px; color: var(--text-3); }
@@ -821,3 +822,35 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
   .svc-hero-actions .btn { min-height: 36px; padding: 0 12px; font-size: 11.5px; }
 }
 .rule-divider--gap { margin: 48px auto; }
+
+/* ---------- hero brand: poster 3:4 + ambient ---------- */
+.brand-hero { position: relative; overflow: hidden; margin: 14px 0 20px; border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: var(--panel); }
+.brand-hero-ambient { position: absolute; inset: -30%; background-size: cover; background-position: center;
+  filter: blur(38px) saturate(1.1); opacity: .28; transform: scale(1.05); }
+.brand-hero::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(21,22,24,.55) 0%, rgba(21,22,24,.7) 55%, rgba(21,22,24,.86) 100%); }
+.brand-hero-in { position: relative; z-index: 2; display: flex; align-items: center; gap: 18px; padding: 18px 20px; }
+.brand-hero-poster { flex: none; width: 110px; height: 145px; border-radius: 12px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.12); background: #101113; }
+.brand-hero-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand-hero-copy { min-width: 0; }
+.brand-hero-copy h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
+.brand-hero-copy .lead { margin: 7px 0 0; font-size: 12px; color: var(--text-2); max-width: 62ch; }
+@media (max-width: 640px) {
+  .brand-hero-in { padding: 14px; gap: 12px; }
+  .brand-hero-poster { width: 84px; height: 112px; }
+  .brand-hero-copy h1 { font-size: 19px; }
+}
+
+/* pill region dengan bendera */
+.region-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.region-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 9999px;
+  border: 1px solid var(--border); background: #151618; color: var(--text-2); font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.region-pill:hover { border-color: #3C3D42; color: var(--text); }
+.region-pill.is-active { border-color: var(--teal, #0E9594); background: rgba(14,149,148,.14); color: #5EEAD4; }
+.region-pill-count { font-size: 10.5px; font-weight: 800; opacity: .72; }
+.region-pill-flag { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; }
+.region-flag { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: -3px; }
+.region-code { display: inline-flex; align-items: center; gap: 4px; }

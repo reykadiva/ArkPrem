@@ -21,15 +21,15 @@ $admin_wa = ark_admin_wa();
 $admin_wa_fmt = ark_format_wa($admin_wa);
 ?>
 <style>
-.arkfoot { margin: 48px 0 0; padding: 28px 0 20px; border-top: 1px solid #26262A; background: #121212; }
+.arkfoot { margin: 48px 0 0; padding: 24px 0 18px; border-top: 1px solid #26262A; background: #121212; }
 .arkfoot-in { max-width: 1120px; margin: 0 auto; padding: 0 20px; display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 32px; align-items: start; }
 .arkfoot-logo { height: 24px; width: auto; display: block; }
 .arkfoot-tag { margin: 8px 0 12px; font-size: 11.5px; line-height: 1.5; color: #9A9CA4; }
-.arkfoot-wa { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
-    border-radius: 50%; border: 1px solid #2E3036; color: #5EEAD4; }
+.arkfoot-wa { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-top: 2px;
+    border-radius: 50%; border: 1px solid #2E3036; background: #17181B; color: #5EEAD4; }
 .arkfoot-wa:hover { border-color: #0E9594; }
-.arkfoot-wa svg { width: 14px; height: 14px; }
+.arkfoot-wa svg { width: 17px; height: 17px; }
 .arkfoot h4 { margin: 0 0 10px; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #9A9CA4; }
 .arkfoot-links { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; }
 .arkfoot-links a { color: #B4B6BD; font-size: 11.5px; font-weight: 600; text-decoration: none; }
@@ -37,7 +37,7 @@ $admin_wa_fmt = ark_format_wa($admin_wa);
 .arkfoot-meta { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; color: #B4B6BD; font-weight: 600; }
 .arkfoot-meta + .arkfoot-meta { margin-top: 7px; }
 .arkfoot-meta svg { flex: none; width: 12px; height: 12px; margin-top: 2px; color: #5EEAD4; }
-.arkfoot-legal { max-width: 1120px; margin: 18px auto 0; padding: 12px 20px 0; border-top: 1px solid #202126;
+.arkfoot-legal { max-width: 1120px; margin: 16px auto 0; padding: 10px 20px 0; border-top: 1px solid #202126;
     display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between;
     font-size: 10.5px; color: #8B8D95; }
 @media (max-width: 860px) {

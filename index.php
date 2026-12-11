@@ -601,7 +601,7 @@ foreach (ark_manual_catalog() as $mp) {
             <?php else: ?>
             <div class="svc-tile">
             <?php endif; ?>
-                <img src="<?= htmlspecialchars($subject) ?>" alt="" width="520" height="693" loading="lazy" decoding="async">
+                <span class="svc-tile-art" style="background-image:url('<?= htmlspecialchars($subject) ?>')" aria-hidden="true"></span>
                 <div>
                     <b><?= htmlspecialchars($svc['name']) ?></b>
                     <span><?= htmlspecialchars($svc['cta']) ?></span>

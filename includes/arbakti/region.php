@@ -55,7 +55,7 @@ if (!function_exists('arb_region_alias')) {
 if (!function_exists('arb_region_label')) {
     function arb_region_label($code) {
         $labels = [
-            'UMUM'  => 'Umum',
+            'UMUM'  => 'Indonesia (Umum)',
             'GL'    => 'Global',
             'ID'    => 'Indonesia',
             'MY'    => 'Malaysia',
@@ -251,5 +251,19 @@ if (!function_exists('arb_region_filter')) {
             if (arb_region_from_name((string)($row['name'] ?? ''), (string)($row['brand'] ?? '')) === $code) $out[] = $row;
         }
         return $out;
+    }
+}
+
+if (!function_exists('arb_region_flag')) {
+    /** Bendera bulat SVG untuk kode region, fallback globe. */
+    function arb_region_flag($code) {
+        $code = strtolower(preg_replace('/[^A-Za-z0-9]+/', '', (string)$code));
+        $map = ['id' => 'id', 'umum' => 'id', 'my' => 'my', 'sg' => 'sg', 'ph' => 'ph', 'th' => 'th',
+            'vn' => 'vn', 'br' => 'br', 'tr' => 'tr', 'ru' => 'ru', 'eu' => 'eu', 'us' => 'us',
+            'bd' => 'bd', 'kh' => 'kh', 'tw' => 'tw', 'jp' => 'jp', 'kr' => 'kr', 'mm' => 'mm',
+            'pk' => 'pk', 'hk' => 'hk', 'in' => 'in', 'au' => 'au', 'ca' => 'ca', 'mx' => 'mx',
+            'co' => 'co', 'pe' => 'pe', 'sa' => 'sa', 'latam' => 'gl', 'sea' => 'gl', 'gl' => 'gl'];
+        $file = $map[$code] ?? 'gl';
+        return 'assets/flags/' . $file . '.svg';
     }
 }

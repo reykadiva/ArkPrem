@@ -158,6 +158,7 @@ if (!$detail && $brand === '' && $ready) {
                 $list[] = [
                     'code'  => $code,
                     'label' => $info['label'],
+                    'flag'  => arb_region_flag($code),
                     'count' => (int)$info['count'],
                     'min'   => (int)round((float)$info['min']),
                     'href'  => 'topup.php?brand=' . urlencode($gb) . '&region=' . urlencode($code),
@@ -801,19 +802,24 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
         <span><?= htmlspecialchars($brand) ?><?= $region_active !== '' ? ' · ' . htmlspecialchars($region_label_active) : '' ?></span>
     </nav>
 
-    <section class="svc-hero" aria-labelledby="brandHeroTitle">
+    <section class="brand-hero" aria-labelledby="brandHeroTitle">
         <?php if ($cover !== ''): ?>
-        <div class="svc-hero-art">
-            <img src="<?= htmlspecialchars($cover) ?>" alt="Artwork <?= htmlspecialchars($brand) ?>" width="520" height="736" fetchpriority="high" decoding="async">
-        </div>
+        <div class="brand-hero-ambient" style="background-image:url('<?= htmlspecialchars($cover) ?>')" aria-hidden="true"></div>
         <?php endif; ?>
-        <div class="svc-hero-copy">
-            <p class="eyebrow">Top up game</p>
-            <h1 id="brandHeroTitle">Top Up <?= htmlspecialchars($brand) ?></h1>
-            <p class="lead"><b><?= (int)$brand_total ?></b> paket · mulai Rp <?= number_format($brand_min, 0, ',', '.') ?><?= $region_active !== '' ? ' · ' . htmlspecialchars($region_label_active) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
-            <div class="svc-hero-actions">
-                <a href="#paket" class="btn btn-primary btn-sm">Lihat paket</a>
-                <a href="topup.php" class="btn btn-ghost btn-sm">Ganti game</a>
+        <div class="brand-hero-in">
+            <?php if ($cover !== ''): ?>
+            <div class="brand-hero-poster" data-no-media>
+                <img src="<?= htmlspecialchars($cover) ?>" alt="Poster <?= htmlspecialchars($brand) ?>" width="110" height="145" fetchpriority="high" decoding="async">
+            </div>
+            <?php endif; ?>
+            <div class="brand-hero-copy">
+                <p class="eyebrow">Top up game</p>
+                <h1 id="brandHeroTitle">Top Up <?= htmlspecialchars($brand) ?></h1>
+                <p class="lead"><b><?= (int)$brand_all_count ?></b> paket · mulai Rp <?= number_format($brand_min, 0, ',', '.') ?><?= $region_active !== '' ? ' · ' . htmlspecialchars(arb_region_label($region_active)) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
+                <div class="svc-hero-actions">
+                    <a href="#paket" class="btn btn-primary btn-sm">Lihat paket</a>
+                    <a href="topup.php" class="btn btn-ghost btn-sm">Ganti game</a>
+                </div>
             </div>
         </div>
     </section>
@@ -825,6 +831,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <button type="button" class="region-pill<?= $rcode === $region_active ? ' is-active' : '' ?>"
                     role="tab" aria-selected="<?= $rcode === $region_active ? 'true' : 'false' ?>"
                     data-region="<?= htmlspecialchars((string)$rcode) ?>">
+                <img class="region-pill-flag" src="<?= htmlspecialchars(arb_region_flag((string)$rcode)) ?>" alt="" width="18" height="18" loading="eager" decoding="async">
                 <?= htmlspecialchars(arb_region_label((string)$rcode)) ?>
                 <span class="region-pill-count"><?= (int)($rinfo['count'] ?? 0) ?></span>
             </button>
@@ -1025,7 +1032,16 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     a.href = r.href;
                     const code = document.createElement('span');
                     code.className = 'region-code';
-                    code.textContent = r.code;
+                    if (r.flag) {
+                        const fl = document.createElement('img');
+                        fl.className = 'region-flag';
+                        fl.src = r.flag;
+                        fl.alt = '';
+                        fl.width = 18;
+                        fl.height = 18;
+                        fl.loading = 'eager';
+                        code.appendChild(fl);
+                    }
                     const text = document.createElement('span');
                     text.className = 'region-text';
                     const name = document.createElement('span');
