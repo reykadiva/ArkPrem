@@ -57,7 +57,7 @@ if ($isProfile) {
 }
 
 $min = max(1, (int)($product['min_qty'] ?? 1));
-$max = max(0, (int)($product['max_qty'] ?? 0));
+$max = arb_sosmed_max($product['max_qty'] ?? 0);
 if ($qty < $min) {
     header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode('Jumlah minimal ' . $min . ' unit.'));
     exit;

@@ -40,7 +40,7 @@ if (!function_exists('arb_sosmed_services')) {
                 'name' => $name,
                 'price' => (float)($row['price'] ?? $row['rate'] ?? 0),
                 'min' => (int)($row['min'] ?? $row['min_order'] ?? 1),
-                'max' => (int)($row['max'] ?? $row['max_order'] ?? 0),
+                'max' => arb_sosmed_max($row['max'] ?? $row['max_order'] ?? 0),
                 'platform' => $platform,
                 'server' => $serverLabel,
                 'category' => $category,
@@ -61,6 +61,27 @@ if (!function_exists('arb_sosmed_server_label')) {
         if ($t === '' || $t === '0') return 'Utama';
         if (ctype_digit($t)) return 'Server ' . $t;
         return mb_substr($t, 0, 40);
+    }
+}
+
+if (!function_exists('arb_sosmed_max')) {
+    /** Batas atas dari API kadang berupa angka mustahil; anggap tak terbatas. */
+    function arb_sosmed_max($raw) {
+        $v = (int)$raw;
+        return ($v <= 0 || $v > 100000000) ? 0 : $v;
+    }
+}
+
+if (!function_exists('arb_sosmed_clean_name')) {
+    /** Nama dari supplier kadang sudah mengandung entitas HTML ganda. */
+    function arb_sosmed_clean_name($name) {
+        $t = (string)$name;
+        for ($i = 0; $i < 2; $i++) {
+            $d = html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if ($d === $t) break;
+            $t = $d;
+        }
+        return trim($t);
     }
 }
 

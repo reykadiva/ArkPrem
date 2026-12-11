@@ -110,7 +110,7 @@ if ($ready && !$service && $plat !== '' && $category !== '') {
 }
 $pages = max(1, (int)ceil($total / $per));
 $err = trim((string)($_GET['err'] ?? ''));
-$page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat . ' · ' . $category : 'Sosmed Booster');
+$page_title = $service ? arb_sosmed_clean_name((string)$service['name']) : ($plat !== '' ? $plat . ' · ' . $category : 'Sosmed Booster');
 
 /** URL halaman katalog dengan konteks yang sedang dipakai. */
 $catalogUrl = function (array $over = []) use ($plat, $server, $category, $search, $page) {
@@ -181,7 +181,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
     <?php
         $sellPer1000 = $sellOf($service);
         $min = max(1, (int)($service['min_qty'] ?? 1));
-        $max = max(0, (int)($service['max_qty'] ?? 0));
+        $max = arb_sosmed_max($service['max_qty'] ?? 0);
         $canon = arb_sosmed_allowed((string)$service['brand']);
         $svcServer = arb_sosmed_server_label($service['sosmed_server'] ?? '');
         $svcCat = trim((string)($service['sosmed_category'] ?? ''));
@@ -211,7 +211,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
             <div class="detail-head">
                 <div>
                     <p class="detail-kicker"><?= htmlspecialchars($canon) ?> · <?= htmlspecialchars($svcServer) ?> · <?= htmlspecialchars($svcCat) ?></p>
-                    <h1><?= htmlspecialchars($service['name']) ?></h1>
+                    <h1><?= htmlspecialchars(arb_sosmed_clean_name($service['name'])) ?></h1>
                 </div>
             </div>
 
@@ -415,7 +415,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         <a class="pack" href="sosmed.php?service=<?= (int)$item['id'] ?>">
             <div>
                 <div class="pack-top">
-                    <h3 class="pack-name"><?= htmlspecialchars((string)$item['name']) ?></h3>
+                    <h3 class="pack-name"><?= htmlspecialchars(arb_sosmed_clean_name((string)$item['name'])) ?></h3>
                     <span class="tag"><?= $itTag ?></span>
                 </div>
                 <?php if (trim((string)$item['note']) !== ''): ?><p class="pack-note"><?= htmlspecialchars(mb_substr(trim((string)$item['note']), 0, 120)) ?></p><?php endif; ?>
