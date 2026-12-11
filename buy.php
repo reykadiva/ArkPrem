@@ -416,7 +416,7 @@ $qty = isset($_POST['qty']) ? (int)$_POST['qty'] : 1;
 $coupon_code = isset($_POST['coupon_code']) ? strtoupper(mysqli_real_escape_string($conn, trim($_POST['coupon_code']))) : '';
 
 if ($qty < 1) $qty = 1;
-$wa = normalizeWa($wa);
+$wa = ark_wa_normalize($wa) ?: normalizeWa($wa);
 if (!isValidWa($wa)) { echo json_encode(['success' => false, 'message' => 'Nomor WhatsApp tidak valid. Gunakan format yang benar!']); exit; }
 
 $q_prod = mysqli_query($conn, "SELECT * FROM services WHERE id='$sid' LIMIT 1");

@@ -28,6 +28,7 @@ $id_in = trim((string)($_POST['target'] ?? ''));
 $zone_in = trim((string)($_POST['zone'] ?? ''));
 // Form punya kolom Zone sendiri; bentuk lama "1234|5678" di satu kolom tetap diterima.
 $target = $zone_in !== '' ? trim($id_in . ' ' . $zone_in) : $id_in;
+$wa = ark_wa_normalize((string)($_POST['wa'] ?? ''));
 $region = strtoupper(trim((string)($_POST['region'] ?? '')));
 $qty = 1;
 
@@ -35,6 +36,11 @@ $back = 'topup.php';
 if ($sku !== '') $back .= '?brand=' . urlencode((string)($_POST['brand'] ?? '')) . '&sku=' . urlencode($sku);
 if ($region !== '') $back .= '&region=' . urlencode($region);
 $restore = ($id_in !== '' ? '&target=' . urlencode($id_in) : '') . ($zone_in !== '' ? '&zone=' . urlencode($zone_in) : '');
+
+if ($wa === '') {
+    header('Location: ' . $back . $restore . '&err=' . urlencode('Nomor WhatsApp wajib diisi dengan benar, contoh 81234567890.'));
+    exit;
+}
 
 if ($sku === '' || mb_strlen($target) < 3 || mb_strlen($target) > 40) {
     header('Location: ' . $back . $restore . '&err=' . urlencode('ID tujuan wajib diisi minimal 3 karakter.'));
@@ -76,7 +82,7 @@ if ($price <= 0) {
 
 $trx = 'TRX-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
 $product_name = (string)$product['name'];
-$target_wa = preg_replace('/[^0-9]/', '', $target);
+$target_wa = $wa;
 
 $cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_target'];
 $vals = [

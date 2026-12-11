@@ -93,6 +93,92 @@ if (!function_exists('ark_wa_digits')) {
     }
 }
 
+if (!function_exists('ark_wa_normalize')) {
+    /**
+     * Nomor WhatsApp selalu disimpan dalam bentuk 62xxxxxxxxx.
+     * Awalan 0, 62, +62, spasi, dan tanda hubung dibuang lebih dulu, jadi
+     * ketikan "0812-3456-7890" maupun "+62 812 3456 7890" berakhir sama.
+     */
+    function ark_wa_normalize($number) {
+        $n = preg_replace('/\D+/', '', (string)$number);
+        if ($n === '') return '';
+        while (substr($n, 0, 2) === '62') $n = substr($n, 2);
+        while (substr($n, 0, 1) === '0') $n = substr($n, 1);
+        if ($n === '') return '';
+        // Nomor nasional Indonesia wajar 8-14 digit setelah 62.
+        if (strlen($n) < 8 || strlen($n) > 14) return '';
+        return '62' . $n;
+    }
+}
+
+if (!function_exists('ark_wa_display')) {
+    /** Bentuk +62 812-3456-7890 untuk ditampilkan. */
+    function ark_wa_display($number) {
+        $n = ark_wa_normalize($number);
+        if ($n === '') return '';
+        $rest = substr($n, 2);
+        if (strlen($rest) >= 9) return '+62 ' . substr($rest, 0, 3) . '-' . substr($rest, 3, 4) . '-' . substr($rest, 7);
+        return '+62 ' . $rest;
+    }
+}
+
+if (!function_exists('ark_wa_mask')) {
+    /** Sensor tengah nomor untuk halaman publik. */
+    function ark_wa_mask($number) {
+        $n = ark_wa_normalize($number);
+        if ($n === '') return '';
+        $dot = "\u{2022}";
+        if (strlen($n) <= 6) return substr($n, 0, 2) . str_repeat($dot, 3);
+        return substr($n, 0, 4) . str_repeat($dot, max(2, strlen($n) - 7)) . substr($n, -3);
+    }
+}
+
+if (!function_exists('ark_target_mask')) {
+    /** Sensor sebagian ID tujuan atau data akun di hasil pencarian publik. */
+    function ark_target_mask($text, $keep = 4) {
+        $t = trim((string)$text);
+        if ($t === '') return '';
+        $dot = "\u{2022}";
+        $lines = preg_split('/[\r\n]+/', $t) ?: [];
+        $out = [];
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '') continue;
+            $len = mb_strlen($line);
+            if ($len <= $keep + 2) {
+                $out[] = mb_substr($line, 0, 1) . str_repeat($dot, max(1, $len - 1));
+            } else {
+                $out[] = mb_substr($line, 0, $keep) . str_repeat($dot, min(10, $len - $keep));
+            }
+        }
+        return implode(" \u{00B7} ", array_slice($out, 0, 2));
+    }
+}
+
+if (!function_exists('ark_trx_status')) {
+    /** Pasangan label status pembayaran dan proses untuk halaman cek pesanan. */
+    function ark_trx_status($status, $supplier = '') {
+        $status = strtoupper(trim((string)$status));
+        $s = strtolower(trim((string)$supplier));
+        $pay = [
+            'WAITING' => ['Menunggu pembayaran', 'warn'],
+            'PAID' => ['Sudah dibayar', 'ok'],
+            'PROCESSING' => ['Diproses', 'ok'],
+            'COMPLETED' => ['Selesai', 'ok'],
+            'FAILED' => ['Gagal / refund', 'bad'],
+        ][$status] ?? ['Status tidak dikenal', 'warn'];
+
+        $proc = 'Menunggu pembayaran';
+        $tone = 'warn';
+        if (in_array($s, ['sukses', 'success', 'completed'], true)) { $proc = 'Pesanan selesai'; $tone = 'ok'; }
+        elseif (in_array($s, ['gagal', 'failed', 'cancel', 'canceled', 'cancelled'], true)) { $proc = 'Pesanan gagal'; $tone = 'bad'; }
+        elseif ($status === 'FAILED') { $proc = 'Pesanan gagal'; $tone = 'bad'; }
+        elseif ($status === 'COMPLETED') { $proc = 'Pesanan selesai'; $tone = 'ok'; }
+        elseif (in_array($status, ['PAID', 'PROCESSING'], true)) { $proc = 'Sedang diproses'; $tone = 'ok'; }
+        return ['pay' => $pay[0], 'pay_tone' => $pay[1], 'process' => $proc, 'process_tone' => $tone];
+    }
+}
+
 if (!function_exists('ark_admin_wa')) {
     function ark_admin_wa() {
         return ark_wa_digits(ark_setting('nomor_admin', ''));

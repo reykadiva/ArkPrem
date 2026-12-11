@@ -347,6 +347,16 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 </div>
 
                 <div class="form-row">
+                    <label class="field-label" for="wa">Nomor WhatsApp</label>
+                    <div class="wa-input">
+                        <span class="wa-prefix">+62</span>
+                        <input id="wa" name="wa" class="field" type="tel" required inputmode="numeric"
+                               maxlength="16" autocomplete="tel" placeholder="81234567890">
+                    </div>
+                    <p class="field-help">Masukkan nomor tanpa angka 0 atau 62 di awal (contoh: 81234567890)</p>
+                </div>
+
+                <div class="form-row">
                     <div class="total">
                         <div>
                             <p>Total bayar</p>
@@ -599,6 +609,39 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 }
                 watch(idEl);
                 watch(zoneEl);
+
+                // Nomor WhatsApp: bersihkan awalan 0/62 dan simpan untuk order berikutnya.
+                var waEl = document.getElementById('wa');
+                if (waEl) {
+                    var waDigits = function (v) {
+                        var d = String(v || '').replace(/\D+/g, '');
+                        while (d.indexOf('62') === 0) d = d.slice(2);
+                        while (d.charAt(0) === '0') d = d.slice(1);
+                        return d;
+                    };
+                    try {
+                        var saved = window.localStorage.getItem('arkprem.wa');
+                        if (saved && waEl.value === '') waEl.value = waDigits(saved);
+                    } catch (e) {}
+                    waEl.addEventListener('input', function () {
+                        var d = waDigits(waEl.value);
+                        if (waEl.value !== d) waEl.value = d;
+                        waEl.setAttribute('aria-invalid', d.length >= 8 && d.length <= 14 ? 'false' : 'true');
+                    });
+                    waEl.addEventListener('paste', function () {
+                        window.setTimeout(function () { waEl.value = waDigits(waEl.value); }, 0);
+                    });
+                    form.addEventListener('submit', function (ev) {
+                        var d = waDigits(waEl.value);
+                        waEl.value = d;
+                        try { window.localStorage.setItem('arkprem.wa', d); } catch (e) {}
+                        if (d.length < 8 || d.length > 14) {
+                            ev.preventDefault();
+                            waEl.setAttribute('aria-invalid', 'true');
+                            waEl.focus();
+                        }
+                    });
+                }
 
                 form.addEventListener('submit', function (ev) {
                     trimBoth(idEl);

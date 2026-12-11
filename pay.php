@@ -857,5 +857,19 @@ if($status == 'WAITING') {
             });
         }
     </script>
+<script>
+(function () {
+    try {
+        var trx = <?= json_encode((string)$trx) ?>;
+        var wa = <?= json_encode((string)($d['target_wa'] ?? '')) ?>;
+        var key = 'arkprem.orders';
+        var list = JSON.parse(window.localStorage.getItem(key) || '[]');
+        if (!Array.isArray(list)) list = [];
+        list = list.filter(function (x) { return x && x.trx !== trx; });
+        list.unshift({ trx: trx, wa: wa, at: Date.now() });
+        window.localStorage.setItem(key, JSON.stringify(list.slice(0, 20)));
+    } catch (e) {}
+})();
+</script>
 </body>
 </html>

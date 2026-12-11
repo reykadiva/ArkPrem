@@ -13,6 +13,7 @@
  */
 require 'config.php';
 require 'core.php';
+require __DIR__ . '/includes/arbakti/init.php';
 
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login ketat)
@@ -138,6 +139,41 @@ foreach ($shelf_games as $g) {
 
 // Satu putaran jalur: jumlah kartu x (175 + 16) px, sekitar 62 px per detik.
 $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
+
+// ============================================================
+// INDEKS PENCARIAN CEPAT
+// Gabungan katalog Top Up, Sosmed, Akun Premium, dan Bot WA.
+// ============================================================
+$search_items = [];
+$seen = [];
+
+$add = function ($label, $cat, $href, $icon = '') use (&$search_items, &$seen) {
+    $label = trim((string)$label);
+    if ($label === '') return;
+    $key = mb_strtolower($label) . '|' . $cat;
+    if (isset($seen[$key])) return;
+    $seen[$key] = true;
+    $search_items[] = ['l' => $label, 'c' => $cat, 'h' => $href, 'i' => $icon];
+};
+
+foreach ($shelf_games as $g) {
+    $file = 'assets/games/' . $g[2] . '.webp';
+    $add($g[1], 'Top Up Game', 'topup.php?brand=' . urlencode($g[0]), is_file(__DIR__ . '/' . $file) ? $file : '');
+}
+foreach (arb_sosmed_platform_list() as $canon => $info) {
+    $asset = arb_sosmed_asset($canon);
+    $add($canon, 'Sosmed Booster', 'sosmed.php?p=' . urlencode($canon), $asset);
+}
+if ($conn) {
+    $q_prem = mysqli_query($conn, "SELECT name FROM services WHERE order_type='automatic' AND name<>'' ORDER BY id ASC LIMIT 80");
+    if ($q_prem) while ($r = mysqli_fetch_assoc($q_prem)) {
+        $add((string)$r['name'], 'Akun Premium', 'appspremium.php');
+    }
+}
+foreach (ark_manual_catalog() as $mp) {
+    $add((string)($mp['name'] ?? ''), 'Bot WA', 'botwa.php');
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -160,6 +196,47 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="assets/css/app.css" rel="stylesheet">
+    <style>
+    /* pencarian navbar */
+    .nav-search { position: relative; flex: 1 1 auto; max-width: 420px; margin: 0 16px; }
+    .ns-box { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px;
+        border-radius: 10px; border: 1px solid var(--border); background: var(--raise); color: var(--text-3); }
+    .ns-box:focus-within { border-color: var(--accent-line); color: var(--text-2); }
+    .ns-box input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; outline: none; background: transparent;
+        color: var(--text); font-family: inherit; font-size: 12.5px; }
+    .ns-box input::placeholder { color: #7C7F88; }
+    .ns-list { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 60;
+        max-height: 340px; overflow-y: auto; padding: 6px;
+        border-radius: 12px; border: 1px solid var(--border-strong); background: #16171A;
+        box-shadow: 0 24px 44px -24px rgba(0, 0, 0, .95); }
+    .ns-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+        color: var(--text); cursor: pointer; }
+    .ns-row[aria-selected="true"], .ns-row:hover { background: rgba(14, 149, 148, .12); }
+    .ns-art { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 6px; overflow: hidden;
+        display: grid; place-items: center; background: var(--panel); border: 1px solid var(--border);
+        font-size: 11px; font-weight: 800; color: var(--text-2); }
+    .ns-art img { width: 100%; height: 100%; object-fit: cover; }
+    .ns-label { flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 700;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ns-cat { flex: 0 0 auto; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+        color: var(--text-3); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+    .ns-empty { padding: 12px 10px; font-size: 12px; color: var(--text-3); }
+    .top-buyer { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+    .top-buyer .btn { min-height: 38px; padding: 0 12px; font-size: 12px; }
+    @media (max-width: 900px) {
+        .nav-search { display: none; }
+        .top-buyer .btn span { display: none; }
+    }
+    /* edge fade panggung sorotan */
+    .hero-slider::before, .hero-slider::after {
+        content: ""; position: absolute; top: 0; bottom: 0; width: 96px; z-index: 6; pointer-events: none;
+    }
+    .hero-slider::before { left: 0; background: linear-gradient(90deg, #121212 12%, rgba(18, 18, 18, 0)); }
+    .hero-slider::after { right: 0; background: linear-gradient(270deg, #121212 12%, rgba(18, 18, 18, 0)); }
+    @media (max-width: 767px) {
+        .hero-slider::before, .hero-slider::after { width: 44px; }
+    }
+    </style>
 </head>
 <body>
 
@@ -168,6 +245,16 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
         <a class="brand" href="index.php" aria-label="<?= htmlspecialchars($web_name) ?>">
             <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
         </a>
+
+        <div class="nav-search" id="navSearch">
+            <div class="ns-box">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+                <input id="navQ" type="search" role="combobox" aria-expanded="false" aria-controls="nsList" aria-autocomplete="list"
+                       autocomplete="off" placeholder="Cari game atau layanan..." aria-label="Cari game atau layanan">
+            </div>
+            <div class="ns-list" id="nsList" role="listbox" aria-label="Saran pencarian" hidden></div>
+        </div>
+
         <?php if ($is_reseller): ?>
         <div class="top-actions">
             <?= ark_head_badge('css', $current_reseller) ?>
@@ -178,16 +265,128 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
             </a>
         </div>
         <?php else: ?>
-        <a href="login.php" class="btn btn-cta btn-sm">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
-            Login Reseller
-        </a>
+        <div class="top-buyer">
+            <a href="cek_pesanan.php" class="btn btn-ghost btn-sm">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l2 2 4-4"/><path d="M4 5h16v14H4z"/></svg>
+                Cek Pesanan
+            </a>
+            <a href="login.php" class="btn btn-cta btn-sm">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
+                Login Reseller
+            </a>
+        </div>
         <?php endif; ?>
     </div>
 </header>
 
 <main class="wrap page">
     <h1 class="sr-only">ArkPrem</h1>
+
+    <script>
+    (function () {
+        var items = <?= json_encode($search_items, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+        var wrap = document.getElementById('navSearch');
+        var input = document.getElementById('navQ');
+        var list = document.getElementById('nsList');
+        if (!wrap || !input || !list || !items || !items.length) return;
+        var active = -1;
+        var current = [];
+        var MAX = 8;
+
+        function close() {
+            list.hidden = true;
+            input.setAttribute('aria-expanded', 'false');
+            active = -1;
+        }
+
+        function score(label, q) {
+            var l = label.toLowerCase();
+            if (l === q) return 0;
+            if (l.indexOf(q) === 0) return 1;
+            var words = l.split(/\s+/);
+            for (var i = 0; i < words.length; i++) if (words[i].indexOf(q) === 0) return 2;
+            return l.indexOf(q) !== -1 ? 3 : -1;
+        }
+
+        function render(q) {
+            var ql = q.trim().toLowerCase();
+            if (!ql) { close(); return; }
+            var hits = [];
+            items.forEach(function (it, idx) {
+                var s = score(it.l, ql);
+                if (s >= 0) hits.push({ it: it, s: s, i: idx });
+            });
+            hits.sort(function (a, b) { return a.s - b.s || a.i - b.i; });
+            current = hits.slice(0, MAX).map(function (h) { return h.it; });
+            list.replaceChildren();
+            if (!current.length) {
+                var p = document.createElement('p');
+                p.className = 'ns-empty';
+                p.textContent = 'Tidak ada hasil untuk "' + q.trim() + '".';
+                list.appendChild(p);
+            } else {
+                current.forEach(function (it, i) {
+                    var a = document.createElement('a');
+                    a.className = 'ns-row';
+                    a.href = it.h;
+                    a.setAttribute('role', 'option');
+                    a.setAttribute('aria-selected', 'false');
+                    a.dataset.i = i;
+                    var art = document.createElement('span');
+                    art.className = 'ns-art';
+                    if (it.i) {
+                        var img = document.createElement('img');
+                        img.src = it.i; img.alt = ''; img.loading = 'lazy';
+                        art.appendChild(img);
+                    } else {
+                        art.textContent = it.l.charAt(0).toUpperCase();
+                    }
+                    var label = document.createElement('span');
+                    label.className = 'ns-label';
+                    label.textContent = it.l;
+                    var cat = document.createElement('span');
+                    cat.className = 'ns-cat';
+                    cat.textContent = it.c;
+                    a.appendChild(art); a.appendChild(label); a.appendChild(cat);
+                    a.addEventListener('mouseenter', function () { setActive(i); });
+                    list.appendChild(a);
+                });
+            }
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+            active = -1;
+        }
+
+        function setActive(i) {
+            active = i;
+            Array.prototype.forEach.call(list.querySelectorAll('.ns-row'), function (row, idx) {
+                row.setAttribute('aria-selected', idx === i ? 'true' : 'false');
+            });
+        }
+
+        function open() {
+            var row = list.querySelector('.ns-row[aria-selected="true"]');
+            if (row) { window.location.href = row.getAttribute('href'); return; }
+            if (current.length) window.location.href = current[0].h;
+        }
+
+        input.addEventListener('input', function () { render(input.value); });
+        input.addEventListener('focus', function () { if (input.value.trim()) render(input.value); });
+        input.addEventListener('keydown', function (e) {
+            var rows = list.querySelectorAll('.ns-row');
+            if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); setActive((active + 1) % rows.length); }
+            else if (e.key === 'ArrowUp' && rows.length) { e.preventDefault(); setActive((active - 1 + rows.length) % rows.length); }
+            else if (e.key === 'Enter') { e.preventDefault(); open(); }
+            else if (e.key === 'Escape') { close(); }
+        });
+        document.addEventListener('click', function (e) {
+            if (!wrap.contains(e.target)) close();
+        });
+        document.addEventListener('focusin', function (e) {
+            if (!wrap.contains(e.target)) close();
+        });
+    })();
+    </script>
 
     <?php if (!empty($slides)): ?>
     <section class="hero-slider" aria-roledescription="carousel" aria-label="Sorotan ArkPrem">

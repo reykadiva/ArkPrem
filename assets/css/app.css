@@ -743,3 +743,14 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 @media (max-width: 767px) {
   .rule-divider { margin: 32px auto 32px; gap: 10px; }
 }
+
+/* ---------- kolom WhatsApp dengan prefix tetap +62 ---------- */
+.wa-input { position: relative; display: flex; align-items: center; }
+.wa-prefix {
+  position: absolute; left: 1px; top: 1px; bottom: 1px; width: 46px;
+  display: flex; align-items: center; justify-content: center;
+  border-right: 1px solid var(--border); border-radius: var(--r-sm) 0 0 var(--r-sm);
+  background: var(--raise); color: var(--text-2);
+  font-size: 13px; font-weight: 800; letter-spacing: .02em; pointer-events: none;
+}
+.wa-input .field { padding-left: 58px; }

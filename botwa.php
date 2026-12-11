@@ -241,6 +241,16 @@ foreach (ark_manual_catalog() as $mp) {
     </header>
 
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        <div class="mb-5 rounded-2xl border border-darkSlate-border bg-darkSlate-card p-4 sm:p-5">
+            <label for="wa" class="block text-xs font-bold text-white mb-2">Nomor WhatsApp</label>
+            <div class="relative max-w-sm">
+                <span class="absolute left-1 top-1 bottom-1 w-12 flex items-center justify-center rounded-l-xl bg-[#202126] border-r border-[#323236] text-xs font-extrabold text-[#B4B6BD] select-none">+62</span>
+                <input id="wa" name="wa" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel"
+                       placeholder="81234567890"
+                       class="w-full h-11 rounded-xl bg-[#191A1D] border border-[#323236] pl-16 pr-3 text-sm font-medium text-white placeholder-[#7C7F88] focus:outline-none focus:border-[#0E9594]">
+            </div>
+            <p class="text-[11px] text-[#A1A1AA] mt-2">Masukkan nomor tanpa angka 0 atau 62 di awal (contoh: 81234567890)</p>
+        </div>
         <div class="max-w-3xl mb-8">
             <p class="text-[11px] font-bold text-[#9A9AA3] mb-2">
                 <a href="index.php" class="hover:text-white transition-colors">Layanan</a>
@@ -326,7 +336,47 @@ foreach (ark_manual_catalog() as $mp) {
             <?php endif; ?>
         </div>
         <?php endif; ?>
-    </main>
+        <script>
+    (function () {
+        var wa = document.getElementById('wa');
+        if (!wa) return;
+        var digits = function (v) {
+            var d = String(v || '').replace(/\D+/g, '');
+            while (d.indexOf('62') === 0) d = d.slice(2);
+            while (d.charAt(0) === '0') d = d.slice(1);
+            return d;
+        };
+        try {
+            var saved = window.localStorage.getItem('arkprem.wa');
+            if (saved) wa.value = digits(saved);
+        } catch (e) {}
+        wa.addEventListener('input', function () {
+            var d = digits(wa.value);
+            if (wa.value !== d) wa.value = d;
+        });
+        wa.addEventListener('paste', function () { window.setTimeout(function () { wa.value = digits(wa.value); }, 0); });
+
+        // Nomor ikut dilampirkan ke pesan WhatsApp saat tombol Order ditekan.
+        document.addEventListener('click', function (ev) {
+            var link = ev.target.closest ? ev.target.closest('.bp-order') : null;
+            if (!link || !link.getAttribute('href')) return;
+            var d = digits(wa.value);
+            if (d.length < 8 || d.length > 14) {
+                ev.preventDefault();
+                wa.focus();
+                wa.classList.add('border-red-400');
+                return;
+            }
+            try { window.localStorage.setItem('arkprem.wa', d); } catch (e) {}
+            var url = new URL(link.href);
+            var text = url.searchParams.get('text') || '';
+            text += '\nNomor WhatsApp: +62' + d;
+            url.searchParams.set('text', text);
+            link.href = url.toString();
+        }, true);
+    })();
+    </script>
+</main>
 
     <footer class="bg-darkSlate-card border-t border-darkSlate-border mt-auto">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

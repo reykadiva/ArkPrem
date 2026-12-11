@@ -23,6 +23,7 @@ if (!arb_ready()) {
 $productId = (int)($_POST['product_id'] ?? $_POST['service_id'] ?? 0);
 $target = trim((string)($_POST['target'] ?? ''));
 $comments = str_replace("\r\n", "\n", trim((string)($_POST['comments'] ?? '')));
+$wa = ark_wa_normalize((string)($_POST['wa'] ?? ''));
 $qty = (int)($_POST['qty'] ?? 0);
 
 if ($productId <= 0) {
@@ -34,6 +35,11 @@ $back = 'sosmed.php?service=' . $productId;
 $product = arb_sosmed_pick($productId);
 if (!$product) {
     header('Location: sosmed.php?err=' . urlencode('Layanan tidak tersedia lagi. Muat ulang halaman.'));
+    exit;
+}
+
+if ($wa === '') {
+    header('Location: ' . $back . '&err=' . urlencode('Nomor WhatsApp wajib diisi dengan benar, contoh 81234567890.'));
     exit;
 }
 
@@ -103,7 +109,7 @@ $vals = [
     $trx,
     '0',
     (string)$qty,
-    '',
+    mysqli_real_escape_string($conn, $wa),
     (string)$price,
     'WAITING',
     mysqli_real_escape_string($conn, $productName),

@@ -650,8 +650,9 @@ uasort($library, function($a, $b) {
                                 </label>
                                 <div class="relative">
                                     <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 dark:text-gray-500 select-none">+62</span>
-                                    <input type="number" name="wa" required placeholder="8123456789" 
+                                    <input type="tel" name="wa" id="waInput" required inputmode="numeric" maxlength="16" autocomplete="tel" placeholder="81234567890"
                                            class="w-full h-11 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-12 pr-3.5 text-xs sm:text-sm font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
+                                    <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] mt-1.5 leading-relaxed">Masukkan nomor tanpa angka 0 atau 62 di awal (contoh: 81234567890)</p>
                                 </div>
                             </div>
 
@@ -1598,6 +1599,33 @@ uasort($library, function($a, $b) {
                 });
             });
         });
+    </script>
+    <script>
+    (function () {
+        var wa = document.getElementById('waInput');
+        if (!wa) return;
+        var digits = function (v) {
+            var d = String(v || '').replace(/\D+/g, '');
+            while (d.indexOf('62') === 0) d = d.slice(2);
+            while (d.charAt(0) === '0') d = d.slice(1);
+            return d;
+        };
+        try {
+            var saved = window.localStorage.getItem('arkprem.wa');
+            if (saved) wa.value = digits(saved);
+        } catch (e) {}
+        wa.addEventListener('input', function () {
+            var d = digits(wa.value);
+            if (wa.value !== d) wa.value = d;
+        });
+        wa.addEventListener('paste', function () { window.setTimeout(function () { wa.value = digits(wa.value); }, 0); });
+        var form = document.getElementById('buyForm');
+        if (form) form.addEventListener('submit', function () {
+            var d = digits(wa.value);
+            wa.value = d;
+            try { window.localStorage.setItem('arkprem.wa', d); } catch (e) {}
+        });
+    })();
     </script>
 </body>
 </html>
