@@ -234,7 +234,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
         $zoneValue = (string)($_GET['zone'] ?? '');
         $targetHelp = $idCheck
             ? ($needZone ? 'Nama akun dicek otomatis begitu ID dan Zone terisi.' : 'Nama akun dicek otomatis begitu ID terisi.')
-            : ($needZone ? 'Tulis ID lalu Zone, contoh 12345678 1234.' : 'Masukkan ID game sesuai petunjuk produk. Salah ID bukan tanggung jawab toko.');
+            : 'Game ini tidak mendukung cek nickname otomatis. Pastikan User ID sudah benar sebelum membayar.';
     ?>
     <nav class="crumb" aria-label="Breadcrumb">
         <a href="index.php">Layanan</a><em>/</em>
@@ -262,7 +262,8 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <?php endif; ?>
 
             <form method="post" action="topup-order.php" id="orderForm"
-                  data-sku="<?= htmlspecialchars((string)$detail['ext_id']) ?>"<?= $idCheck ? ' data-idcheck="1"' : '' ?>>
+                  data-sku="<?= htmlspecialchars((string)$detail['ext_id']) ?>"
+                  data-brand="<?= htmlspecialchars((string)$brand) ?>"<?= $idCheck ? ' data-idcheck="1"' : '' ?>>
                 <input type="hidden" name="sku" value="<?= htmlspecialchars($detail['ext_id']) ?>">
                 <input type="hidden" name="brand" value="<?= htmlspecialchars($brand) ?>">
                 <input type="hidden" name="region" value="<?= htmlspecialchars($region) ?>">
@@ -270,6 +271,15 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 <?php if (!empty($_GET['err'])): ?>
                 <p class="alert" style="margin:0 0 16px"><?= htmlspecialchars((string)$_GET['err']) ?></p>
                 <?php endif; ?>
+
+                <div class="form-head">
+                    <p class="form-head-title">Data akun</p>
+                    <?php if ($idCheck): ?>
+                    <span class="form-badge form-badge-auto">Auto-Cek Nickname</span>
+                    <?php else: ?>
+                    <span class="form-badge form-badge-manual">Input Manual</span>
+                    <?php endif; ?>
+                </div>
 
                 <div class="form-row">
                     <?php if ($needZone): ?>
@@ -305,6 +315,11 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     <p class="field-help"><?= htmlspecialchars($targetHelp) ?></p>
                 </div>
 
+                <div class="id-memo" id="idMemo" hidden>
+                    <span class="id-memo-label">Terakhir:</span>
+                    <div class="id-memo-list" id="idMemoList"></div>
+                </div>
+
                 <div class="form-row">
                     <div class="total">
                         <div>
@@ -324,6 +339,13 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                         </div>
                     </div>
                 </div>
+
+                <?php if (!$idCheck): ?>
+                <p class="warn-line">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4.5 21 19.5H3z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>
+                    <span>Pastikan ID Tujuan sudah benar. Pesanan yang sudah diproses tidak dapat di-refund.</span>
+                </p>
+                <?php endif; ?>
 
                 <button type="submit" class="btn btn-primary" id="payBtn">Lanjut ke pembayaran</button>
             </form>
@@ -466,6 +488,87 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             })();
             </script>
             <?php endif; ?>
+
+            <script>
+            (function () {
+                var form = document.getElementById('orderForm');
+                if (!form) return;
+                var idEl = document.getElementById('target');
+                var zoneEl = document.getElementById('zone');
+                var btn = document.getElementById('payBtn');
+                var memo = document.getElementById('idMemo');
+                var memoList = document.getElementById('idMemoList');
+                if (!idEl || !btn) return;
+                var auto = form.getAttribute('data-idcheck') === '1';
+                var key = 'arkprem.id.' + (form.getAttribute('data-brand') || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+                // Game tanpa cek otomatis: tombol cukup menunggu ID terisi.
+                function gateManual() {
+                    btn.disabled = idEl.value.trim() === '' || (zoneEl && zoneEl.value.trim() === '');
+                }
+                if (!auto) {
+                    gateManual();
+                    idEl.addEventListener('input', gateManual);
+                    if (zoneEl) zoneEl.addEventListener('input', gateManual);
+                }
+
+                function read() {
+                    try {
+                        var raw = JSON.parse(window.localStorage.getItem(key) || '[]');
+                        return Array.isArray(raw) ? raw : [];
+                    } catch (e) { return []; }
+                }
+
+                function write(list) {
+                    try { window.localStorage.setItem(key, JSON.stringify(list.slice(0, 3))); } catch (e) {}
+                }
+
+                function remember() {
+                    var id = idEl.value.trim();
+                    if (id === '') return;
+                    var zone = zoneEl ? zoneEl.value.trim() : '';
+                    var list = read().filter(function (r) {
+                        return r && (String(r.id) !== id || String(r.zone || '') !== zone);
+                    });
+                    list.unshift({ id: id, zone: zone });
+                    write(list);
+                }
+
+                function fill(row) {
+                    idEl.value = String(row.id || '');
+                    if (zoneEl) zoneEl.value = String(row.zone || '');
+                    idEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    if (zoneEl) zoneEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    idEl.focus();
+                }
+
+                function render() {
+                    if (!memo || !memoList) return;
+                    var list = read();
+                    memoList.replaceChildren();
+                    if (!list.length) { memo.hidden = true; return; }
+                    list.forEach(function (row) {
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'id-memo-chip';
+                        var label = String(row.id || '');
+                        if (row.zone) label += ' / ' + row.zone;
+                        b.textContent = label;
+                        b.setAttribute('aria-label', 'Isi ulang ID ' + label);
+                        b.addEventListener('click', function () { fill(row); });
+                        memoList.appendChild(b);
+                    });
+                    memo.hidden = false;
+                }
+
+                form.addEventListener('submit', function (ev) {
+                    if (ev.defaultPrevented) return;
+                    remember();
+                });
+
+                render();
+            })();
+            </script>
         </section>
 
         <aside class="detail-side">

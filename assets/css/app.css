@@ -171,6 +171,32 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .btn:disabled, .btn:disabled:hover { opacity: .5; cursor: not-allowed; }
 .btn-primary:disabled, .btn-primary:disabled:hover { background: var(--accent); }
 
+/* kepala form data akun: badge menandai game ini punya cek nickname atau tidak */
+.form-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.form-head-title { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+.form-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid; font-size: 10.5px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+.form-badge-auto { background: var(--accent-soft); border-color: rgba(14, 149, 148, .34); color: var(--accent-text); }
+.form-badge-manual { background: rgba(148, 163, 184, .12); border-color: rgba(148, 163, 184, .26); color: #CBD5E1; }
+
+/* riwayat ID terakhir untuk mengisi ulang tanpa salah ketik */
+.id-memo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
+.id-memo[hidden] { display: none; }
+.id-memo-label { font-size: 11px; font-weight: 700; color: var(--text-3); }
+.id-memo-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.id-memo-chip {
+  height: 26px; max-width: 160px; padding: 0 10px; overflow: hidden;
+  border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--raise); color: var(--text-2);
+  font-family: inherit; font-size: 11.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer; transition: border-color var(--t-fast), color var(--t-fast);
+}
+.id-memo-chip:hover { border-color: var(--accent-line); color: var(--text); }
+
+/* peringatan ID manual, diletakkan tepat di atas tombol bayar */
+.warn-line { display: flex; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid rgba(245, 158, 11, .26); background: rgba(245, 158, 11, .08); }
+.warn-line svg { flex: 0 0 auto; width: 14px; height: 14px; margin-top: 1px; color: #FCD34D; }
+.warn-line span { font-size: 11.5px; font-weight: 700; line-height: 1.45; color: #FDE68A; }
+
 /* ---------- hero layanan: satu scene besar ---------- */
 .svc {
   position: relative; overflow: hidden; display: flex; align-items: center;
