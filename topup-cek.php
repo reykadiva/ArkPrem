@@ -32,8 +32,9 @@ function idcek_reply(array $body, $code = 200) {
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     idcek_reply(['state' => 'error', 'message' => 'Metode tidak didukung.'], 405);
 }
-// Tiap cek memanggil API Arbakti, jadi dibatasi per IP.
-if (!ark_rl_hit('topup-cek', 40, 60)) {
+// Tiap cek memanggil API Arbakti yang dibatasi 10 kali per menit, jadi satu IP
+// dijaga di bawah itu. Hasil yang sudah pasti juga disimpan di arbakti_cache.
+if (!ark_rl_hit('topup-cek', 20, 60)) {
     idcek_reply(['state' => 'error', 'message' => 'Terlalu banyak pengecekan. Tunggu sebentar.'], 429);
 }
 

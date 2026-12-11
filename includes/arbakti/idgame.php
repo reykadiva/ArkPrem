@@ -371,6 +371,19 @@ if (!function_exists('arb_idgame_check')) {
         }
         if (!$hasZone) $zone = '';
 
+        // Arbakti membatasi cek ID 10 kali per menit per kunci, sedangkan form
+        // memanggil cek saat pembeli mengetik. Hasil yang sudah pasti disimpan
+        // supaya kiriman berikutnya tidak menyentuh API lagi.
+        $ckey = 'idchk_' . md5($slug . '|' . $id . '|' . $zone);
+        $hit = arb_cache_get($ckey);
+        if (is_array($hit) && array_key_exists('valid', $hit)) {
+            $out['ok'] = true;
+            $out['valid'] = (bool)$hit['valid'];
+            $out['name'] = (string)($hit['name'] ?? '');
+            $out['error'] = (string)($hit['error'] ?? '');
+            return $out;
+        }
+
         $query = ['id' => $id];
         if ($zone !== '') $query['zone'] = $zone;
         $r = arb_get('/api/v1/game/' . rawurlencode($slug), $query);
@@ -387,12 +400,31 @@ if (!function_exists('arb_idgame_check')) {
                 $out['ok'] = true;
                 $out['valid'] = false;
                 $out['error'] = arb_idgame_message($msg);
+                arb_idgame_remember($ckey, $out, 900);
                 return $out;
             }
             $out['error'] = $msg !== '' ? $msg : 'Validasi ID gagal.';
             return $out;
         }
-        return arb_idgame_read($r['data'], $out);
+        $res = arb_idgame_read($r['data'], $out);
+        if (!empty($res['ok'])) arb_idgame_remember($ckey, $res, 21600);
+        return $res;
+    }
+}
+
+if (!function_exists('arb_idgame_remember')) {
+    /** Simpan hasil cek yang sudah pasti, sekaligus buang sisa yang kedaluwarsa. */
+    function arb_idgame_remember($key, array $res, $ttl = 21600) {
+        global $conn;
+        if (!$conn) return;
+        arb_cache_set($key, [
+            'valid' => !empty($res['valid']),
+            'name' => (string)($res['name'] ?? ''),
+            'error' => (string)($res['error'] ?? ''),
+        ], $ttl);
+        if (mt_rand(1, 40) === 1) {
+            mysqli_query($conn, "DELETE FROM arbakti_cache WHERE cache_key LIKE 'idchk_%' AND expires_at < NOW() LIMIT 200");
+        }
     }
 }
 
