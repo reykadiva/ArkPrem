@@ -433,7 +433,8 @@ if (!function_exists('arb_idgame_id_error')) {
     function arb_idgame_id_error($msg) {
         $msg = trim((string)$msg);
         if ($msg === '') return true;
-        $low = strtolower($msg);
+        // Arbakti kadang mengirim kode bertanda hubung, mis. "user-not-found".
+        $low = str_replace(['-', '_'], ' ', strtolower($msg));
         foreach ([
             'invalid user', 'user account', 'not recognized', 'not found', 'not exist',
             'does not exist', 'unknown', 'salah', 'tidak ditemukan', 'tidak ada',
@@ -450,7 +451,7 @@ if (!function_exists('arb_idgame_message')) {
     /** Ganti pesan generik atau berbahasa Inggris dari Arbakti dengan kalimat yang jelas. */
     function arb_idgame_message($msg) {
         $msg = trim((string)$msg);
-        $low = strtolower($msg);
+        $low = str_replace(['-', '_'], ' ', strtolower($msg));
         foreach (['invalid user', 'not recognized', 'not found', 'unknown user', 'unknown', 'user not exist', 'could not find', 'not find', 'no user', 'not available user', 'user not available', 'player not found', 'no such user'] as $needle) {
             if ($low !== '' && strpos($low, $needle) !== false) {
                 return 'ID atau Zone tidak dikenali server game. Periksa lagi sebelum membayar.';

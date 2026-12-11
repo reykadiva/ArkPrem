@@ -342,7 +342,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 
                 var DEBOUNCE = 700;
                 var sku = form.getAttribute('data-sku') || '';
-                var timer = 0, ctrl = null, seq = 0;
+                var timer = 0, ctrl = null, seq = 0, guardId = 0;
                 var done = { key: '', state: '', text: '' };
 
                 function pair() {
@@ -367,6 +367,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     seq++;
                     if (ctrl) { ctrl.abort(); ctrl = null; }
                     clearTimeout(timer);
+                    clearTimeout(guardId);
                     done = { key: '', state: '', text: '' };
                     paint('idle', '', false);
                 }
@@ -387,12 +388,21 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     ctrl = new AbortController();
                     paint('loading', 'Mengecek ID akun...', false);
 
+                    // Cek yang menggantung tidak boleh mengunci tombol selamanya.
+                    var timed = false;
+                    window.clearTimeout(guardId);
+                    guardId = window.setTimeout(function () {
+                        timed = true;
+                        try { ctrl.abort(); } catch (e) {}
+                    }, 12000);
+
                     var body = new URLSearchParams();
                     body.set('sku', sku);
                     body.set('target', p.id);
                     if (p.zone !== '') body.set('zone', p.zone);
 
                     function settle(state, message, allowSubmit) {
+                        window.clearTimeout(guardId);
                         done = { key: key, state: state, text: message };
                         paint(state, message, allowSubmit);
                     }
@@ -417,8 +427,11 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                             settle('skip', j.state === 'error' ? (j.message || '') : '', true);
                         }
                     }).catch(function (err) {
-                        if (my !== seq || (err && err.name === 'AbortError')) return;
-                        settle('skip', 'Pengecekan otomatis gagal tersambung.', true);
+                        if (my !== seq) return;
+                        if (err && err.name === 'AbortError' && !timed) return;
+                        settle('skip', timed
+                            ? 'Pengecekan terlalu lama. Tombol tetap bisa dipakai.'
+                            : 'Pengecekan otomatis gagal tersambung.', true);
                     });
                 }
 
