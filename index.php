@@ -334,12 +334,13 @@ foreach (ark_manual_catalog() as $mp) {
                     a.dataset.i = i;
                     var art = document.createElement('span');
                     art.className = 'ns-art';
+                    art.textContent = it.l.charAt(0).toUpperCase();
                     if (it.i) {
                         var img = document.createElement('img');
-                        img.src = it.i; img.alt = ''; img.loading = 'lazy';
-                        art.appendChild(img);
-                    } else {
-                        art.textContent = it.l.charAt(0).toUpperCase();
+                        img.alt = '';
+                        img.addEventListener('load', function () { art.textContent = ''; art.appendChild(img); });
+                        img.addEventListener('error', function () { img.remove(); });
+                        img.src = it.i;
                     }
                     var label = document.createElement('span');
                     label.className = 'ns-label';
