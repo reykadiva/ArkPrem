@@ -44,9 +44,8 @@ if (mb_strlen($target) < 3 || mb_strlen($target) > 900) {
 
 // Layanan followers, likes, views, dan sejenisnya meminta username tanpa @.
 // Tanda @ di awal cukup sering ikut tertempel, jadi dilepas di sini.
-$svcName = mb_strtolower((string)$product['name']);
-$plainName = preg_replace('/[^a-z0-9]+/u', ' ', $svcName);
-$isProfile = (bool)preg_match('/follower|subscriber|member|join group|friend|whatsapp|wa /', ' ' . $plainName . ' ');
+$kind = arb_sosmed_target_kind((string)$product['name']);
+$isProfile = $kind === 'username';
 if ($isProfile) {
     $parts = preg_split('/[\r\n]+/', $target) ?: [$target];
     $parts = array_map(static function ($line) {
@@ -67,8 +66,7 @@ if ($max > 0 && $qty > $max) {
     header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode('Jumlah maksimal ' . $max . ' unit.'));
     exit;
 }
-$svcLower = mb_strtolower((string)$product['name']);
-$isCommentSvc = str_contains($svcLower, 'komentar') || str_contains($svcLower, 'comment');
+$isCommentSvc = $kind === 'comments';
 if ($isCommentSvc) {
     $lines = array_values(array_filter(array_map('trim', explode("\n", $comments)), static fn ($l) => $l !== ''));
     if (empty($lines)) {

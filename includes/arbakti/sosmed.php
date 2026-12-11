@@ -31,6 +31,10 @@ if (!function_exists('arb_sosmed_services')) {
             if ($platform === '') $platform = trim((string)($row['platform'] ?? ''));
             if ($platform === '') $platform = trim((string)($row['category'] ?? ''));
             if ($platform === '') $platform = arb_sosmed_platform($name);
+            $serverRaw = $row['server'] ?? $row['server_name'] ?? $row['service_server'] ?? '';
+            $serverLabel = arb_sosmed_server_label($serverRaw);
+            $category = trim((string)($row['category_name'] ?? $row['service_category'] ?? ''));
+            if ($category === '') $category = arb_sosmed_category($name);
             $items[] = [
                 'id' => $id,
                 'name' => $name,
@@ -38,13 +42,62 @@ if (!function_exists('arb_sosmed_services')) {
                 'min' => (int)($row['min'] ?? $row['min_order'] ?? 1),
                 'max' => (int)($row['max'] ?? $row['max_order'] ?? 0),
                 'platform' => $platform,
-                'server' => (int)($row['server'] ?? 0),
+                'server' => $serverLabel,
+                'category' => $category,
                 'type' => (string)($row['type'] ?? ''),
                 'refill' => !empty($row['refill']),
                 'note' => (string)($row['description'] ?? $row['desc'] ?? ''),
             ];
         }
         return ['ok' => true, 'error' => '', 'items' => $items];
+    }
+}
+
+if (!function_exists('arb_sosmed_server_label')) {
+    /** Server dari API bisa angka, teks kosong, atau nama. Semua jadi label rapi. */
+    function arb_sosmed_server_label($raw) {
+        if (is_array($raw)) $raw = reset($raw);
+        $t = trim((string)$raw);
+        if ($t === '' || $t === '0') return 'Utama';
+        if (ctype_digit($t)) return 'Server ' . $t;
+        return mb_substr($t, 0, 40);
+    }
+}
+
+if (!function_exists('arb_sosmed_target_kind')) {
+    /**
+     * Jenis kolom target: komentar (link + daftar komentar), username tanpa @,
+     * atau link postingan. Dipakai halaman form dan validasi pesanan.
+     */
+    function arb_sosmed_target_kind($name) {
+        $n = mb_strtolower((string)$name);
+        if (strpos($n, 'komentar') !== false || strpos($n, 'comment') !== false) return 'comments';
+        foreach (['follower', 'subscriber', 'member', 'join', 'pelanggan'] as $needle) {
+            if (strpos($n, $needle) !== false) return 'username';
+        }
+        return 'link';
+    }
+}
+
+if (!function_exists('arb_sosmed_category')) {
+    /** Tebak kategori layanan dari namanya kalau API tidak mengirim kategori. */
+    function arb_sosmed_category($name) {
+        $n = mb_strtolower((string)$name);
+        $map = [
+            'Comments' => ['komentar', 'comment'],
+            'Followers' => ['follower', 'subscriber', 'member', 'join', 'pelanggan'],
+            'Likes' => ['like', 'suka', 'react'],
+            'Views' => ['view', 'tayangan', 'play', 'impression', 'stream'],
+            'Shares' => ['share', 'bagikan', 'retweet', 'repost'],
+            'Saves' => ['save', 'bookmark', 'simpan'],
+            'Live' => ['live', 'jam tayang', 'streaming'],
+        ];
+        foreach ($map as $label => $needles) {
+            foreach ($needles as $needle) {
+                if (strpos($n, $needle) !== false) return $label;
+            }
+        }
+        return 'Lainnya';
     }
 }
 
@@ -154,6 +207,11 @@ if (!function_exists('arb_sosmed_sync')) {
             $saved = arb_product_save('sosmed', $row, $c['markup']);
             if ($saved === 'insert') $ins++;
             elseif ($saved === 'update') $upd++;
+            $ext = mysqli_real_escape_string($conn, (string)$item['id']);
+            $srv = mysqli_real_escape_string($conn, (string)$item['server']);
+            $cat = mysqli_real_escape_string($conn, (string)$item['category']);
+            mysqli_query($conn, "UPDATE arbakti_products SET sosmed_server='$srv', sosmed_category='$cat'
+                                 WHERE source='sosmed' AND ext_id='$ext' LIMIT 1");
         }
         $purged = arb_sosmed_purge_extra();
         $msg = 'Sinkron selesai';

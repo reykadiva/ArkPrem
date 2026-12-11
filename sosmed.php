@@ -3,7 +3,7 @@
  * ====================================================================
  * ArkPrem - SOSMED BOOSTER
  * ====================================================================
- * Hanya platform yang ada di arb_sosmed_platform_list() yang tampil.
+ * Alur bertingkat: platform, lalu server, lalu kategori, baru layanan.
  * Harga Arbakti dihitung per 1.000 unit.
  * ====================================================================
  */
@@ -16,14 +16,17 @@ arb_migrate();
 $ready = arb_ready();
 $role = ark_role();
 $is_reseller = $role === 'reseller';
+$current_reseller = $is_reseller ? ark_reseller() : null;
 $web_name = ark_setting('web_name', 'ArkPrem');
 $price_col = $is_reseller ? 'price_reseller' : 'price_buyer';
 
 $serviceId = (int)($_GET['service'] ?? 0);
 $plat = trim((string)($_GET['p'] ?? ''));
+$server = trim((string)($_GET['s'] ?? ''));
+$category = trim((string)($_GET['c'] ?? ''));
 $search = trim((string)($_GET['q'] ?? ''));
 $page = max(1, (int)($_GET['page'] ?? 1));
-$per = 24;
+$per = 40;
 
 $sellOf = function (array $row) use ($price_col) {
     $sell = (float)($row[$price_col] ?? 0);
@@ -31,18 +34,16 @@ $sellOf = function (array $row) use ($price_col) {
 };
 
 $platforms = [];
-$labelsByPlatform = [];
 if ($ready) {
-    $q = mysqli_query($conn, "SELECT brand, COUNT(*) jumlah, MIN($price_col) min_price
-                              FROM arbakti_products WHERE source='sosmed' AND status=1 AND brand<>''
-                              GROUP BY brand");
+    $q = mysqli_query($conn, "SELECT brand, COUNT(*) jumlah FROM arbakti_products
+                              WHERE source='sosmed' AND status=1 AND brand<>'' GROUP BY brand");
     if ($q) {
         while ($r = mysqli_fetch_assoc($q)) {
             $canon = arb_sosmed_allowed((string)$r['brand']);
             if ($canon === '') continue;
-            $labelsByPlatform[$canon][] = (string)$r['brand'];
-            if (!isset($platforms[$canon])) $platforms[$canon] = ['jumlah' => 0];
+            if (!isset($platforms[$canon])) $platforms[$canon] = ['jumlah' => 0, 'labels' => []];
             $platforms[$canon]['jumlah'] += (int)$r['jumlah'];
+            $platforms[$canon]['labels'][] = (string)$r['brand'];
         }
     }
 }
@@ -54,14 +55,51 @@ if ($serviceId > 0) {
 }
 if ($plat !== '' && !isset($platforms[$plat])) $plat = '';
 
+// Ringkasan server dan kategori untuk platform terpilih.
+$servers = [];
+$categories = [];
+if ($ready && $plat !== '') {
+    $pEsc = mysqli_real_escape_string($conn, $plat);
+    $labels = array_unique(array_merge([$plat], $platforms[$plat]['labels'] ?? []));
+    $in = [];
+    foreach ($labels as $lb) $in[] = "'" . mysqli_real_escape_string($conn, $lb) . "'";
+    $where = "source='sosmed' AND status=1 AND brand IN (" . implode(',', $in) . ")";
+
+    $qs = mysqli_query($conn, "SELECT sosmed_server srv, COUNT(*) jumlah FROM arbakti_products
+                               WHERE $where GROUP BY sosmed_server ORDER BY sosmed_server ASC");
+    if ($qs) while ($r = mysqli_fetch_assoc($qs)) {
+        $label = arb_sosmed_server_label($r['srv']);
+        $servers[$label] = ($servers[$label] ?? 0) + (int)$r['jumlah'];
+    }
+    if (!$servers) $servers = ['Utama' => 0];
+    if ($server === '' || !isset($servers[$server])) $server = (string)array_key_first($servers);
+
+    $srvEsc = mysqli_real_escape_string($conn, $server);
+    $whereServer = $where . " AND (sosmed_server='$srvEsc' OR (sosmed_server='' AND '$srvEsc'='Utama'))";
+    $qc = mysqli_query($conn, "SELECT sosmed_category cat, COUNT(*) jumlah FROM arbakti_products
+                               WHERE $whereServer GROUP BY sosmed_category ORDER BY jumlah DESC");
+    if ($qc) while ($r = mysqli_fetch_assoc($qc)) {
+        $label = trim((string)$r['cat']) !== '' ? (string)$r['cat'] : 'Lainnya';
+        $categories[$label] = ($categories[$label] ?? 0) + (int)$r['jumlah'];
+    }
+    if ($category === '' || !isset($categories[$category])) {
+        ksort($categories);
+        $category = $categories ? (string)array_key_first($categories) : '';
+    }
+}
+
 $rows = [];
 $total = 0;
-if ($ready && !$service && $plat !== '') {
-    $labels = $labelsByPlatform[$plat] ?? [];
-    if (empty($labels)) $labels = [$plat];
-    $set = [];
-    foreach ($labels as $lb) $set[] = "'" . mysqli_real_escape_string($conn, $lb) . "'";
-    $where = ["source='sosmed'", "status=1", "brand IN (" . implode(',', $set) . ")"];
+if ($ready && !$service && $plat !== '' && $category !== '') {
+    $pEsc = mysqli_real_escape_string($conn, $plat);
+    $labels = array_unique(array_merge([$plat], $platforms[$plat]['labels'] ?? []));
+    $in = [];
+    foreach ($labels as $lb) $in[] = "'" . mysqli_real_escape_string($conn, $lb) . "'";
+    $srvEsc = mysqli_real_escape_string($conn, $server);
+    $catEsc = mysqli_real_escape_string($conn, $category);
+    $where = ["source='sosmed'", "status=1", "brand IN (" . implode(',', $in) . ")",
+        "(sosmed_server='$srvEsc' OR (sosmed_server='' AND '$srvEsc'='Utama'))",
+        "(sosmed_category='$catEsc' OR (sosmed_category='' AND '$catEsc'='Lainnya'))"];
     if ($search !== '') $where[] = "name LIKE '%" . mysqli_real_escape_string($conn, $search) . "%'";
     $w = implode(' AND ', $where);
     $qc = mysqli_query($conn, "SELECT COUNT(*) c FROM arbakti_products WHERE $w");
@@ -72,7 +110,16 @@ if ($ready && !$service && $plat !== '') {
 }
 $pages = max(1, (int)ceil($total / $per));
 $err = trim((string)($_GET['err'] ?? ''));
-$page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sosmed Booster');
+$page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat . ' · ' . $category : 'Sosmed Booster');
+
+/** URL halaman katalog dengan konteks yang sedang dipakai. */
+$catalogUrl = function (array $over = []) use ($plat, $server, $category, $search, $page) {
+    $q = array_filter(array_merge([
+        'p' => $plat, 's' => $server, 'c' => $category,
+        'q' => $search, 'page' => $page > 1 ? $page : '',
+    ], $over), static fn ($v) => $v !== '' && $v !== null);
+    return 'sosmed.php' . ($q ? '?' . http_build_query($q) : '');
+};
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -98,78 +145,79 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
         <a class="brand" href="index.php" aria-label="<?= htmlspecialchars($web_name) ?>">
             <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
         </a>
-        <nav class="nav" aria-label="Navigasi utama">
-            <a href="index.php">Layanan</a>
-            <?php if ($is_reseller): ?>
-            <div class="top-actions">
-                <?= ark_head_badge('css') ?>
-                <?= ark_head_riwayat('css') ?>
-            </div>
-            <?php else: ?>
-            <a href="login.php">Login</a>
-            <?php endif; ?>
-        </nav>
+        <?php if ($is_reseller): ?>
+        <div class="top-actions">
+            <?= ark_head_badge('css', $current_reseller) ?>
+            <?= ark_head_riwayat('css') ?>
+            <a class="top-exit" href="logout.php" title="Keluar akun reseller" aria-label="Logout akun reseller">
+                <svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M502.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L402.7 224 192 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l210.7 0-73.4 73.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0l128-128zM160 96c17.7 0 32-14.3 32-32s-14.3-32-32-32L96 32C43 32 0 75 0 128L0 384c0 53 43 96 96 96l64 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-64 0c-17.7 0-32-14.3-32-32l0-256c0-17.7 14.3-32 32-32l64 0z"/></svg>
+                <span class="top-label">Logout</span>
+            </a>
+        </div>
+        <?php else: ?>
+        <a href="login.php" class="btn btn-cta btn-sm">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
+            Login Reseller
+        </a>
+        <?php endif; ?>
     </div>
 </header>
 
 <main class="wrap page">
-    <nav class="crumb" aria-label="Breadcrumb">
-        <a href="index.php">Layanan</a><em>/</em>
-        <?php if ($service || $plat !== ''): ?>
-        <a href="sosmed.php">Sosmed Booster</a><em>/</em>
-        <span><?= htmlspecialchars($service ? (arb_sosmed_allowed((string)$service['brand']) ?: (string)$service['brand']) : $plat) ?></span>
-        <?php else: ?>
-        <span>Sosmed Booster</span>
-        <?php endif; ?>
-    </nav>
 
-    <?php if (!$ready): ?>
+    <?php if ($ready && $err !== ''): ?>
+    <p class="alert" style="margin:16px 0 0"><?= htmlspecialchars($err) ?></p>
+    <?php endif; ?>
+
+<?php if (!$ready): ?>
+    <nav class="crumb" aria-label="Breadcrumb"><a href="index.php">Layanan</a><em>/</em><span>Sosmed Booster</span></nav>
     <div class="detail-main" style="max-width:560px">
         <h1 style="font-size:22px">Sosmed booster belum tersambung</h1>
         <p class="lede">Admin belum mengaktifkan supplier. Coba lagi nanti.</p>
         <a href="index.php" class="btn btn-ghost" style="margin-top:16px">Kembali ke layanan</a>
     </div>
 
-    <?php elseif ($err !== ''): ?>
-    <p class="alert" style="margin:0 0 16px"><?= htmlspecialchars($err) ?></p>
-    <?php endif; ?>
-
-    <?php if ($ready && $service): ?>
+<?php elseif ($service): ?>
     <?php
         $sellPer1000 = $sellOf($service);
         $min = max(1, (int)($service['min_qty'] ?? 1));
         $max = max(0, (int)($service['max_qty'] ?? 0));
         $canon = arb_sosmed_allowed((string)$service['brand']);
-        $note = trim((string)$service['note']);
-        // Tipe layanan menentukan isi kolom target: komentar per baris, link
-        // postingan, atau username tanpa @. "is_link" dan "no_at" dipakai JS.
-        $svcName = mb_strtolower((string)$service['name']);
-        $svcType = mb_strtolower(trim((string)($service['type'] ?? '')));
-        $isComment = $svcType === 'custom_comments' || $svcType === 'comments' || str_contains($svcName, 'komentar') || str_contains($svcName, 'comment');
-        $noAt = str_contains($svcName, 'followers') || str_contains($svcName, 'follower')
-            || str_contains($svcName, 'likes') || str_contains($svcName, 'like')
-            || str_contains($svcName, 'views') || str_contains($svcName, 'view')
-            || str_contains($svcName, 'subscribers') || str_contains($svcName, 'members');
+        $svcServer = arb_sosmed_server_label($service['sosmed_server'] ?? '');
+        $svcCat = trim((string)($service['sosmed_category'] ?? ''));
+        if ($svcCat === '') $svcCat = arb_sosmed_category((string)$service['name']);
+        $svcLower = mb_strtolower((string)$service['name']);
+        $kind = arb_sosmed_target_kind((string)$service['name']);
+        $isComment = $kind === 'comments';
+        $noAt = $kind === 'username';
         $targetLabel = $isComment ? 'Link postingan' : 'Target';
         $targetPlaceholder = $isComment
             ? 'Tempel link postingan yang akan dikomentari'
-            : ($noAt ? 'Username tanpa @, atau link postingan' : 'Link postingan, username, atau URL profil');
-        $stepQty = max(1, min($min, 100));
+            : ($noAt ? 'Username tanpa @, atau link postingan' : 'Tempel link postingan atau video');
+        $stepQty = 1;
         $fixedTarget = (string)($_GET['target'] ?? '');
         $fixedComments = (string)($_GET['comments'] ?? '');
+        $qtyPresets = array_values(array_unique(array_filter([100, 300, 500, 1000, 5000, $max > 0 ? $max : 0])));
     ?>
+    <nav class="crumb" aria-label="Breadcrumb">
+        <a href="index.php">Layanan</a><em>/</em>
+        <a href="sosmed.php">Sosmed Booster</a><em>/</em>
+        <a href="sosmed.php?p=<?= urlencode($canon) ?>&amp;s=<?= urlencode($svcServer) ?>&amp;c=<?= urlencode($svcCat) ?>"><?= htmlspecialchars($canon) ?></a><em>/</em>
+        <span><?= htmlspecialchars($svcCat) ?></span>
+    </nav>
+
     <div class="detail">
         <section class="detail-main">
             <div class="detail-head">
                 <div>
-                    <p class="detail-kicker"><?= htmlspecialchars($canon !== '' ? $canon : 'Sosmed') ?></p>
+                    <p class="detail-kicker"><?= htmlspecialchars($canon) ?> · <?= htmlspecialchars($svcServer) ?> · <?= htmlspecialchars($svcCat) ?></p>
                     <h1><?= htmlspecialchars($service['name']) ?></h1>
                 </div>
             </div>
 
             <p class="detail-note" style="display:block">
                 Harga Rp <?= number_format($sellPer1000, 0, ',', '.') ?> per 1.000 unit.
-                <?php if ($min > 1 || $max > 0): ?>Batas pesanan <?= $min ?><?= $max > 0 ? ' sampai ' . $max : '' ?> unit.<?php endif; ?>
+                Batas <?= number_format($min, 0, ',', '.') ?><?= $max > 0 ? ' sampai ' . number_format($max, 0, ',', '.') : ' ke atas' ?> unit.
             </p>
 
             <form method="post" action="sosmed-order.php" id="smForm"
@@ -181,9 +229,9 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
                 <div class="form-row">
                     <label class="field-label" for="target"><?= htmlspecialchars($targetLabel) ?></label>
                     <input id="target" name="target" class="field" required maxlength="180"
-                           autocomplete="off" spellcheck="false"
+                           autocomplete="off" spellcheck="false" autocapitalize="off"
                            placeholder="<?= htmlspecialchars($targetPlaceholder) ?>" value="<?= htmlspecialchars($fixedTarget) ?>">
-                    <p class="field-help"><?= $noAt && !$isComment ? 'Tulis username tanpa tanda @. Akun tidak boleh dikunci.' : 'Pastikan akun tidak dikunci. Pesanan gagal karena akun privat tidak bisa dikembalikan.' ?></p>
+                    <p class="field-help" id="targetHelp"><?= $isComment ? 'Link postingan yang dikomentari.' : ($noAt ? 'Tulis username tanpa tanda @. Akun tidak boleh dikunci.' : 'Tempel link postingan atau video. Akun tidak boleh dikunci.') ?></p>
                 </div>
 
                 <?php if ($isComment): ?>
@@ -191,14 +239,20 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
                     <label class="field-label" for="comments">Komentar (satu per baris)</label>
                     <textarea id="comments" name="comments" class="field field-area" required rows="4" maxlength="900"
                               placeholder="Tulis komentar, satu komentar per baris"><?= htmlspecialchars($fixedComments) ?></textarea>
-                    <p class="field-help"><?= $min ?> komentar sesuai jumlah unit minimum. Jumlah baris sebaiknya sama dengan jumlah unit.</p>
+                    <p class="field-help">Jumlah baris sebaiknya sama dengan jumlah unit.</p>
                 </div>
                 <?php endif; ?>
 
                 <div class="form-row">
                     <label class="field-label" for="qty">Jumlah unit</label>
-                    <input id="qty" name="qty" type="number" class="field" required min="<?= $min ?>" <?= $max > 0 ? 'max="' . $max . '"' : '' ?> step="<?= $stepQty ?>" value="<?= $min ?>" inputmode="numeric">
-                    <p class="field-help" id="qtyHelp"<?= $max > 0 ? '' : ' hidden' ?>>Batas <?= $min ?><?= $max > 0 ? ' sampai ' . $max : '' ?> unit.</p>
+                    <input id="qty" name="qty" type="number" class="field" required min="<?= $min ?>"
+                           <?= $max > 0 ? 'max="' . $max . '"' : '' ?> step="1" value="<?= $min ?>" inputmode="numeric">
+                    <div class="qty-pills" id="qtyPills">
+                        <?php foreach ($qtyPresets as $preset): ?>
+                        <button type="button" class="qty-pill" data-qty="<?= (int)$preset ?>"><?= $preset === $max ? 'Max' : number_format($preset, 0, ',', '.') ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                    <p class="field-help" id="qtyHelp" hidden></p>
                 </div>
 
                 <div class="form-row">
@@ -230,75 +284,161 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
                 var helpEl = document.getElementById('qtyHelp');
                 var btn = document.getElementById('smBtn');
                 var target = document.getElementById('target');
+                var commentsEl = document.getElementById('comments');
+                var pills = Array.prototype.slice.call(document.querySelectorAll('.qty-pill'));
                 var per1000 = parseFloat(form.getAttribute('data-per1000')) || 0;
                 var min = parseInt(form.getAttribute('data-min'), 10) || 1;
                 var max = parseInt(form.getAttribute('data-max'), 10) || 0;
+                var noAt = form.getAttribute('data-noat') === '1';
                 var fmt = new Intl.NumberFormat('id-ID');
 
-                function total(qty) {
-                    return Math.ceil(per1000 * qty / 1000);
-                }
+                function total(qty) { return Math.ceil(per1000 * qty / 1000); }
 
                 function paint() {
                     var qty = parseInt(qtyEl.value, 10) || 0;
-                    var bad = false;
-                    if (qty < min) bad = true;
-                    if (max > 0 && qty > max) bad = true;
+                    var bad = qty < min || (max > 0 && qty > max) || qty < 1;
                     qtyEl.setAttribute('aria-invalid', bad ? 'true' : 'false');
-                    btn.disabled = bad || qty < 1;
-                    if (priceEl) priceEl.textContent = 'Rp ' + fmt.format(total(Math.max(qty, 1)));
+                    btn.disabled = bad;
+                    if (priceEl) priceEl.textContent = 'Rp ' + fmt.format(total(Math.max(qty, min)));
                     if (helpEl) {
                         helpEl.hidden = !bad;
-                        helpEl.textContent = max > 0
-                            ? 'Batas ' + fmt.format(min) + ' sampai ' + fmt.format(max) + ' unit.'
-                            : 'Minimal ' + fmt.format(min) + ' unit.';
+                        helpEl.textContent = 'Jumlah harus antara ' + fmt.format(min)
+                            + (max > 0 ? ' dan ' + fmt.format(max) : ' ke atas') + ' unit.';
                     }
+                    pills.forEach(function (p) {
+                        var v = parseInt(p.getAttribute('data-qty'), 10) || 0;
+                        p.setAttribute('aria-pressed', v === qty ? 'true' : 'false');
+                    });
+                }
+
+                // Username cukup dibersihkan dari @ di awal, link dibiarkan apa adanya.
+                function tidyTarget() {
+                    if (!target || !noAt) return;
+                    var v = target.value.replace(/^\s+/, '');
+                    if (v.charAt(0) === '@') v = v.replace(/^@+/, '');
+                    if (v !== target.value) target.value = v;
                 }
 
                 qtyEl.addEventListener('input', paint);
-                paint();
+                qtyEl.addEventListener('change', paint);
+                pills.forEach(function (p) {
+                    p.addEventListener('click', function () {
+                        qtyEl.value = p.getAttribute('data-qty');
+                        paint();
+                        qtyEl.focus();
+                    });
+                });
+                if (target) {
+                    target.addEventListener('blur', tidyTarget);
+                    target.addEventListener('paste', function () { window.setTimeout(tidyTarget, 0); });
+                }
+                if (commentsEl) {
+                    commentsEl.addEventListener('input', function () {
+                        commentsEl.setAttribute('aria-invalid', commentsEl.value.trim() === '' ? 'true' : 'false');
+                    });
+                }
 
                 form.addEventListener('submit', function (ev) {
+                    tidyTarget();
                     var qty = parseInt(qtyEl.value, 10) || 0;
                     var ok = qty >= min && (max <= 0 || qty <= max);
                     var filled = target && target.value.trim() !== '';
-                    if (!ok || !filled) {
+                    if (!ok || !filled || (commentsEl && commentsEl.value.trim() === '')) {
                         ev.preventDefault();
                         paint();
                     }
                 });
 
-                // Kolom komentar tidak boleh kosong saat layanan memintanya.
-                var commentsEl = document.getElementById('comments');
-                if (commentsEl) {
-                    commentsEl.addEventListener('input', function () {
-                        commentsEl.setAttribute('aria-invalid', commentsEl.value.trim() === '' ? 'true' : 'false');
-                    });
-                    form.addEventListener('submit', function (ev) {
-                        if (commentsEl.value.trim() === '') {
-                            ev.preventDefault();
-                            commentsEl.setAttribute('aria-invalid', 'true');
-                            commentsEl.focus();
-                        }
-                    });
-                }
+                // Hitung ulang saat halaman dibuka dan saat kembali lewat tombol Back.
+                paint();
+                window.addEventListener('DOMContentLoaded', paint);
+                window.addEventListener('pageshow', function () { paint(); });
             })();
             </script>
         </section>
-
-        <aside class="detail-side">
-            <h2>Cara order</h2>
-            <ol class="steps">
-                <li>Tempel link atau username target.</li>
-                <li>Tentukan jumlah sesuai batas layanan.</li>
-                <li>Bayar lewat QRIS di halaman invoice.</li>
-                <li>Progres pesanan tampil di invoice.</li>
-            </ol>
-            <a href="sosmed.php?p=<?= urlencode($canon) ?>" class="btn btn-ghost btn-block" style="margin-top:16px">Layanan lain</a>
-        </aside>
     </div>
 
-    <?php elseif ($ready && $plat === ''): ?>
+<?php elseif ($ready && $plat !== ''): ?>
+    <nav class="crumb" aria-label="Breadcrumb">
+        <a href="index.php">Layanan</a><em>/</em>
+        <a href="sosmed.php">Sosmed Booster</a><em>/</em>
+        <span><?= htmlspecialchars($plat) ?></span>
+    </nav>
+
+    <div class="page-head">
+        <div>
+            <p class="eyebrow">Sosmed booster</p>
+            <h1><?= htmlspecialchars($plat) ?></h1>
+            <p class="lede"><?= (int)($platforms[$plat]['jumlah'] ?? 0) ?> layanan · harga per 1.000 unit</p>
+        </div>
+    </div>
+
+    <form method="get" action="sosmed.php" class="sosmed-pick" id="sosmedPick">
+        <input type="hidden" name="p" value="<?= htmlspecialchars($plat) ?>">
+        <div>
+            <label class="field-label" for="s">Server</label>
+            <select id="s" name="s" class="field field-select">
+                <?php foreach ($servers as $label => $count): ?>
+                <option value="<?= htmlspecialchars((string)$label) ?>"<?= $label === $server ? ' selected' : '' ?>><?= htmlspecialchars($label) ?> (<?= (int)$count ?>)</option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label class="field-label" for="c">Kategori</label>
+            <select id="c" name="c" class="field field-select">
+                <?php foreach ($categories as $label => $count): ?>
+                <option value="<?= htmlspecialchars((string)$label) ?>"<?= $label === $category ? ' selected' : '' ?>><?= htmlspecialchars($label) ?> (<?= (int)$count ?>)</option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label class="field-label" for="q">Cari</label>
+            <input id="q" name="q" type="search" class="field" placeholder="Nama layanan" value="<?= htmlspecialchars($search) ?>" aria-label="Cari layanan">
+        </div>
+        <button type="submit" class="btn btn-primary">Tampilkan</button>
+    </form>
+
+    <div class="toolbar" style="margin-top:18px">
+        <p class="count"><?= (int)$total ?> layanan<?= $search !== '' ? ' cocok' : '' ?> · <?= htmlspecialchars($server) ?> · <?= htmlspecialchars($category) ?></p>
+        <a class="btn btn-ghost btn-sm" href="sosmed.php">Ganti platform</a>
+    </div>
+
+    <?php if (empty($rows)): ?>
+    <p class="empty">Belum ada layanan di kategori ini. Coba kategori atau server lain.</p>
+    <?php else: ?>
+    <div class="grid-pack">
+        <?php foreach ($rows as $item): ?>
+        <?php
+            $itKind = arb_sosmed_target_kind((string)$item['name']);
+            $itTag = $itKind === 'username' ? 'Username' : ($itKind === 'comments' ? 'Link + komentar' : 'Link');
+        ?>
+        <a class="pack" href="sosmed.php?service=<?= (int)$item['id'] ?>">
+            <div>
+                <div class="pack-top">
+                    <h3 class="pack-name"><?= htmlspecialchars((string)$item['name']) ?></h3>
+                    <span class="tag"><?= $itTag ?></span>
+                </div>
+                <?php if (trim((string)$item['note']) !== ''): ?><p class="pack-note"><?= htmlspecialchars(mb_substr(trim((string)$item['note']), 0, 120)) ?></p><?php endif; ?>
+            </div>
+            <div class="pack-foot">
+                <div class="price">Rp <?= number_format($sellOf($item), 0, ',', '.') ?><span>per 1.000 · min <?= number_format(max(1, (int)$item['min_qty']), 0, ',', '.') ?></span></div>
+                <span class="btn btn-ghost btn-sm">Pilih</span>
+            </div>
+        </a>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if ($pages > 1): ?>
+    <nav class="pager" aria-label="Halaman layanan">
+        <?php if ($page > 1): ?><a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($catalogUrl(['page' => $page - 1])) ?>">Sebelumnya</a><?php endif; ?>
+        <span>Halaman <?= $page ?> / <?= $pages ?></span>
+        <?php if ($page < $pages): ?><a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($catalogUrl(['page' => $page + 1])) ?>">Berikutnya</a><?php endif; ?>
+    </nav>
+    <?php endif; ?>
+    <?php endif; ?>
+
+<?php elseif ($ready): ?>
+    <nav class="crumb" aria-label="Breadcrumb"><a href="index.php">Layanan</a><em>/</em><span>Sosmed Booster</span></nav>
     <div class="page-head">
         <div>
             <h1>Sosmed Booster</h1>
@@ -327,58 +467,7 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
         <?php endforeach; ?>
     </div>
     <?php endif; ?>
-
-    <?php elseif ($ready): ?>
-    <div class="page-head">
-        <div>
-            <h1><?= htmlspecialchars($plat) ?></h1>
-            <p class="lede"><?= (int)$total ?> layanan · harga per 1.000 unit</p>
-        </div>
-    </div>
-
-    <div class="toolbar">
-        <form method="get" action="sosmed.php" class="search" role="search">
-            <input type="hidden" name="p" value="<?= htmlspecialchars($plat) ?>">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-            <input id="q" name="q" type="search" placeholder="Cari layanan, misal followers" value="<?= htmlspecialchars($search) ?>" aria-label="Cari layanan sosmed">
-        </form>
-        <p class="count"><?= (int)$total ?> layanan</p>
-    </div>
-
-    <?php if (empty($rows)): ?>
-    <p class="empty">Belum ada layanan yang cocok. Coba kata kunci lain.</p>
-    <a href="sosmed.php?p=<?= urlencode($plat) ?>" class="btn btn-ghost" style="margin-top:14px">Lihat semua layanan <?= htmlspecialchars($plat) ?></a>
-    <?php else: ?>
-    <div class="grid-pack">
-        <?php foreach ($rows as $item): ?>
-        <a class="pack" href="sosmed.php?service=<?= (int)$item['id'] ?>">
-            <div>
-                <div class="pack-top">
-                    <h3 class="pack-name"><?= htmlspecialchars($item['name']) ?></h3>
-                    <?php if ((int)$item['max_qty'] > 0): ?><span class="tag">maks <?= (int)$item['max_qty'] ?></span><?php endif; ?>
-                </div>
-                <?php if (trim((string)$item['note']) !== ''): ?><p class="pack-note"><?= htmlspecialchars(mb_substr(trim((string)$item['note']), 0, 120)) ?></p><?php endif; ?>
-            </div>
-            <div class="pack-foot">
-                <div class="price">Rp <?= number_format($sellOf($item), 0, ',', '.') ?><span>per 1.000 · min <?= max(1, (int)$item['min_qty']) ?></span></div>
-                <span class="btn btn-ghost btn-sm">Pilih</span>
-            </div>
-        </a>
-        <?php endforeach; ?>
-    </div>
-
-    <?php if ($pages > 1): ?>
-    <?php
-        $base = 'sosmed.php?p=' . urlencode($plat) . ($search !== '' ? '&q=' . urlencode($search) : '') . '&';
-    ?>
-    <nav class="pager" aria-label="Halaman layanan">
-        <?php if ($page > 1): ?><a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($base) ?>page=<?= $page - 1 ?>">Sebelumnya</a><?php endif; ?>
-        <span>Halaman <?= $page ?> / <?= $pages ?></span>
-        <?php if ($page < $pages): ?><a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($base) ?>page=<?= $page + 1 ?>">Berikutnya</a><?php endif; ?>
-    </nav>
-    <?php endif; ?>
-    <?php endif; ?>
-    <?php endif; ?>
+<?php endif; ?>
 </main>
 
 <footer class="wrap foot">

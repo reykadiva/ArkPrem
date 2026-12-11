@@ -7,7 +7,7 @@
 
 if (!defined('ARB_LIB_LOADED')) {
     define('ARB_LIB_LOADED', true);
-    define('ARB_SCHEMA_VERSION', '8');
+    define('ARB_SCHEMA_VERSION', '9');
     define('ARB_DEFAULT_BASE', 'https://arbakti.id');
     define('ARB_ROOT', dirname(__DIR__, 2));
     define('ARB_LOG_FILE', ARB_ROOT . '/storage/arbakti.log');
@@ -191,12 +191,33 @@ if (!function_exists('arb_migrate')) {
 
         ark_add_column('arbakti_products', 'min_qty', "INT NOT NULL DEFAULT 1");
         ark_add_column('arbakti_products', 'max_qty', "INT NOT NULL DEFAULT 0");
+        ark_add_column('arbakti_products', 'sosmed_server', "VARCHAR(64) NOT NULL DEFAULT ''");
+        ark_add_column('arbakti_products', 'sosmed_category', "VARCHAR(64) NOT NULL DEFAULT ''");
         ark_add_column('arbakti_withdrawals', 'reference_id', "VARCHAR(80) NOT NULL DEFAULT ''");
 
         ark_add_column('services', 'arb_product_id', "INT NULL DEFAULT NULL");
         ark_add_column('services', 'arb_source', "VARCHAR(16) NULL DEFAULT NULL");
         ark_add_column('services', 'arb_ext_id', "VARCHAR(96) NULL DEFAULT NULL");
         ark_add_column('services', 'arb_variant', "VARCHAR(96) NULL DEFAULT NULL");
+
+        // Isi kolom baru untuk data sosmed lama supaya hierarki langsung jalan
+        // sebelum sinkron berikutnya. Kategori ditebak dari nama layanan.
+        try {
+            mysqli_query($conn, "UPDATE arbakti_products SET sosmed_server='Utama'
+                                 WHERE source='sosmed' AND sosmed_server='' LIMIT 60000");
+            mysqli_query($conn, "UPDATE arbakti_products SET sosmed_category = CASE
+                    WHEN LOWER(name) REGEXP 'follower|subscriber|member|join' THEN 'Followers'
+                    WHEN LOWER(name) REGEXP 'like|react' THEN 'Likes'
+                    WHEN LOWER(name) REGEXP 'view|play|impression' THEN 'Views'
+                    WHEN LOWER(name) REGEXP 'comment' THEN 'Comments'
+                    WHEN LOWER(name) REGEXP 'share|retweet|repost' THEN 'Shares'
+                    WHEN LOWER(name) REGEXP 'save|bookmark' THEN 'Saves'
+                    WHEN LOWER(name) REGEXP 'live|stream|jam tayang' THEN 'Live'
+                    ELSE 'Lainnya' END
+                WHERE source='sosmed' AND sosmed_category='' LIMIT 60000");
+        } catch (Throwable $e) {
+            error_log('arb_migrate sosmed columns: ' . $e->getMessage());
+        }
 
         if (ark_setting('arbakti_block_brands', '') === '') {
             ark_save_setting('arbakti_block_brands', json_encode(arb_default_block_brands(), JSON_UNESCAPED_SLASHES));
