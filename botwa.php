@@ -125,7 +125,8 @@ foreach (ark_manual_catalog() as $mp) {
         .bp-card {
             display: flex;
             flex-direction: column;
-            height: 100%;
+            height: auto;
+            align-self: start;
             background: #1E1E20;
             border: 1px solid #323236;
             border-radius: 18px;
