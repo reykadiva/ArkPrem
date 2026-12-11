@@ -253,102 +253,247 @@ $allowedTabs = ['katalog', 'sync', 'saldo', 'webhook', 'api'];
 if (!in_array($tab, $allowedTabs, true)) $tab = 'katalog';
 
 $cfg = arb_cfg(true);
-$bal = arb_balance();
-$withdrawals = arb_withdrawals(10);
+// Sesi admin sudah selesai membaca data, kunci dilepas supaya AJAX tidak antre.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 $pricing = ark_arbakti_pricing();
 
-// KPI
+if (!function_exists('a2_balance_cache')) {
+    /** Saldo terakhir disimpan di settings agar halaman terbuka instan. */
+    function a2_balance_cache() {
+        $raw = (string)ark_setting('arbakti_balance_cache', '');
+        $d = $raw !== '' ? json_decode($raw, true) : null;
+        $d = is_array($d) ? $d : [];
+        return [
+            'ok' => !empty($d),
+            'available' => (int)($d['available'] ?? 0),
+            'on_hold' => (int)($d['on_hold'] ?? 0),
+            'pending' => (int)($d['pending'] ?? 0),
+            'at' => (string)($d['at'] ?? ''),
+        ];
+    }
+}
+
+if (!function_exists('a2_items_html')) {
+    function a2_items_html(array $items, $csrf) {
+        ob_start();
+        foreach ($items as $it):
+            $iid = (int)$it['id'];
+            $server = (string)($it['sosmed_server'] ?? '');
+            ?>
+            <tr>
+                <td>
+                    <div class="font-bold truncate max-w-[320px]" title="<?= htmlspecialchars($it['name']) ?>"><?= htmlspecialchars($it['name']) ?></div>
+                    <div class="text-[10.5px] text-[#8B8B93]">#<?= $iid ?> · <?= htmlspecialchars((string)($it['ext_id'] ?? '')) ?><?= $server !== '' ? ' · ' . htmlspecialchars($server) : '' ?></div>
+                </td>
+                <td><?= a2_money($it['price_modal']) ?></td>
+                <td class="text-[#5EEAD4]"><?= a2_money($it['price_reseller']) ?></td>
+                <td class="text-[#5EEAD4]"><?= a2_money($it['price_buyer']) ?></td>
+                <td colspan="2">
+                    <div class="flex items-center gap-1.5">
+                        <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_reseller" type="number" step="any" value="<?= ($it['price_manual_reseller'] ?? null) !== null ? (float)$it['price_manual_reseller'] : '' ?>" placeholder="auto">
+                        <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_buyer" type="number" step="any" value="<?= ($it['price_manual_buyer'] ?? null) !== null ? (float)$it['price_manual_buyer'] : '' ?>" placeholder="auto">
+                    </div>
+                </td>
+                <td>
+                    <form id="it-<?= $iid ?>" method="post" class="inline">
+                        <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                        <input type="hidden" name="action" value="price_item">
+                        <input type="hidden" name="item_id" value="<?= $iid ?>">
+                        <button class="btn btn-primary !py-1.5 !px-2.5 !text-[11px]">Simpan</button>
+                    </form>
+                    <form method="post" class="inline">
+                        <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                        <input type="hidden" name="action" value="price_item_reset">
+                        <input type="hidden" name="item_id" value="<?= $iid ?>">
+                        <button class="text-[10px] font-bold text-[#FCA5A5] hover:underline ml-1">Reset</button>
+                    </form>
+                </td>
+            </tr>
+            <?php
+        endforeach;
+        if (empty($items)) {
+            echo '<tr><td colspan="7" class="text-center text-[#9A9AA4] py-6">Tidak ada produk pada filter ini.</td></tr>';
+        }
+        return (string)ob_get_clean();
+    }
+}
+
+if (!function_exists('a2_brand_options_html')) {
+    function a2_brand_options_html($source, $selected = '') {
+        global $conn;
+        $rows = [];
+        $sql = "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>''";
+        if ($source === 'topup' || $source === 'sosmed') {
+            $src = mysqli_real_escape_string($conn, $source);
+            $sql .= " AND source='$src'";
+        }
+        $sql .= " GROUP BY source, brand ORDER BY brand ASC";
+        $q = mysqli_query($conn, $sql);
+        if ($q) while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
+        $html = '<option value="">Semua brand</option>';
+        foreach ($rows as $r) {
+            $label = $r['source'] === 'sosmed' ? $r['brand'] . ' · Sosmed' : $r['brand'];
+            $sel = (string)$r['brand'] === $selected ? ' selected' : '';
+            $html .= '<option value="' . htmlspecialchars($r['brand']) . '"' . $sel . '>' . htmlspecialchars($label) . ' (' . (int)($r['c'] ?? 0) . ')</option>';
+        }
+        return $html;
+    }
+}
+
+if (!function_exists('a2_catalog_query')) {
+    function a2_catalog_query($source, $brand, $search, $page, $perPage = 30) {
+        $where = ["1=1"];
+        if ($source === 'topup' || $source === 'sosmed') $where[] = "source='" . a2_esc($source) . "'";
+        if ($brand !== '') $where[] = "brand='" . a2_esc($brand) . "'";
+        if ($search !== '') $where[] = "(name LIKE '%" . a2_esc($search) . "%' OR ext_id LIKE '%" . a2_esc($search) . "%')";
+        $w = implode(' AND ', $where);
+        $total = 0;
+        $q = mysqli_query($GLOBALS['conn'], "SELECT COUNT(*) c FROM arbakti_products WHERE $w");
+        if ($q) $total = (int)(mysqli_fetch_assoc($q)['c'] ?? 0);
+        $pages = max(1, (int)ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+        $offset = ($page - 1) * $perPage;
+        $items = [];
+        $q = mysqli_query($GLOBALS['conn'], "SELECT * FROM arbakti_products WHERE $w ORDER BY id DESC LIMIT $offset, $perPage");
+        if ($q) while ($r = mysqli_fetch_assoc($q)) $items[] = $r;
+        return ['items' => $items, 'total' => $total, 'pages' => $pages, 'page' => $page];
+    }
+}
+
+$bal = a2_balance_cache();
+
+// ------------------------------------------------------------
+// AJAX: saldo live dan daftar item katalog
+// ------------------------------------------------------------
+$ajax = (string)($_GET['ajax'] ?? '');
+if ($ajax !== '') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    if ($ajax === 'balance') {
+        $live = arb_balance();
+        if (!empty($live['ok'])) {
+            ark_save_setting('arbakti_balance_cache', json_encode([
+                'available' => (int)$live['available'],
+                'on_hold' => (int)$live['on_hold'],
+                'pending' => (int)$live['pending'],
+                'at' => date('Y-m-d H:i:s'),
+            ], JSON_UNESCAPED_SLASHES));
+            echo json_encode(['ok' => true, 'available' => (int)$live['available'], 'on_hold' => (int)$live['on_hold'], 'pending' => (int)$live['pending'], 'at' => date('Y-m-d H:i:s')]);
+        } else {
+            echo json_encode(['ok' => false, 'error' => $live['error'] ?: 'Gagal membaca saldo.']);
+        }
+        exit;
+    }
+    if ($ajax === 'items') {
+        $source = (string)($_GET['source'] ?? 'all');
+        $brand = trim((string)($_GET['brand'] ?? ''));
+        $search = trim((string)($_GET['q'] ?? ''));
+        $pg = max(1, (int)($_GET['page'] ?? 1));
+        $res = a2_catalog_query($source, $brand, $search, $pg);
+        echo json_encode([
+            'ok' => true,
+            'rows' => a2_items_html($res['items'], $csrf),
+            'brands' => ($pg === 1 ? a2_brand_options_html($source, $brand) : ''),
+            'total' => $res['total'],
+            'pages' => $res['pages'],
+            'page' => $res['page'],
+        ]);
+        exit;
+    }
+    echo json_encode(['ok' => false, 'error' => 'Aksi AJAX tidak dikenal.']);
+    exit;
+}
+
+// KPI ringan
 $unpaid = 0;
 $q = mysqli_query($conn, "SELECT COALESCE(SUM(amount_gross),0) s FROM arbakti_payments WHERE status='PENDING'");
 if ($q) $unpaid = (float)(mysqli_fetch_assoc($q)['s'] ?? 0);
 $arbBalance = 0.0;
-$who = arb_whoami();
-if (!empty($who['ok'])) {
-    $d = is_array($who['data'] ?? null) ? $who['data'] : [];
-    $arbBalance = (float)($d['balance'] ?? $d['saldo'] ?? 0);
-}
+$whoCache = a2_balance_cache();
+$arbBalance = (float)($whoCache['available'] ?? 0);
 
+$tabLazy = $tab;
 $productCounts = ['topup' => 0, 'sosmed' => 0];
-$q = mysqli_query($conn, "SELECT source, COUNT(*) c FROM arbakti_products GROUP BY source");
-if ($q) while ($r = mysqli_fetch_assoc($q)) {
-    $srcKey = (string)($r['source'] ?? '');
-    if ($srcKey !== '') $productCounts[$srcKey] = ($productCounts[$srcKey] ?? 0) + (int)($r['c'] ?? 1);
-}
-
 $synced = [];
-$q = mysqli_query($conn, "SELECT source,total,inserted,updated,ok,message,created_at FROM arbakti_syncs WHERE source IN ('topup','sosmed') ORDER BY id DESC LIMIT 6");
-if ($q) while ($r = mysqli_fetch_assoc($q)) $synced[] = $r;
+if ($tabLazy === 'sync') {
+    $q = mysqli_query($conn, "SELECT source, COUNT(*) c FROM arbakti_products GROUP BY source");
+    if ($q) while ($r = mysqli_fetch_assoc($q)) {
+        $srcKey = (string)($r['source'] ?? '');
+        if ($srcKey !== '') $productCounts[$srcKey] = ($productCounts[$srcKey] ?? 0) + (int)($r['c'] ?? 1);
+    }
+    $q = mysqli_query($conn, "SELECT source,total,inserted,updated,ok,message,created_at FROM arbakti_syncs WHERE source IN ('topup','sosmed') ORDER BY id DESC LIMIT 6");
+    if ($q) while ($r = mysqli_fetch_assoc($q)) $synced[] = $r;
+}
 
 // Katalog lapis 3
 $fSource = (string)($_GET['f_source'] ?? 'all');
 $fBrand = trim((string)($_GET['f_brand'] ?? ''));
 $fSearch = trim((string)($_GET['f_q'] ?? ''));
 $page = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 30;
-$where = ["1=1"];
-if ($fSource !== 'all') $where[] = "source='" . a2_esc($fSource) . "'";
-if ($fBrand !== '') $where[] = "brand='" . a2_esc($fBrand) . "'";
-if ($fSearch !== '') $where[] = "(name LIKE '%" . a2_esc($fSearch) . "%' OR ext_id LIKE '%" . a2_esc($fSearch) . "%')";
-$w = implode(' AND ', $where);
-$totalItems = 0;
-$q = mysqli_query($conn, "SELECT COUNT(*) c FROM arbakti_products WHERE $w");
-if ($q) $totalItems = (int)(mysqli_fetch_assoc($q)['c'] ?? 0);
-$totalPages = max(1, (int)ceil($totalItems / $perPage));
-if ($page > $totalPages) $page = $totalPages;
-$offset = ($page - 1) * $perPage;
 $items = [];
-$q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE $w ORDER BY id DESC LIMIT $offset, $perPage");
-if ($q) while ($r = mysqli_fetch_assoc($q)) $items[] = $r;
-
+$totalItems = 0;
+$totalPages = 1;
 $brandOptions = [];
-$q = mysqli_query($conn, "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>'' GROUP BY source, brand ORDER BY brand ASC");
-if ($q) while ($r = mysqli_fetch_assoc($q)) $brandOptions[] = $r;
+if ($tabLazy === 'katalog') {
+    $res = a2_catalog_query($fSource, $fBrand, $fSearch, $page);
+    $items = $res['items'];
+    $totalItems = $res['total'];
+    $totalPages = $res['pages'];
+    $page = $res['page'];
+    $q = mysqli_query($conn, "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>'' GROUP BY source, brand ORDER BY brand ASC");
+    if ($q) while ($r = mysqli_fetch_assoc($q)) $brandOptions[] = $r;
+}
 
-// Sync & merek
 $allowBrands = arb_allow_brands();
 $normBrand = function ($s) { return mb_strtoupper(preg_replace('/[^A-Za-z0-9]+/u', ' ', (string)$s)); };
 $allowNorm = [];
 foreach ($allowBrands as $one) $allowNorm[$normBrand($one)] = true;
 $brandRows = [];
-$q = mysqli_query($conn, "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>'' GROUP BY source, brand ORDER BY source ASC, brand ASC");
-if ($q) while ($r = mysqli_fetch_assoc($q)) {
-    $r['c'] = (int)($r['c'] ?? 0);
-    $r['sell'] = isset($allowNorm[$normBrand($r['brand'])]);
-    $r['slug'] = arb_idgame_map()[arb_idgame_norm((string)$r['brand'])] ?? '';
-    $brandRows[] = $r;
-}
-$idgameGames = arb_idgame_games();
 $idgameSlugs = [];
-if (!empty($idgameGames['ok'])) foreach ($idgameGames['items'] as $g) $idgameSlugs[] = $g;
+if ($tabLazy === 'sync') {
+    $q = mysqli_query($conn, "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>'' GROUP BY source, brand ORDER BY source ASC, brand ASC");
+    if ($q) while ($r = mysqli_fetch_assoc($q)) {
+        $r['c'] = (int)($r['c'] ?? 0);
+        $r['sell'] = isset($allowNorm[$normBrand($r['brand'])]);
+        $r['slug'] = arb_idgame_map()[arb_idgame_norm((string)$r['brand'])] ?? '';
+        $brandRows[] = $r;
+    }
+    $idgameGames = arb_idgame_games();
+    if (!empty($idgameGames['ok'])) foreach ($idgameGames['items'] as $g) $idgameSlugs[] = $g;
+}
 
-// Webhook & tagihan
+$withdrawals = $tabLazy === 'saldo' ? arb_withdrawals(10) : [];
+
 $evStatus = (string)($_GET['ev_status'] ?? 'all');
 $evQ = trim((string)($_GET['ev_q'] ?? ''));
 $evPage = max(1, (int)($_GET['ev_page'] ?? 1));
-$evPer = 12;
-$evWhere = ["1=1"];
-if ($evStatus === 'ok') $evWhere[] = "verified=1";
-if ($evStatus === 'fail') $evWhere[] = "verified=0";
-if ($evQ !== '') $evWhere[] = "(ref_id LIKE '%" . a2_esc($evQ) . "%' OR event LIKE '%" . a2_esc($evQ) . "%')";
-$evW = implode(' AND ', $evWhere);
 $evTotal = 0;
-$q = mysqli_query($conn, "SELECT COUNT(*) c FROM arbakti_events WHERE $evW");
-if ($q) $evTotal = (int)(mysqli_fetch_assoc($q)['c'] ?? 0);
-$evPages = max(1, (int)ceil($evTotal / $evPer));
-if ($evPage > $evPages) $evPage = $evPages;
-$evOffset = ($evPage - 1) * $evPer;
+$evPages = 1;
 $events = [];
-$q = mysqli_query($conn, "SELECT event, ref_id, verified, handled, note, created_at FROM arbakti_events WHERE $evW ORDER BY id DESC LIMIT $evOffset, $evPer");
-if ($q) while ($r = mysqli_fetch_assoc($q)) $events[] = $r;
-
 $billStatus = (string)($_GET['bill_status'] ?? 'all');
 $billQ = trim((string)($_GET['bill_q'] ?? ''));
 $bills = [];
-$billWhere = ["1=1"];
-if ($billStatus !== 'all') $billWhere[] = "status='" . a2_esc(strtoupper($billStatus)) . "'";
-if ($billQ !== '') $billWhere[] = "(reference_id LIKE '%" . a2_esc($billQ) . "%' OR trx_local LIKE '%" . a2_esc($billQ) . "%')";
-$q = mysqli_query($conn, "SELECT * FROM arbakti_payments WHERE " . implode(' AND ', $billWhere) . " ORDER BY id DESC LIMIT 20");
-if ($q) while ($r = mysqli_fetch_assoc($q)) $bills[] = $r;
+if ($tabLazy === 'webhook') {
+    $evPer = 12;
+    $evWhere = ["1=1"];
+    if ($evStatus === 'ok') $evWhere[] = "verified=1";
+    if ($evStatus === 'fail') $evWhere[] = "verified=0";
+    if ($evQ !== '') $evWhere[] = "(ref_id LIKE '%" . a2_esc($evQ) . "%' OR event LIKE '%" . a2_esc($evQ) . "%')";
+    $evW = implode(' AND ', $evWhere);
+    $q = mysqli_query($conn, "SELECT COUNT(*) c FROM arbakti_events WHERE $evW");
+    if ($q) $evTotal = (int)(mysqli_fetch_assoc($q)['c'] ?? 0);
+    $evPages = max(1, (int)ceil($evTotal / $evPer));
+    if ($evPage > $evPages) $evPage = $evPages;
+    $evOffset = ($evPage - 1) * $evPer;
+    $q = mysqli_query($conn, "SELECT event, ref_id, verified, handled, note, created_at FROM arbakti_events WHERE $evW ORDER BY id DESC LIMIT $evOffset, $evPer");
+    if ($q) while ($r = mysqli_fetch_assoc($q)) $events[] = $r;
+
+    $billWhere = ["1=1"];
+    if ($billStatus !== 'all') $billWhere[] = "status='" . a2_esc(strtoupper($billStatus)) . "'";
+    if ($billQ !== '') $billWhere[] = "(reference_id LIKE '%" . a2_esc($billQ) . "%' OR trx_local LIKE '%" . a2_esc($billQ) . "%')";
+    $q = mysqli_query($conn, "SELECT * FROM arbakti_payments WHERE " . implode(' AND ', $billWhere) . " ORDER BY id DESC LIMIT 20");
+    if ($q) while ($r = mysqli_fetch_assoc($q)) $bills[] = $r;
+}
 
 $webhookUrl = (ark_is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'arkprem.web.id') . '/webhook.php';
 $tabLabels = [
@@ -436,13 +581,10 @@ $tabLabels = [
             <p class="text-[10.5px] text-[#9A9AA4] mt-1">Status PENDING</p>
         </div>
         <div class="card p-4">
-            <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">Saldo Modal Arbakti</p>
-            <h2 class="text-xl font-extrabold mt-1"><?= a2_money($arbBalance) ?></h2>
-            <form method="post" class="mt-1.5">
-                <input type="hidden" name="csrf" value="<?= $csrf ?>">
-                <input type="hidden" name="action" value="renew">
-                <button class="text-[10.5px] font-bold text-[#5EEAD4] hover:underline"><i class="fa-solid fa-rotate text-[9px]"></i> Muat Ulang Saldo</button>
-            </form>
+            <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">Saldo Arbakti (cache)</p>
+            <h2 class="text-xl font-extrabold mt-1" id="balanceValue"><?= a2_money($bal['available']) ?></h2>
+            <button type="button" id="refreshBalance" class="text-[10.5px] font-bold text-[#5EEAD4] hover:underline mt-1.5"><i class="fa-solid fa-rotate text-[9px]"></i> Muat Ulang Saldo</button>
+            <p class="text-[10px] text-[#6E707A]" id="balanceAt"><?= $bal['at'] !== '' ? 'Cache ' . htmlspecialchars($bal['at']) : 'Belum ada cache saldo' ?></p>
         </div>
     </div>
 
@@ -486,7 +628,15 @@ $tabLabels = [
             <form method="post" class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
                 <input type="hidden" name="csrf" value="<?= $csrf ?>">
                 <input type="hidden" name="action" value="price_brand">
-                <div class="col-span-2"><label class="text-[10px] font-bold text-[#9A9AA4]">Brand / Platform</label><input class="field mt-1" name="brand" placeholder="MOBILE LEGENDS / Instagram" required></div>
+                <div class="col-span-2">
+                    <label class="text-[10px] font-bold text-[#9A9AA4]">Brand / Platform</label>
+                    <input class="field mt-1" name="brand" list="brandList" placeholder="Ketik atau pilih merek" required autocomplete="off">
+                    <datalist id="brandList">
+                        <?php foreach ($brandOptions as $b): ?>
+                        <option value="<?= htmlspecialchars($b['brand']) ?>"><?= htmlspecialchars($b['source'] === 'sosmed' ? 'Sosmed' : 'Top Up') ?></option>
+                        <?php endforeach; ?>
+                    </datalist>
+                </div>
                 <div><label class="text-[10px] font-bold text-[#9A9AA4]">Reseller %</label><input class="field mt-1" type="number" step="any" name="reseller"></div>
                 <div><label class="text-[10px] font-bold text-[#9A9AA4]">Buyer %</label><input class="field mt-1" type="number" step="any" name="buyer"></div>
                 <div class="flex items-end"><button class="btn btn-primary w-full">Simpan Aturan</button></div>
@@ -511,74 +661,28 @@ $tabLabels = [
         <section class="card p-4 md:p-5">
             <div class="flex items-center justify-between gap-3 flex-wrap">
                 <h2 class="text-sm font-extrabold">Lapis 3 · Override Harga Manual per Item</h2>
-                <span class="text-[11px] text-[#9A9AA4]"><?= number_format($totalItems, 0, ',', '.') ?> produk</span>
+                <span class="text-[11px] text-[#9A9AA4]" id="itemTotal"><?= number_format($totalItems, 0, ',', '.') ?> produk</span>
             </div>
-            <form method="get" class="grid grid-cols-2 lg:grid-cols-5 gap-2 mt-3">
-                <input type="hidden" name="tab" value="katalog">
-                <select name="f_source" class="field">
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+                <select id="fSource" class="field">
                     <option value="all">Semua jenis</option>
                     <option value="topup"<?= $fSource === 'topup' ? ' selected' : '' ?>>Top Up Game</option>
                     <option value="sosmed"<?= $fSource === 'sosmed' ? ' selected' : '' ?>>Sosmed Booster</option>
                 </select>
-                <select name="f_brand" class="field">
-                    <option value="">Semua brand</option>
-                    <?php foreach ($brandOptions as $b): if ($fSource !== 'all' && $b['source'] !== $fSource) continue; ?>
-                    <option value="<?= htmlspecialchars($b['brand']) ?>"<?= $fBrand === $b['brand'] ? ' selected' : '' ?>><?= htmlspecialchars($b['brand']) ?> (<?= (int)$b['c'] ?>)</option>
-                    <?php endforeach; ?>
-                </select>
-                <input class="field" name="f_q" value="<?= htmlspecialchars($fSearch) ?>" placeholder="Cari nama atau ID">
-                <button class="btn btn-ghost">Terapkan filter</button>
-                <a href="?tab=katalog" class="btn btn-ghost">Reset</a>
-            </form>
+                <select id="fBrand" class="field"><?= a2_brand_options_html($fSource, $fBrand) ?></select>
+                <input id="fQ" class="field" value="<?= htmlspecialchars($fSearch) ?>" placeholder="Cari nama atau ID" autocomplete="off">
+            </div>
             <div class="overflow-x-auto mt-3">
                 <table class="tbl">
                     <thead><tr>
                         <th>ID &amp; Layanan</th><th>Modal</th><th>Auto Reseller</th><th>Auto Buyer</th><th>Manual Reseller</th><th>Manual Buyer</th><th>Aksi</th>
                     </tr></thead>
-                    <tbody>
-                    <?php foreach ($items as $it): $iid = (int)$it['id']; ?>
-                    <tr>
-                        <td>
-                            <div class="font-bold truncate max-w-[320px]" title="<?= htmlspecialchars($it['name']) ?>"><?= htmlspecialchars($it['name']) ?></div>
-                            <div class="text-[10.5px] text-[#8B8B93]">#<?= $iid ?> · <?= htmlspecialchars((string)($it['ext_id'] ?? '')) ?><?= ($it['sosmed_server'] ?? '') !== '' ? ' · ' . htmlspecialchars((string)$it['sosmed_server']) : '' ?></div>
-                        </td>
-                        <td><?= a2_money($it['price_modal']) ?></td>
-                        <td class="text-[#5EEAD4]"><?= a2_money($it['price_reseller']) ?></td>
-                        <td class="text-[#5EEAD4]"><?= a2_money($it['price_buyer']) ?></td>
-                        <td colspan="2">
-                            <div class="flex items-center gap-1.5">
-                                <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_reseller" type="number" step="any" value="<?= ($it['price_manual_reseller'] ?? null) !== null ? (float)$it['price_manual_reseller'] : '' ?>" placeholder="auto">
-                                <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_buyer" type="number" step="any" value="<?= ($it['price_manual_buyer'] ?? null) !== null ? (float)$it['price_manual_buyer'] : '' ?>" placeholder="auto">
-                            </div>
-                        </td>
-                        <td>
-                            <form id="it-<?= $iid ?>" method="post" class="inline">
-                                <input type="hidden" name="csrf" value="<?= $csrf ?>">
-                                <input type="hidden" name="action" value="price_item">
-                                <input type="hidden" name="item_id" value="<?= $iid ?>">
-                                <button class="btn btn-primary !py-1.5 !px-2.5 !text-[11px]">Simpan</button>
-                            </form>
-                            <form method="post" class="inline mt-1">
-                                <input type="hidden" name="csrf" value="<?= $csrf ?>">
-                                <input type="hidden" name="action" value="price_item_reset">
-                                <input type="hidden" name="item_id" value="<?= $iid ?>">
-                                <button class="text-[10px] font-bold text-[#FCA5A5] hover:underline ml-1">Reset</button>
-                            </form>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                    <?php if (empty($items)): ?><tr><td colspan="7" class="text-center text-[#9A9AA4] py-6">Tidak ada produk pada filter ini.</td></tr><?php endif; ?>
+                    <tbody id="itemRows">
+                    <?= a2_items_html($items, $csrf) ?>
                     </tbody>
                 </table>
             </div>
-            <?php if ($totalPages > 1): $qs = $_GET; ?>
-            <div class="flex flex-wrap items-center gap-2 mt-3">
-                <?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): $qs['page'] = $p; ?>
-                <a href="?<?= htmlspecialchars(http_build_query($qs)) ?>" class="btn btn-ghost !py-1.5 !px-3 <?= $p === $page ? '!border-[#0E9594] !text-[#5EEAD4]' : '' ?>"><?= $p ?></a>
-                <?php endfor; ?>
-                <span class="text-[11px] text-[#9A9AA4]">Halaman <?= $page ?> / <?= $totalPages ?></span>
-            </div>
-            <?php endif; ?>
+            <div class="flex flex-wrap items-center gap-2 mt-3" id="itemPager"></div>
         </section>
     </div>
 
@@ -679,7 +783,7 @@ $tabLabels = [
                 <div class="flex justify-between"><span class="text-[#9A9AA4]">Pending</span><b><?= a2_money($bal['pending']) ?></b></div>
                 <div class="flex justify-between border-t border-[#323236] pt-2"><span class="text-[#9A9AA4]">Tagihan belum dibayar</span><b><?= a2_money($unpaid) ?></b></div>
             </div>
-            <form method="post" class="mt-3"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="action" value="renew"><button class="btn btn-ghost w-full">Muat ulang saldo</button></form>
+            <button type="button" class="btn btn-ghost w-full mt-3" data-refresh-balance>Muat ulang saldo</button>
         </section>
 
         <section class="card p-4 md:p-5 xl:col-span-2">
@@ -812,8 +916,11 @@ $tabLabels = [
                 <div>
                     <label class="text-[10px] font-bold text-[#9A9AA4]"><?= htmlspecialchars($info[0]) ?></label>
                     <div class="flex gap-2 mt-1">
-                        <input class="field" type="text" name="<?= $field ?>" value="<?= htmlspecialchars(a2_mask($info[1])) ?>" placeholder="Isi untuk mengganti">
-                        <label class="btn btn-ghost !px-2.5"><input type="checkbox" name="clear_<?= $field ?>" class="mr-1">Hapus</label>
+                        <input class="field cred-input" type="password" name="<?= $field ?>" data-field="<?= $field ?>"
+                               value="<?= htmlspecialchars($info[1]) ?>" placeholder="Belum diisi" autocomplete="new-password">
+                        <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="<?= $field ?>" aria-label="Tampilkan <?= htmlspecialchars($info[0]) ?>">
+                            <i class="fa-solid fa-eye text-[11px]"></i>
+                        </button>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -857,6 +964,98 @@ $tabLabels = [
 </div>
 
 <script>
+(function () {
+    // ---------- Lapis 3: filter real-time via AJAX ----------
+    var src = document.getElementById('fSource');
+    var brand = document.getElementById('fBrand');
+    var q = document.getElementById('fQ');
+    var rows = document.getElementById('itemRows');
+    var pager = document.getElementById('itemPager');
+    var total = document.getElementById('itemTotal');
+    var wrap = document.querySelector('.card:has(#itemRows)');
+    var timer = null;
+    var page = 1;
+
+    function renderPager(pages, cur) {
+        if (!pager) return;
+        pager.innerHTML = '';
+        if (pages <= 1) return;
+        for (var p = Math.max(1, cur - 2); p <= Math.min(pages, cur + 2); p++) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-ghost !py-1.5 !px-3' + (p === cur ? ' !border-[#0E9594] !text-[#5EEAD4]' : '');
+            b.textContent = p;
+            b.addEventListener('click', function (v) { return function () { load(v); }; }(p));
+            pager.appendChild(b);
+        }
+        var info = document.createElement('span');
+        info.className = 'text-[11px] text-[#9A9AA4]';
+        info.textContent = 'Halaman ' + cur + ' / ' + pages;
+        pager.appendChild(info);
+    }
+
+    function load(p) {
+        if (!rows || !src) return;
+        page = p || 1;
+        var url = 'admin_arbakti.php?ajax=items&source=' + encodeURIComponent(src.value)
+            + '&brand=' + encodeURIComponent(brand ? brand.value : '')
+            + '&q=' + encodeURIComponent(q ? q.value : '')
+            + '&page=' + page;
+        rows.style.opacity = '.55';
+        fetch(url, { headers: { 'X-Requested-With': 'fetch' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (!j || !j.ok) return;
+                rows.innerHTML = j.rows;
+                if (brand && j.brands) brand.innerHTML = j.brands;
+                if (total) total.textContent = j.total.toLocaleString('id-ID') + ' produk';
+                renderPager(j.pages, j.page);
+            })
+            .finally(function () { rows.style.opacity = '1'; });
+    }
+
+    if (rows) renderPager(<?= (int)$totalPages ?>, <?= (int)$page ?>);
+
+    if (src) src.addEventListener('change', function () { load(1); });
+    if (brand) brand.addEventListener('change', function () { load(1); });
+    if (q) q.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () { load(1); }, 300);
+    });
+
+    // ---------- Saldo: cache + muat ulang via AJAX ----------
+    function refreshBalance(btn) {
+        if (btn) btn.disabled = true;
+        fetch('admin_arbakti.php?ajax=balance', { headers: { 'X-Requested-With': 'fetch' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                var val = document.getElementById('balanceValue');
+                var at = document.getElementById('balanceAt');
+                if (!j || !j.ok) return;
+                if (val) val.textContent = 'Rp ' + Number(j.available).toLocaleString('id-ID');
+                if (at) at.textContent = 'Cache ' + j.at;
+            })
+            .finally(function () { if (btn) btn.disabled = false; });
+    }
+    var rb = document.getElementById('refreshBalance');
+    if (rb) rb.addEventListener('click', function () { refreshBalance(rb); });
+    document.querySelectorAll('[data-refresh-balance]').forEach(function (b) {
+        b.addEventListener('click', function () { refreshBalance(b); });
+    });
+
+    // ---------- Kredensial: tombol intip ----------
+    document.querySelectorAll('.cred-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.querySelector('.cred-input[data-field="' + btn.getAttribute('data-target') + '"]');
+            if (!input) return;
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            var icon = btn.querySelector('i');
+            if (icon) icon.className = show ? 'fa-solid fa-eye-slash text-[11px]' : 'fa-solid fa-eye text-[11px]';
+        });
+    });
+})();
+
 function filterBrands(q) {
     q = (q || '').toLowerCase().trim();
     document.querySelectorAll('#brandTable tbody tr[data-brand]').forEach(function (tr) {

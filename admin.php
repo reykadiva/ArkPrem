@@ -644,19 +644,6 @@ $favicon = $web_logo ? $web_logo : 'https://cdn-icons-png.flaticon.com/512/3003/
 $total_income = mysqli_fetch_assoc(mysqli_query($conn, "SELECT SUM(amount_pay) as total FROM transactions WHERE status = 'COMPLETED'"))['total'] ?? 0;
 list($mk_res_type, $mk_res_val) = ark_markup('reseller');
 list($mk_buy_type, $mk_buy_val) = ark_markup('buyer');
-// Profit bersih: total bayar dikurangi modal supplier yang dibekukan saat order.
-// Transaksi lama yang belum punya modal dihitung lewat backfill di core.php.
-$profit_row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT
-        COALESCE(SUM(CASE WHEN profit_net IS NOT NULL THEN profit_net ELSE 0 END), 0) AS net,
-        COALESCE(SUM(CASE WHEN profit_net IS NOT NULL AND (role_type='buyer' OR reseller_id IS NULL) THEN profit_net ELSE 0 END), 0) AS buyer,
-        COALESCE(SUM(CASE WHEN profit_net IS NOT NULL AND role_type='reseller' AND reseller_id IS NOT NULL THEN profit_net ELSE 0 END), 0) AS reseller,
-        COALESCE(SUM(CASE WHEN cost_modal IS NULL THEN 1 ELSE 0 END), 0) AS missing
-    FROM transactions WHERE status='COMPLETED'"));
-$total_cuan = (float)($profit_row['net'] ?? 0);
-$cuan_buyer = (float)($profit_row['buyer'] ?? 0);
-$cuan_reseller = (float)($profit_row['reseller'] ?? 0);
-$cuan_missing = (int)($profit_row['missing'] ?? 0);
-
 $search_query = ""; $search_val = "";
 if(!empty($_GET['search_order'])) {
     $search_val = mysqli_real_escape_string($conn, $_GET['search_order']);
@@ -812,14 +799,8 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
     </header>
 
     <div class="max-w-[1400px] mx-auto p-3.5 md:p-8">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-6 mb-5 md:mb-8">
-            <div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
-                <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA]">Estimasi Cuan</p>
-                <h2 class="text-lg md:text-2xl font-bold leading-tight">Rp <?= number_format((float)$total_cuan, 0, ',', '.') ?></h2>
-                <p class="text-[10px] font-bold text-[#9A9AA3]">Profit bersih seluruh order COMPLETED</p>
-                <p class="text-[10px] font-bold text-[#6E707A]">Buyer Rp <?= number_format($cuan_buyer, 0, ',', '.') ?> &middot; Reseller Rp <?= number_format($cuan_reseller, 0, ',', '.') ?><?= $cuan_missing > 0 ? ' &middot; ' . $cuan_missing . ' order belum bermodal' : '' ?></p>
-            </div>
-            <div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:gap-6 mb-5 md:mb-8">
+<div class="bg-[#1E1E20] border border-[#323236] p-3.5 md:p-5 flex flex-col gap-1">
                 <p class="font-bold text-[10px] tracking-wide text-[#A1A1AA]">Transaksi Sukses</p>
                 <h2 class="text-lg md:text-2xl font-bold leading-tight"><?= number_format((float)$total_trx) ?></h2>
                 <p class="text-[10px] font-bold text-[#9A9AA3]">Status COMPLETED</p>

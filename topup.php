@@ -106,9 +106,14 @@ if (!$detail && $brand !== '' && $ready) {
     } else {
         $brand_all_count = count($brand_rows);
         $regions = arb_region_list($brand_rows, $price_col);
-        if ($region !== '' && !isset($regions[$region])) $region = '';
-        $region_active = $region;
-        if ($region_active !== '') $brand_rows = arb_region_filter($brand_rows, $region_active);
+        // Semua paket dirender; region dipilih lewat pill dan difilter di klien.
+        if ($region !== '' && isset($regions[$region])) {
+            $region_active = $region;
+        } elseif (isset($regions['ID'])) {
+            $region_active = 'ID';
+        } elseif (!empty($regions)) {
+            $region_active = (string)array_key_first($regions);
+        }
     }
 }
 $brand_total = count($brand_rows);
@@ -369,6 +374,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                             <p>Total bayar</p>
                             <div class="price">Rp <?= number_format($price, 0, ',', '.') ?></div>
                         </div>
+                        <span class="tag">Region <?= htmlspecialchars(arb_region_label($detailRegion)) ?></span>
                         <span class="tag"><?= $is_reseller ? 'Harga reseller' : 'Harga buyer' ?></span>
                     </div>
                 </div>
@@ -805,6 +811,18 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
     </section>
 
     <section id="paket" aria-labelledby="paketTitle">
+        <?php if (count($regions) > 1): ?>
+        <div class="region-pills" id="regionPills" role="tablist" aria-label="Pilih region paket">
+            <?php foreach ($regions as $rcode => $rinfo): ?>
+            <button type="button" class="region-pill<?= $rcode === $region_active ? ' is-active' : '' ?>"
+                    role="tab" aria-selected="<?= $rcode === $region_active ? 'true' : 'false' ?>"
+                    data-region="<?= htmlspecialchars((string)$rcode) ?>">
+                <?= htmlspecialchars(arb_region_label((string)$rcode)) ?>
+                <span class="region-pill-count"><?= (int)($rinfo['count'] ?? 0) ?></span>
+            </button>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
         <div class="toolbar">
             <label class="search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
@@ -824,13 +842,13 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 $pr = arb_row_price($p, $price_col);
                 $pRegion = arb_region_from_name((string)$p['name'], (string)$p['brand']);
                 $pNote = arb_note_text($p['note'], $p['name']);
-                $skuUrl = $brandBack . '&sku=' . urlencode((string)$p['ext_id']) . ($region_active !== '' ? '&region=' . urlencode($region_active) : '');
+                $skuUrl = $brandBack . '&sku=' . urlencode((string)$p['ext_id']);
             ?>
-            <article class="pack" data-name="<?= htmlspecialchars(mb_strtolower((string)$p['name'])) ?>">
+            <article class="pack" data-name="<?= htmlspecialchars(mb_strtolower((string)$p['name'])) ?>" data-region="<?= htmlspecialchars($pRegion) ?>">
                 <div>
                     <div class="pack-top">
                         <h3 class="pack-name"><?= htmlspecialchars((string)$p['name']) ?></h3>
-                        <?php if ($region_active === '' && $pRegion !== 'UMUM'): ?>
+                        <?php if ($pRegion !== 'UMUM'): ?>
                         <span class="tag"><?= htmlspecialchars(arb_region_label($pRegion)) ?></span>
                         <?php endif; ?>
                     </div>
@@ -853,18 +871,36 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
         const packs = Array.prototype.slice.call(document.querySelectorAll('#packs .pack'));
         const count = document.getElementById('count');
         const empty = document.getElementById('empty');
-        if (!input) return;
-        input.addEventListener('input', function () {
-            const q = input.value.trim().toLowerCase();
+        const pills = Array.prototype.slice.call(document.querySelectorAll('.region-pill'));
+        let activeRegion = pills.length ? (pills.find(p => p.classList.contains('is-active')) || pills[0]).getAttribute('data-region') : '';
+
+        function apply() {
+            const q = input ? input.value.trim().toLowerCase() : '';
             let shown = 0;
             packs.forEach(function (el) {
+                const inRegion = !activeRegion || el.getAttribute('data-region') === activeRegion;
                 const hit = !q || el.getAttribute('data-name').indexOf(q) !== -1;
-                el.hidden = !hit;
-                if (hit) shown++;
+                const show = inRegion && hit;
+                el.hidden = !show;
+                if (show) shown++;
             });
             if (count) count.textContent = shown + ' paket' + (q ? ' cocok' : '');
             if (empty) empty.hidden = shown !== 0;
+        }
+
+        pills.forEach(function (pill) {
+            pill.addEventListener('click', function () {
+                activeRegion = pill.getAttribute('data-region');
+                pills.forEach(function (p) {
+                    const on = p === pill;
+                    p.classList.toggle('is-active', on);
+                    p.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                apply();
+            });
         });
+        if (input) input.addEventListener('input', apply);
+        apply();
     })();
     </script>
 

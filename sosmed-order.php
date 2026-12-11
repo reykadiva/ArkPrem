@@ -104,9 +104,7 @@ $trx = 'SMD-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
 $productName = mb_substr($product['name'] . ' · ' . $qty . ' unit', 0, 190);
 $meta = json_encode(['service' => (int)$product['ext_id']]);
 
-$cost_modal = (int)ceil(((float)($product['price_modal'] ?? 0)) * max(1, $qty) / 1000);
-$profit = ark_trx_profit($price, $cost_modal);
-$cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_variant', 'arb_target', 'arb_note', 'cost_modal', 'profit_net'];
+$cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_variant', 'arb_target', 'arb_note'];
 $vals = [
     $trx,
     '0',
@@ -123,8 +121,6 @@ $vals = [
     mysqli_real_escape_string($conn, $meta),
     mysqli_real_escape_string($conn, mb_substr($target, 0, 96)),
     $isCommentSvc && $comments !== '' ? mysqli_real_escape_string($conn, $comments) : 'NULL',
-    (string)$profit['cost'],
-    (string)$profit['profit'],
 ];
 $escaped = [];
 foreach ($vals as $v) {

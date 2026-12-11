@@ -198,6 +198,12 @@ if (!function_exists('arb_migrate')) {
         // Override harga manual per item dari panel admin (lapis 3).
         ark_add_column('arbakti_products', 'price_manual_reseller', "DOUBLE NULL DEFAULT NULL");
         ark_add_column('arbakti_products', 'price_manual_buyer', "DOUBLE NULL DEFAULT NULL");
+
+        // Index untuk filter katalog 40 ribu baris di panel admin.
+        $idxQ = mysqli_query($conn, "SHOW INDEX FROM arbakti_products WHERE Key_name='idx_arb_source_brand'");
+        if ($idxQ && mysqli_num_rows($idxQ) === 0) {
+            mysqli_query($conn, "ALTER TABLE arbakti_products ADD INDEX idx_arb_source_brand (source, brand), ADD INDEX idx_arb_source_status (source, status)");
+        }
         ark_add_column('arbakti_products', 'sosmed_server', "VARCHAR(64) NOT NULL DEFAULT ''");
         ark_add_column('arbakti_products', 'sosmed_category', "VARCHAR(64) NOT NULL DEFAULT ''");
         ark_add_column('arbakti_withdrawals', 'reference_id', "VARCHAR(80) NOT NULL DEFAULT ''");
@@ -206,51 +212,6 @@ if (!function_exists('arb_migrate')) {
         ark_add_column('services', 'arb_source', "VARCHAR(16) NULL DEFAULT NULL");
         ark_add_column('services', 'arb_ext_id', "VARCHAR(96) NULL DEFAULT NULL");
         ark_add_column('services', 'arb_variant', "VARCHAR(96) NULL DEFAULT NULL");
-
-        // Backfill sekali: isi modal historis dari harga katalog saat ini.
-        // Profit lama perkiraan terbaik; transaksi baru memakai modal beku.
-        if (ark_setting('profit_backfill_v1', '0') !== '1') {
-            try {
-                mysqli_query($conn, "UPDATE transactions t
-                    LEFT JOIN arbakti_products p ON p.ext_id = t.arb_ext_id AND p.source = t.arb_source
-                    SET t.cost_modal = CASE WHEN t.arb_source='sosmed'
-                            THEN CEIL(COALESCE(p.price_modal, 0) * t.qty / 1000)
-                            ELSE COALESCE(p.price_modal, 0) * t.qty END
-                    WHERE t.status='COMPLETED' AND t.cost_modal IS NULL AND t.arb_source IN ('topup','sosmed')
-                    LIMIT 20000");
-                mysqli_query($conn, "UPDATE transactions t
-                    LEFT JOIN services s ON s.id = t.service_id
-                    SET t.cost_modal = COALESCE(s.price_modal, 0) * t.qty
-                    WHERE t.status='COMPLETED' AND t.cost_modal IS NULL AND (t.arb_source IS NULL OR t.arb_source='')
-                    LIMIT 20000");
-                mysqli_query($conn, "UPDATE transactions
-                    SET profit_net = amount_pay - cost_modal
-                    WHERE status='COMPLETED' AND profit_net IS NULL AND cost_modal IS NOT NULL
-                    LIMIT 40000");
-            } catch (Throwable $e) {
-                error_log('backfill profit: ' . $e->getMessage());
-            }
-            ark_save_setting('profit_backfill_v1', '1');
-        }
-
-        // Isi kolom baru untuk data sosmed lama supaya hierarki langsung jalan
-        // sebelum sinkron berikutnya. Kategori ditebak dari nama layanan.
-        try {
-            mysqli_query($conn, "UPDATE arbakti_products SET sosmed_server='Utama'
-                                 WHERE source='sosmed' AND sosmed_server='' LIMIT 60000");
-            mysqli_query($conn, "UPDATE arbakti_products SET sosmed_category = CASE
-                    WHEN LOWER(name) REGEXP 'follower|subscriber|member|join' THEN 'Followers'
-                    WHEN LOWER(name) REGEXP 'like|react' THEN 'Likes'
-                    WHEN LOWER(name) REGEXP 'view|play|impression' THEN 'Views'
-                    WHEN LOWER(name) REGEXP 'comment' THEN 'Comments'
-                    WHEN LOWER(name) REGEXP 'share|retweet|repost' THEN 'Shares'
-                    WHEN LOWER(name) REGEXP 'save|bookmark' THEN 'Saves'
-                    WHEN LOWER(name) REGEXP 'live|stream|jam tayang' THEN 'Live'
-                    ELSE 'Lainnya' END
-                WHERE source='sosmed' AND sosmed_category='' LIMIT 60000");
-        } catch (Throwable $e) {
-            error_log('arb_migrate sosmed columns: ' . $e->getMessage());
-        }
 
         if (ark_setting('arbakti_block_brands', '') === '') {
             ark_save_setting('arbakti_block_brands', json_encode(arb_default_block_brands(), JSON_UNESCAPED_SLASHES));

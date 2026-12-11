@@ -84,9 +84,7 @@ $trx = 'TRX-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
 $product_name = (string)$product['name'];
 $target_wa = $wa;
 
-$cost_modal = (float)($product['price_modal'] ?? 0) * max(1, (int)$qty);
-$profit = ark_trx_profit($price, $cost_modal);
-$cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_target', 'cost_modal', 'profit_net'];
+$cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_target'];
 $vals = [
     $trx,
     '0',
@@ -101,8 +99,6 @@ $vals = [
     'topup',
     mysqli_real_escape_string($conn, (string)$product['ext_id']),
     mysqli_real_escape_string($conn, $target),
-    (string)$profit['cost'],
-    (string)$profit['profit'],
 ];
 $escaped = [];
 foreach ($vals as $v) {
