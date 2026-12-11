@@ -150,11 +150,13 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
             || str_contains($svcName, 'likes') || str_contains($svcName, 'like')
             || str_contains($svcName, 'views') || str_contains($svcName, 'view')
             || str_contains($svcName, 'subscribers') || str_contains($svcName, 'members');
-        $targetLabel = $isComment ? 'Komentar (satu per baris)' : 'Target';
+        $targetLabel = $isComment ? 'Link postingan' : 'Target';
         $targetPlaceholder = $isComment
-            ? 'Tulis komentar, satu komentar per baris'
+            ? 'Tempel link postingan yang akan dikomentari'
             : ($noAt ? 'Username tanpa @, atau link postingan' : 'Link postingan, username, atau URL profil');
         $stepQty = max(1, min($min, 100));
+        $fixedTarget = (string)($_GET['target'] ?? '');
+        $fixedComments = (string)($_GET['comments'] ?? '');
     ?>
     <div class="detail">
         <section class="detail-main">
@@ -178,16 +180,20 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
 
                 <div class="form-row">
                     <label class="field-label" for="target"><?= htmlspecialchars($targetLabel) ?></label>
-                    <?php if ($isComment): ?>
-                    <textarea id="target" name="target" class="field field-area" required rows="4" maxlength="900"
-                              placeholder="<?= htmlspecialchars($targetPlaceholder) ?>"><?= htmlspecialchars((string)($_GET['target'] ?? '')) ?></textarea>
-                    <?php else: ?>
                     <input id="target" name="target" class="field" required maxlength="180"
                            autocomplete="off" spellcheck="false"
-                           placeholder="<?= htmlspecialchars($targetPlaceholder) ?>" value="<?= htmlspecialchars((string)($_GET['target'] ?? '')) ?>">
-                    <?php endif; ?>
+                           placeholder="<?= htmlspecialchars($targetPlaceholder) ?>" value="<?= htmlspecialchars($fixedTarget) ?>">
                     <p class="field-help"><?= $noAt && !$isComment ? 'Tulis username tanpa tanda @. Akun tidak boleh dikunci.' : 'Pastikan akun tidak dikunci. Pesanan gagal karena akun privat tidak bisa dikembalikan.' ?></p>
                 </div>
+
+                <?php if ($isComment): ?>
+                <div class="form-row">
+                    <label class="field-label" for="comments">Komentar (satu per baris)</label>
+                    <textarea id="comments" name="comments" class="field field-area" required rows="4" maxlength="900"
+                              placeholder="Tulis komentar, satu komentar per baris"><?= htmlspecialchars($fixedComments) ?></textarea>
+                    <p class="field-help"><?= $min ?> komentar sesuai jumlah unit minimum. Jumlah baris sebaiknya sama dengan jumlah unit.</p>
+                </div>
+                <?php endif; ?>
 
                 <div class="form-row">
                     <label class="field-label" for="qty">Jumlah unit</label>
@@ -261,6 +267,21 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
                         paint();
                     }
                 });
+
+                // Kolom komentar tidak boleh kosong saat layanan memintanya.
+                var commentsEl = document.getElementById('comments');
+                if (commentsEl) {
+                    commentsEl.addEventListener('input', function () {
+                        commentsEl.setAttribute('aria-invalid', commentsEl.value.trim() === '' ? 'true' : 'false');
+                    });
+                    form.addEventListener('submit', function (ev) {
+                        if (commentsEl.value.trim() === '') {
+                            ev.preventDefault();
+                            commentsEl.setAttribute('aria-invalid', 'true');
+                            commentsEl.focus();
+                        }
+                    });
+                }
             })();
             </script>
         </section>

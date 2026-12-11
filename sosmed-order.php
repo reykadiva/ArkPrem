@@ -22,6 +22,7 @@ if (!arb_ready()) {
 
 $productId = (int)($_POST['product_id'] ?? $_POST['service_id'] ?? 0);
 $target = trim((string)($_POST['target'] ?? ''));
+$comments = str_replace("\r\n", "\n", trim((string)($_POST['comments'] ?? '')));
 $qty = (int)($_POST['qty'] ?? 0);
 
 if ($productId <= 0) {
@@ -66,6 +67,17 @@ if ($max > 0 && $qty > $max) {
     header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode('Jumlah maksimal ' . $max . ' unit.'));
     exit;
 }
+$svcLower = mb_strtolower((string)$product['name']);
+$isCommentSvc = str_contains($svcLower, 'komentar') || str_contains($svcLower, 'comment');
+if ($isCommentSvc) {
+    $lines = array_values(array_filter(array_map('trim', explode("\n", $comments)), static fn ($l) => $l !== ''));
+    if (empty($lines)) {
+        header('Location: ' . $back . '&err=' . urlencode('Komentar wajib diisi untuk layanan ini.'));
+        exit;
+    }
+    if (count($lines) > 100) $lines = array_slice($lines, 0, 100);
+    $comments = implode("\n", $lines);
+}
 if (mb_strlen($target) > 220 && $isProfile) {
     header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode('Satu layanan hanya menerima satu username.'));
     exit;
@@ -88,7 +100,7 @@ $trx = 'SMD-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
 $productName = mb_substr($product['name'] . ' · ' . $qty . ' unit', 0, 190);
 $meta = json_encode(['service' => (int)$product['ext_id']]);
 
-$cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_variant', 'arb_target'];
+$cols = ['trx_local', 'service_id', 'qty', 'target_wa', 'amount_pay', 'status', 'product_name', 'role_type', 'order_kind', 'reseller_id', 'arb_source', 'arb_ext_id', 'arb_variant', 'arb_target', 'arb_note'];
 $vals = [
     $trx,
     '0',
@@ -104,6 +116,7 @@ $vals = [
     mysqli_real_escape_string($conn, (string)$product['ext_id']),
     mysqli_real_escape_string($conn, $meta),
     mysqli_real_escape_string($conn, mb_substr($target, 0, 96)),
+    $isCommentSvc && $comments !== '' ? mysqli_real_escape_string($conn, $comments) : 'NULL',
 ];
 $escaped = [];
 foreach ($vals as $v) {
