@@ -56,17 +56,22 @@ if ($serviceId > 0) {
 if ($plat !== '' && !isset($platforms[$plat])) $plat = '';
 
 // Ringkasan server dan kategori untuk platform terpilih.
+// Server dan kategori dihitung dengan ekspresi yang sama seperti daftar layanan,
+// jadi angka di dropdown selalu sama dengan jumlah kartu yang tampil.
+$srvSql = "TRIM(IFNULL(NULLIF(sosmed_server,''),'Utama'))";
+$catSql = "TRIM(IFNULL(NULLIF(sosmed_category,''),'Lainnya'))";
 $servers = [];
 $categories = [];
+$brandIn = '';
 if ($ready && $plat !== '') {
-    $pEsc = mysqli_real_escape_string($conn, $plat);
     $labels = array_unique(array_merge([$plat], $platforms[$plat]['labels'] ?? []));
     $in = [];
     foreach ($labels as $lb) $in[] = "'" . mysqli_real_escape_string($conn, $lb) . "'";
-    $where = "source='sosmed' AND status=1 AND brand IN (" . implode(',', $in) . ")";
+    $brandIn = implode(',', $in);
+    $whereBase = "source='sosmed' AND status=1 AND brand IN ($brandIn)";
 
-    $qs = mysqli_query($conn, "SELECT sosmed_server srv, COUNT(*) jumlah FROM arbakti_products
-                               WHERE $where GROUP BY sosmed_server ORDER BY sosmed_server ASC");
+    $qs = mysqli_query($conn, "SELECT $srvSql AS srv, COUNT(DISTINCT id) jumlah FROM arbakti_products
+                               WHERE $whereBase GROUP BY srv ORDER BY srv ASC");
     if ($qs) while ($r = mysqli_fetch_assoc($qs)) {
         $label = arb_sosmed_server_label($r['srv']);
         $servers[$label] = ($servers[$label] ?? 0) + (int)$r['jumlah'];
@@ -75,9 +80,9 @@ if ($ready && $plat !== '') {
     if ($server === '' || !isset($servers[$server])) $server = (string)array_key_first($servers);
 
     $srvEsc = mysqli_real_escape_string($conn, $server);
-    $whereServer = $where . " AND (sosmed_server='$srvEsc' OR (sosmed_server='' AND '$srvEsc'='Utama'))";
-    $qc = mysqli_query($conn, "SELECT sosmed_category cat, COUNT(*) jumlah FROM arbakti_products
-                               WHERE $whereServer GROUP BY sosmed_category ORDER BY jumlah DESC");
+    $whereServer = $whereBase . " AND $srvSql='$srvEsc'";
+    $qc = mysqli_query($conn, "SELECT $catSql AS cat, COUNT(DISTINCT id) jumlah FROM arbakti_products
+                               WHERE $whereServer GROUP BY cat ORDER BY jumlah DESC");
     if ($qc) while ($r = mysqli_fetch_assoc($qc)) {
         $label = trim((string)$r['cat']) !== '' ? (string)$r['cat'] : 'Lainnya';
         $categories[$label] = ($categories[$label] ?? 0) + (int)$r['jumlah'];
@@ -91,18 +96,13 @@ if ($ready && $plat !== '') {
 $rows = [];
 $total = 0;
 if ($ready && !$service && $plat !== '' && $category !== '') {
-    $pEsc = mysqli_real_escape_string($conn, $plat);
-    $labels = array_unique(array_merge([$plat], $platforms[$plat]['labels'] ?? []));
-    $in = [];
-    foreach ($labels as $lb) $in[] = "'" . mysqli_real_escape_string($conn, $lb) . "'";
     $srvEsc = mysqli_real_escape_string($conn, $server);
     $catEsc = mysqli_real_escape_string($conn, $category);
-    $where = ["source='sosmed'", "status=1", "brand IN (" . implode(',', $in) . ")",
-        "(sosmed_server='$srvEsc' OR (sosmed_server='' AND '$srvEsc'='Utama'))",
-        "(sosmed_category='$catEsc' OR (sosmed_category='' AND '$catEsc'='Lainnya'))"];
+    $where = ["source='sosmed'", "status=1", "brand IN ($brandIn)",
+        "$srvSql='$srvEsc'", "$catSql='$catEsc'"];
     if ($search !== '') $where[] = "name LIKE '%" . mysqli_real_escape_string($conn, $search) . "%'";
     $w = implode(' AND ', $where);
-    $qc = mysqli_query($conn, "SELECT COUNT(*) c FROM arbakti_products WHERE $w");
+    $qc = mysqli_query($conn, "SELECT COUNT(DISTINCT id) c FROM arbakti_products WHERE $w");
     if ($qc) $total = (int)(mysqli_fetch_assoc($qc)['c'] ?? 0);
     $offset = ($page - 1) * $per;
     $qr = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE $w ORDER BY price_modal ASC, name ASC LIMIT $offset, $per");
@@ -395,8 +395,26 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
             <label class="field-label" for="q">Cari</label>
             <input id="q" name="q" type="search" class="field" placeholder="Nama layanan" value="<?= htmlspecialchars($search) ?>" aria-label="Cari layanan">
         </div>
-        <button type="submit" class="btn btn-primary">Tampilkan</button>
+        <button type="submit" class="btn btn-primary" id="pickSubmit">Tampilkan</button>
     </form>
+
+    <script>
+    (function () {
+        var form = document.getElementById('sosmedPick');
+        if (!form) return;
+        var srv = document.getElementById('s');
+        var cat = document.getElementById('c');
+        var btn = document.getElementById('pickSubmit');
+        // Tanpa tombol: ubah server atau kategori langsung memuat daftar baru.
+        if (btn) btn.hidden = true;
+        function go(resetCat) {
+            if (resetCat && cat && cat.options.length) cat.selectedIndex = 0;
+            form.submit();
+        }
+        if (srv) srv.addEventListener('change', function () { go(true); });
+        if (cat) cat.addEventListener('change', function () { go(false); });
+    })();
+    </script>
 
     <div class="toolbar" style="margin-top:18px">
         <p class="count"><?= (int)$total ?> layanan<?= $search !== '' ? ' cocok' : '' ?> · <?= htmlspecialchars($server) ?> · <?= htmlspecialchars($category) ?></p>

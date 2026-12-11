@@ -164,9 +164,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
 
         if ($action === 'sync') {
-            $res = arb_sync_products(['topup']);
-            $sosmed = arb_sosmed_sync();
-            $res['sosmed'] = $sosmed;
+            // Sinkron sosmed menarik puluhan ribu baris. Batas waktu dan memori
+            // dilonggarkan supaya proses tidak berhenti dengan HTTP 500.
+            @set_time_limit(0);
+            @ini_set('memory_limit', '512M');
+            @ignore_user_abort(true);
+            $res = [];
+            try {
+                $res = arb_sync_products(['topup']);
+            } catch (Throwable $e) {
+                $res['topup'] = ['ok' => false, 'error' => $e->getMessage(), 'total' => 0, 'inserted' => 0, 'updated' => 0];
+            }
+            try {
+                $res['sosmed'] = arb_sosmed_sync();
+            } catch (Throwable $e) {
+                $res['sosmed'] = ['ok' => false, 'error' => 'Sinkron sosmed gagal: ' . $e->getMessage(), 'total' => 0, 'inserted' => 0, 'updated' => 0];
+            }
             $labels = ['topup' => 'Top up', 'sosmed' => 'Sosmed'];
             foreach ($res as $source => $row) {
                 $label = $labels[$source] ?? ucfirst($source);

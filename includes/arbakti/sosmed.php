@@ -202,50 +202,110 @@ if (!function_exists('arb_sosmed_purge_extra')) {
 }
 
 if (!function_exists('arb_sosmed_sync')) {
+    /**
+     * Sinkron katalog sosmed. Puluhan ribu baris, jadi ditulis dengan upsert
+     * borongan per 300 baris di dalam transaksi, bukan satu query per layanan.
+     */
     function arb_sosmed_sync() {
+        global $conn;
+        @set_time_limit(0);
+        @ini_set('memory_limit', '512M');
+        @ignore_user_abort(true);
+
         $res = arb_sosmed_services(true);
         if (empty($res['ok'])) {
             arb_sync_log('sosmed', 0, 0, 0, false, $res['error']);
             return ['ok' => false, 'error' => $res['error'], 'total' => 0, 'inserted' => 0, 'updated' => 0];
         }
+        if (!$conn) {
+            return ['ok' => false, 'error' => 'Database tidak siap.', 'total' => 0, 'inserted' => 0, 'updated' => 0];
+        }
+
         $c = arb_cfg();
-        $ins = 0;
-        $upd = 0;
+        $rows = [];
         $allowed = 0;
         foreach ($res['items'] as $item) {
-            $platform = arb_sosmed_allowed($item['platform']);
+            $platform = arb_sosmed_allowed($item['platform'] ?? '');
             if ($platform === '') continue;
-            $item['platform'] = $platform;
             $allowed++;
             $bits = [];
             if ($item['min'] > 0) $bits[] = 'min ' . $item['min'];
             if ($item['max'] > 0 && $item['max'] <= 100000000) $bits[] = 'maks ' . $item['max'];
             if (!empty($item['refill'])) $bits[] = 'garansi refill';
-            if ($item['note'] !== '') $bits[] = $item['note'];
-            $row = [
+            if (($item['note'] ?? '') !== '') $bits[] = $item['note'];
+            $modal = (float)($item['price'] ?? 0);
+            $rows[] = [
                 'ext_id' => (string)$item['id'],
-                'variant' => '',
-                'name' => $item['name'],
-                'category' => $item['platform'] !== '' ? $item['platform'] : 'Lainnya',
-                'brand' => $item['platform'] !== '' ? $item['platform'] : 'Lainnya',
-                'image' => '',
-                'price' => (float)$item['price'],
-                'min' => (int)$item['min'],
-                'max' => (int)$item['max'],
-                'stock' => 0,
-                'status' => 1,
-                'note' => mb_substr(implode(' · ', $bits), 0, 250),
+                'name' => mb_substr((string)($item['name'] ?? ''), 0, 190),
+                'brand' => $platform,
+                'price_modal' => $modal,
+                'price_buyer' => arb_price_for($modal, $c['markup']),
+                'price_reseller' => arb_price_for($modal, $c['markup_reseller']),
+                'min' => max(1, (int)($item['min'] ?? 1)),
+                'max' => arb_sosmed_max($item['max'] ?? 0),
+                'note' => mb_substr(implode(' · ', $bits), 0, 255),
+                'server' => mb_substr((string)($item['server'] ?? 'Utama'), 0, 64),
+                'category' => mb_substr((string)($item['category'] ?? 'Lainnya'), 0, 64),
             ];
-            $saved = arb_product_save('sosmed', $row, $c['markup']);
-            if ($saved === 'insert') $ins++;
-            elseif ($saved === 'update') $upd++;
-            $ext = mysqli_real_escape_string($conn, (string)$item['id']);
-            $srv = mysqli_real_escape_string($conn, (string)$item['server']);
-            $cat = mysqli_real_escape_string($conn, (string)$item['category']);
-            mysqli_query($conn, "UPDATE arbakti_products SET sosmed_server='$srv', sosmed_category='$cat'
-                                 WHERE source='sosmed' AND ext_id='$ext' LIMIT 1");
         }
-        $purged = arb_sosmed_purge_extra();
+
+        if (empty($rows)) {
+            arb_sync_log('sosmed', 0, 0, 0, false, 'Tidak ada layanan yang cocok dengan daftar platform.');
+            return ['ok' => false, 'error' => 'Tidak ada layanan yang cocok dengan daftar platform.', 'total' => 0, 'inserted' => 0, 'updated' => 0];
+        }
+
+        $existing = [];
+        $q = mysqli_query($conn, "SELECT ext_id FROM arbakti_products WHERE source='sosmed'");
+        if ($q) while ($r = mysqli_fetch_assoc($q)) $existing[(string)$r['ext_id']] = true;
+
+        $ins = 0;
+        $upd = 0;
+        $chunks = array_chunk($rows, 300);
+        foreach ($chunks as $chunk) {
+            $values = [];
+            foreach ($chunk as $row) {
+                $ext = mysqli_real_escape_string($conn, $row['ext_id']);
+                $name = mysqli_real_escape_string($conn, $row['name']);
+                $brand = mysqli_real_escape_string($conn, $row['brand']);
+                $note = mysqli_real_escape_string($conn, $row['note']);
+                $srv = mysqli_real_escape_string($conn, $row['server']);
+                $cat = mysqli_real_escape_string($conn, $row['category']);
+                $values[] = "('sosmed','$ext','','$name','$brand','$brand','',"
+                    . (float)$row['price_modal'] . ',' . (float)$row['price_buyer'] . ',' . (float)$row['price_reseller'] . ','
+                    . "0,1,'$note'," . (int)$row['min'] . ',' . (int)$row['max'] . ",'$srv','$cat')";
+            }
+            $sql = "INSERT INTO arbakti_products
+                    (source, ext_id, variant, name, category, brand, image, price_modal, price_buyer, price_reseller,
+                     stock, status, note, min_qty, max_qty, sosmed_server, sosmed_category)
+                    VALUES " . implode(',', $values) . "
+                    ON DUPLICATE KEY UPDATE name=VALUES(name), category=VALUES(category), brand=VALUES(brand),
+                     price_modal=VALUES(price_modal), price_buyer=VALUES(price_buyer), price_reseller=VALUES(price_reseller),
+                     status=VALUES(status), note=VALUES(note), min_qty=VALUES(min_qty), max_qty=VALUES(max_qty),
+                     sosmed_server=VALUES(sosmed_server), sosmed_category=VALUES(sosmed_category)";
+
+            mysqli_begin_transaction($conn);
+            try {
+                if (!mysqli_query($conn, $sql)) {
+                    throw new RuntimeException(mysqli_error($conn));
+                }
+                mysqli_commit($conn);
+            } catch (Throwable $e) {
+                mysqli_rollback($conn);
+                arb_sync_log('sosmed', $allowed, $ins, $upd, false, 'Gagal menulis batch: ' . $e->getMessage());
+                return ['ok' => false, 'error' => 'Gagal menulis batch: ' . $e->getMessage(), 'total' => $allowed, 'inserted' => $ins, 'updated' => $upd];
+            }
+            foreach ($chunk as $row) {
+                if (isset($existing[$row['ext_id']])) $upd++;
+                else { $ins++; $existing[$row['ext_id']] = true; }
+            }
+        }
+
+        try {
+            $purged = arb_sosmed_purge_extra();
+        } catch (Throwable $e) {
+            $purged = 0;
+        }
+
         $msg = 'Sinkron selesai';
         if ($purged > 0) $msg .= ', ' . $purged . ' layanan di luar daftar dibersihkan';
         arb_sync_log('sosmed', $allowed, $ins, $upd, true, $msg);

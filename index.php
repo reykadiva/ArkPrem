@@ -243,20 +243,10 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
         var DURATION = 420;
         var HOLD = 5000;
 
-        function gapPx() {
-            var g = parseFloat(window.getComputedStyle(track).columnGap || '0');
-            return isNaN(g) ? 0 : g;
-        }
-
-        function metrics() {
-            var S = stage.clientWidth || 1;
-            var W = slides[0].getBoundingClientRect().width || S * 0.7;
-            return { stage: S, slide: W, step: W + gapPx() };
-        }
 
         function offsetFor(p) {
-            var m = metrics();
-            return (m.stage - m.slide) / 2 - p * m.step;
+            // Satu langkah = satu lebar viewport penuh.
+            return -(p * (stage.clientWidth || 1));
         }
 
         function realIndex() { return (pos - 1 + total) % total; }
@@ -270,8 +260,7 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
             }
             track.style.transform = 'translateX(' + offsetFor(pos).toFixed(2) + 'px)';
             slides.forEach(function (s, i) {
-                var d = Math.abs(i - pos);
-                s.className = 'slide' + (d === 0 ? ' is-active' : (d === 1 ? ' is-near' : ''));
+                s.className = 'slide' + (i === pos ? ' is-active' : '');
             });
             var r = realIndex();
             dots.forEach(function (d, i) { d.setAttribute('aria-current', i === r ? 'true' : 'false'); });
