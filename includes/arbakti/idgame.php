@@ -85,12 +85,19 @@ if (!function_exists('arb_idgame_games')) {
             if (!is_array($row)) continue;
             $slug = trim((string)($row['slug'] ?? ''));
             if ($slug === '') continue;
+            // Nama field daftar server berbeda antar versi API, jadi dibaca fleksibel.
+            $zoneList = '';
+            foreach (['listZoneId', 'list_zone_id', 'zoneList', 'zone_list', 'serverList', 'servers', 'listServerId'] as $zk) {
+                $zv = $row[$zk] ?? null;
+                if (is_string($zv) && trim($zv) !== '') { $zoneList = trim($zv); break; }
+                if (is_array($zv) && $zv) { $zoneList = implode(',', array_map('strval', $zv)); break; }
+            }
             $items[] = [
                 'name' => (string)($row['name'] ?? $slug),
                 'slug' => $slug,
                 'endpoint' => (string)($row['endpoint'] ?? ('/api/v1/game/' . $slug)),
                 'has_zone' => !empty($row['hasZoneId']),
-                'zone_list' => (string)($row['listZoneId'] ?? ''),
+                'zone_list' => $zoneList,
             ];
         }
         arb_cache_set($key, $items, 21600);
@@ -338,6 +345,60 @@ if (!function_exists('arb_idgame_zone_options')) {
     }
 }
 
+if (!function_exists('arb_idgame_zone_map')) {
+    /**
+     * Daftar server untuk game yang dipastikan memakai pilihan server, dipakai
+     * kalau API tidak mengirim listZoneId. Bisa ditimpa dari panel lewat
+     * pengaturan arbakti_server_map berisi {"GENSHIN IMPACT": ["America", ...]}.
+     * @return array<int,string>
+     */
+    function arb_idgame_zone_map() {
+        $map = [
+            'GENSHIN IMPACT' => ['America', 'Europe', 'Asia', 'TW, HK, MO'],
+            'HONKAI STAR RAIL' => ['America', 'Europe', 'Asia', 'TW, HK, MO'],
+            'ZENLESS ZONE ZERO' => ['America', 'Europe', 'Asia', 'TW, HK, MO'],
+            'WUTHERING WAVES' => ['America', 'Europe', 'Asia', 'SEA'],
+        ];
+        $raw = trim((string)ark_setting('arbakti_server_map', ''));
+        if ($raw !== '') {
+            $json = json_decode($raw, true);
+            if (is_array($json)) {
+                foreach ($json as $k => $v) {
+                    $key = arb_idgame_norm((string)$k);
+                    if ($key === '') continue;
+                    if (is_string($v)) $v = preg_split('/[,;|\n]+/', $v) ?: [];
+                    if (!is_array($v)) continue;
+                    $list = [];
+                    foreach ($v as $item) {
+                        $item = trim((string)$item);
+                        if ($item !== '') $list[] = $item;
+                    }
+                    if ($list) $map[$key] = $list;
+                }
+            }
+        }
+        return $map;
+    }
+}
+
+if (!function_exists('arb_idgame_zone_fallback')) {
+    /** Pilihan server cadangan dari pengaturan, atau [] kalau game ini tidak terdaftar. */
+    function arb_idgame_zone_fallback($brand, $slug) {
+        $map = arb_idgame_zone_map();
+        foreach ([$brand, $slug] as $cand) {
+            $key = arb_idgame_norm((string)$cand);
+            if ($key !== '' && isset($map[$key])) {
+                $out = [];
+                foreach ($map[$key] as $label) {
+                    $out[] = ['value' => $label, 'label' => $label];
+                }
+                return $out;
+            }
+        }
+        return [];
+    }
+}
+
 if (!function_exists('arb_idgame_spec')) {
     /**
      * Kemampuan cek ID satu produk: ada endpoint-nya tidak, butuh Zone atau tidak,
@@ -359,6 +420,12 @@ if (!function_exists('arb_idgame_spec')) {
                 $out['zones'] = arb_idgame_zone_options($game['zone_list'] ?? '');
                 break;
             }
+        }
+        if (!$out['has_zone'] || count($out['zones']) === 0) {
+            // Server dropdown tetap tampil untuk game yang memang berbasis server,
+            // meskipun API belum mengirim daftarnya.
+            $out['zones'] = arb_idgame_zone_fallback($brand, $slug);
+            if (count($out['zones']) > 0) $out['has_zone'] = true;
         }
         $out['available'] = true;
         return $out;
