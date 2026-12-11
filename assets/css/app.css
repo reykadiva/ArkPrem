@@ -330,6 +330,7 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 
 /* ---------- detail & pembayaran ---------- */
 .detail { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.detail > .detail-main:only-child { grid-column: 1 / -1; }
 .detail-main, .detail-side { padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .detail-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 18px; }
 .detail-cover { flex: 0 0 auto; width: 52px; height: 72px; border-radius: var(--r-sm); object-fit: cover; border: 1px solid var(--border); }

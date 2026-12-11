@@ -217,7 +217,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
 
             <p class="detail-note" style="display:block">
                 Harga Rp <?= number_format($sellPer1000, 0, ',', '.') ?> per 1.000 unit.
-                Batas <?= number_format($min, 0, ',', '.') ?><?= $max > 0 ? ' sampai ' . number_format($max, 0, ',', '.') : ' ke atas' ?> unit.
+                <?= $max > 0 ? 'Batas ' . number_format($min, 0, ',', '.') . ' sampai ' . number_format($max, 0, ',', '.') : 'Minimal ' . number_format($min, 0, ',', '.') ?> unit.
             </p>
 
             <form method="post" action="sosmed-order.php" id="smForm"
