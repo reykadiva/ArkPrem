@@ -305,12 +305,15 @@ foreach (ark_manual_catalog() as $mp) {
                         // Paket yang belum berharga resmi ditandai "Harga Custom",
                         // bukan angka Rp 1 yang membingungkan.
                         $is_custom = ($pkg['price'] <= 1) || (stripos((string)$pkg['name'], 'custom') !== false);
+                        // Nama paket yang kosong atau hanya "-" diganti label jelas.
+                        $pkg_label = trim((string)$pkg['name']);
+                        if ($pkg_label === '' || $pkg_label === '-') $pkg_label = 'Paket Custom';
                         $price_fmt = $is_custom ? 'Harga Custom' : 'Rp ' . number_format($pkg['price'], 0, ',', '.');
                         $pkg_note = $is_custom ? 'Konsultasi & penyesuaian fitur via Admin' : '';
                         $message = ark_wa_fill($wa_template, [
                             'web_name' => $web_name,
                             'produk'   => $prod['name'],
-                            'paket'    => $pkg['name'],
+                            'paket'    => $pkg_label,
                             'jenis'    => 'Bot WA/Telegram',
                             'qty'      => '1',
                             'role'     => $role_label,
@@ -322,7 +325,7 @@ foreach (ark_manual_catalog() as $mp) {
                         ?>
                         <div class="bp-pkg">
                             <span class="min-w-0">
-                                <span class="bp-pkg-name block"><?= htmlspecialchars($pkg['name']) ?></span>
+                                <span class="bp-pkg-name block"><?= htmlspecialchars($pkg_label) ?></span>
                                 <span class="bp-pkg-price block"><?= $price_fmt ?></span>
                                 <?php if ($pkg_note !== ''): ?><span class="bp-pkg-note block" style="font-size:10.5px;color:#9A9AA3;margin-top:2px"><?= $pkg_note ?></span><?php endif; ?>
                             </span>
