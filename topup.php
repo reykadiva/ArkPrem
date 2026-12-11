@@ -106,6 +106,14 @@ if (!$detail && $brand !== '' && $ready) {
     } else {
         $brand_all_count = count($brand_rows);
         $regions = arb_region_list($brand_rows, $price_col);
+        // Indonesia selalu di depan, lalu paket umum, baru region lain.
+        if (count($regions) > 1) {
+            $ordered = [];
+            foreach (['ID', 'UMUM'] as $first) {
+                if (isset($regions[$first])) { $ordered[$first] = $regions[$first]; unset($regions[$first]); }
+            }
+            $regions = $ordered + $regions;
+        }
         // Semua paket dirender; region dipilih lewat pill dan difilter di klien.
         if ($region !== '' && isset($regions[$region])) {
             $region_active = $region;
