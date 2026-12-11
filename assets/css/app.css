@@ -757,7 +757,8 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .wa-input .field { padding-left: 58px; }
 
 /* ---------- gambar: skeleton halus sampai aset siap ---------- */
-.media-hold { position: relative; overflow: hidden; background: #16171A; }
+.media-hold { overflow: hidden; background: #16171A; }
+.media-hold.media-rel { position: relative; }
 .media-hold::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(100deg, rgba(255,255,255,0) 20%, rgba(255,255,255,.06) 45%, rgba(255,255,255,0) 70%);

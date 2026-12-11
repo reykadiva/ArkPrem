@@ -1,7 +1,7 @@
 (function () {
     if (document.getElementById('arkMediaStyle')) return;
     var css = ''
-        + '.media-hold{position:relative;overflow:hidden;background:#16171A}'
+        + '.media-hold{overflow:hidden;background:#16171A}.media-hold.media-rel{position:relative}'
         + '.media-hold::before{content:"";position:absolute;inset:0;pointer-events:none;'
         + 'background:linear-gradient(100deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.07) 45%,rgba(255,255,255,0) 70%);'
         + 'background-size:220% 100%;animation:arkMediaShimmer 1.4s linear infinite}'
@@ -43,6 +43,9 @@
         var host = img.parentElement;
         if (!host) return;
         host.classList.add('media-hold');
+        // Wadah absolute tetap absolute; hanya wadah statis yang diberi relative
+        // agar overlay fallback punya acuan tanpa merusak tata letak.
+        if (getComputedStyle(host).position === 'static') host.classList.add('media-rel');
         var fallback = host.querySelector('.media-fallback');
         if (!fallback) {
             fallback = document.createElement('span');
