@@ -64,6 +64,17 @@ if (!function_exists('arb_sosmed_server_label')) {
     }
 }
 
+if (!function_exists('arb_sosmed_note')) {
+    /** Catatan layanan: buang batas atas mustahil yang terlanjur tersimpan. */
+    function arb_sosmed_note($note) {
+        $t = trim((string)$note);
+        if ($t === '') return '';
+        $t = preg_replace('/\bmaks\s+\d{9,}/iu', '', $t);
+        $t = preg_replace('/\s*·\s*·\s*/u', ' · ', (string)$t);
+        return trim((string)$t, " ·,;\t\n");
+    }
+}
+
 if (!function_exists('arb_sosmed_max')) {
     /** Batas atas dari API kadang berupa angka mustahil; anggap tak terbatas. */
     function arb_sosmed_max($raw) {
@@ -208,7 +219,7 @@ if (!function_exists('arb_sosmed_sync')) {
             $allowed++;
             $bits = [];
             if ($item['min'] > 0) $bits[] = 'min ' . $item['min'];
-            if ($item['max'] > 0) $bits[] = 'maks ' . $item['max'];
+            if ($item['max'] > 0 && $item['max'] <= 100000000) $bits[] = 'maks ' . $item['max'];
             if (!empty($item['refill'])) $bits[] = 'garansi refill';
             if ($item['note'] !== '') $bits[] = $item['note'];
             $row = [

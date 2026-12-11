@@ -418,7 +418,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
                     <h3 class="pack-name"><?= htmlspecialchars(arb_sosmed_clean_name((string)$item['name'])) ?></h3>
                     <span class="tag"><?= $itTag ?></span>
                 </div>
-                <?php if (trim((string)$item['note']) !== ''): ?><p class="pack-note"><?= htmlspecialchars(mb_substr(trim((string)$item['note']), 0, 120)) ?></p><?php endif; ?>
+                <?php $noteTxt = arb_sosmed_note((string)$item['note']); if ($noteTxt !== ''): ?><p class="pack-note"><?= htmlspecialchars(mb_substr($noteTxt, 0, 120)) ?></p><?php endif; ?>
             </div>
             <div class="pack-foot">
                 <div class="price">Rp <?= number_format($sellOf($item), 0, ',', '.') ?><span>per 1.000 · min <?= number_format(max(1, (int)$item['min_qty']), 0, ',', '.') ?></span></div>
