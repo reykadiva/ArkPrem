@@ -708,3 +708,38 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 @media (max-width: 767px) {
   .sosmed-pick { grid-template-columns: 1fr; }
 }
+
+/* ---------- pemisah bagian: garis oranye ke teal dengan emblem wajik ----------
+   Hanya garis 1.5px bergradasi plus satu node kecil; tanpa gambar, jadi tetap
+   tajam di semua kerapatan layar. Ruang vertikalnya yang memberi napas antara
+   kartu kategori dan etalase di bawahnya. */
+.rule-divider {
+  display: flex; align-items: center; gap: 14px;
+  margin: 46px auto 54px;
+}
+.rule-line { position: relative; flex: 1 1 auto; height: 1.5px; border-radius: 2px; }
+.rule-line-left { background: linear-gradient(90deg, rgba(249, 115, 22, 0) 0%, rgba(249, 115, 22, .16) 42%, rgba(249, 115, 22, .85) 100%); }
+.rule-line-right { background: linear-gradient(270deg, rgba(20, 184, 166, 0) 0%, rgba(20, 184, 166, .16) 42%, rgba(20, 184, 166, .85) 100%); }
+.rule-line::before {
+  content: ""; position: absolute; inset: -3px 0; border-radius: 4px; pointer-events: none;
+}
+.rule-line-left::before { background: linear-gradient(90deg, rgba(249, 115, 22, 0) 30%, rgba(249, 115, 22, .18) 100%); filter: blur(4px); }
+.rule-line-right::before { background: linear-gradient(270deg, rgba(20, 184, 166, 0) 30%, rgba(20, 184, 166, .18) 100%); filter: blur(4px); }
+.rule-mark {
+  position: relative; flex: 0 0 auto; width: 14px; height: 14px;
+  transform: rotate(45deg); border-radius: 2px;
+  background: #121212;
+  border: 1.5px solid transparent;
+  background-image: linear-gradient(#121212, #121212), linear-gradient(135deg, rgba(249, 115, 22, .9), rgba(20, 184, 166, .9));
+  background-origin: border-box; background-clip: padding-box, border-box;
+  box-shadow: 0 0 12px rgba(249, 115, 22, .28), 0 0 12px rgba(20, 184, 166, .22);
+}
+.rule-core {
+  position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
+  transform: translate(-50%, -50%); border-radius: 1px;
+  background: linear-gradient(135deg, #FB923C, #2DD4BF);
+  box-shadow: 0 0 6px rgba(251, 146, 60, .8);
+}
+@media (max-width: 767px) {
+  .rule-divider { margin: 32px auto 32px; gap: 10px; }
+}

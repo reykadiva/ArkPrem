@@ -411,6 +411,15 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
     </section>
 </main>
 
+<?php /* Pemisah antar bagian: garis oranye ke teal dengan emblem wajik di tengah. */ ?>
+<div class="rule-divider wrap" role="presentation" aria-hidden="true">
+    <span class="rule-line rule-line-left"></span>
+    <span class="rule-mark">
+        <span class="rule-core"></span>
+    </span>
+    <span class="rule-line rule-line-right"></span>
+</div>
+
 <?php if (!empty($shelf)): ?>
 <section class="shelf" aria-label="Etalase layanan ArkPrem" style="--shelf-dur: <?= (int)$shelf_dur ?>s">
     <div class="shelf-mask">
