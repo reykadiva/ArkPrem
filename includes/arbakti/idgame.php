@@ -379,9 +379,11 @@ if (!function_exists('arb_idgame_check')) {
         if (!$r['ok']) {
             $msg = trim((string)($r['error'] ?? ''));
             $status = (int)$r['status'];
-            // 404 selalu berarti ID tidak ada. 400/422 hanya dipakai untuk menolak
-            // kalau pesannya memang soal akun, bukan soal parameter internal.
-            if ($status === 404 || (in_array($status, [400, 422], true) && arb_idgame_id_error($msg))) {
+            // 404 selalu berarti ID tidak ada. Balasan 200 dengan status:false juga
+            // jawaban permintaan yang sampai, jadi pesan soal akun tetap ditolak.
+            // 5xx dan 429 dibiarkan lewat supaya gangguan Arbakti tidak mengunci pembeli.
+            $answered = ($status >= 200 && $status < 300) || $status === 404 || in_array($status, [400, 422], true);
+            if ($status === 404 || ($answered && arb_idgame_id_error($msg))) {
                 $out['ok'] = true;
                 $out['valid'] = false;
                 $out['error'] = arb_idgame_message($msg);
@@ -403,7 +405,7 @@ if (!function_exists('arb_idgame_id_error')) {
         foreach ([
             'invalid user', 'user account', 'not recognized', 'not found', 'not exist',
             'does not exist', 'unknown', 'salah', 'tidak ditemukan', 'tidak ada',
-            'kosong', 'invalid', 'wrong',
+            'kosong', 'invalid', 'wrong', 'could not find', 'not find', 'no user',
         ] as $needle) {
             if (strpos($low, $needle) !== false) return true;
         }
@@ -416,7 +418,7 @@ if (!function_exists('arb_idgame_message')) {
     function arb_idgame_message($msg) {
         $msg = trim((string)$msg);
         $low = strtolower($msg);
-        foreach (['invalid user', 'not recognized', 'not found', 'unknown user', 'unknown', 'user not exist'] as $needle) {
+        foreach (['invalid user', 'not recognized', 'not found', 'unknown user', 'unknown', 'user not exist', 'could not find', 'not find', 'no user'] as $needle) {
             if ($low !== '' && strpos($low, $needle) !== false) {
                 return 'ID atau Zone tidak dikenali server game. Periksa lagi sebelum membayar.';
             }
