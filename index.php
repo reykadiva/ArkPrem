@@ -216,58 +216,83 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
     (function () {
         var stage = document.getElementById('slideStage');
         var track = document.getElementById('slideTrack');
+        var slider = stage ? stage.closest('.hero-slider') : null;
         if (!stage || !track) return;
         var real = Array.prototype.slice.call(track.children);
         var total = real.length;
         if (total < 2) return;
 
-        // Clone di kedua ujung: yang terakhir dipasang di depan, yang pertama di
-        // belakang. Perpindahan ke ujung selalu bergeser ke clone dulu, lalu
-        // posisi direset tanpa animasi supaya tidak ada ruang kosong.
-        var lastClone = real[total - 1].cloneNode(true);
-        var firstClone = real[0].cloneNode(true);
-        [lastClone, firstClone].forEach(function (c) {
+        // Dua clone di tiap ujung supaya pratinjau kiri dan kanan selalu terisi,
+        // termasuk saat berada di slide pertama atau terakhir.
+        var CLONES = Math.min(2, total);
+        var head = real.slice(total - CLONES).map(function (s) { return s.cloneNode(true); });
+        var tail = real.slice(0, CLONES).map(function (s) { return s.cloneNode(true); });
+        head.concat(tail).forEach(function (c) {
             c.setAttribute('aria-hidden', 'true');
             c.removeAttribute('data-i');
         });
-        track.insertBefore(lastClone, real[0]);
-        track.appendChild(firstClone);
+        head.reverse().forEach(function (c) { track.insertBefore(c, track.firstChild); });
+        tail.forEach(function (c) { track.appendChild(c); });
 
         var slides = Array.prototype.slice.call(track.children);
+        var FIRST = CLONES;
+        var LAST = CLONES + total - 1;
+        var pos = FIRST;
         var dots = Array.prototype.slice.call(document.querySelectorAll('#slideDots .dot'));
-        var pos = 1;
+        var prevBtn = document.getElementById('slidePrev');
+        var nextBtn = document.getElementById('slideNext');
         var timer = null;
         var lock = 0;
         var lockFallback = 0;
         var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var DURATION = 420;
+        var DURATION = 450;
         var HOLD = 5000;
+        var layout = { slide: 0, gap: 0, step: 0 };
 
-
-        function offsetFor(p) {
-            // Satu langkah = satu lebar viewport penuh.
-            return -(p * (stage.clientWidth || 1));
+        function measure() {
+            var S = stage.clientWidth || 1;
+            var narrow = S < 768;
+            var pct = narrow ? 0.82 : 0.58;
+            var maxW = narrow ? S : 740;
+            var W = Math.min(S * pct, maxW);
+            var gap = narrow ? 8 : 18;
+            layout = { stage: S, slide: W, gap: gap, step: W + gap };
+            stage.style.setProperty('--slide-w', W.toFixed(1) + 'px');
+            stage.style.setProperty('--slide-gap', gap + 'px');
+            stage.style.height = (W * 9 / 16 + 14).toFixed(1) + 'px';
+            if (prevBtn) {
+                prevBtn.style.left = ((S - W) / 2 + 10).toFixed(1) + 'px';
+                prevBtn.style.top = (W * 9 / 16 / 2).toFixed(1) + 'px';
+            }
+            if (nextBtn) {
+                nextBtn.style.right = ((S - W) / 2 + 10).toFixed(1) + 'px';
+                nextBtn.style.top = (W * 9 / 16 / 2).toFixed(1) + 'px';
+            }
+            return layout;
         }
 
-        function realIndex() { return (pos - 1 + total) % total; }
+        function offsetFor(p) {
+            return (layout.stage - layout.slide) / 2 - p * layout.step;
+        }
+
+        function realIndex() {
+            return ((pos - FIRST) % total + total) % total;
+        }
 
         function paint(instant) {
-            var instantNow = instant === false || reduce;
-            if (instantNow) {
-                track.style.transitionDuration = '0s';
-            } else {
-                track.style.transitionDuration = '';
-            }
-            track.style.transform = 'translateX(' + offsetFor(pos).toFixed(2) + 'px)';
-            slides.forEach(function (s, i) {
-                s.className = 'slide' + (i === pos ? ' is-active' : '');
+            var now = instant === false || reduce;
+            if (now) track.classList.add('no-anim');
+            track.style.transform = 'translateY(-50%) translateX(' + offsetFor(pos).toFixed(2) + 'px)';
+            slides.forEach(function (el, i) {
+                var d = i - pos;
+                var near = Math.abs(d) === 1;
+                el.className = 'slide' + (d === 0 ? ' is-active' : (near ? ' is-near' : ''));
             });
             var r = realIndex();
             dots.forEach(function (d, i) { d.setAttribute('aria-current', i === r ? 'true' : 'false'); });
-            if (instantNow) {
-                // Paksa reflow supaya reset tanpa animasi benar-benar diterapkan.
+            if (now) {
                 void track.offsetWidth;
-                track.style.transitionDuration = '';
+                window.requestAnimationFrame(function () { track.classList.remove('no-anim'); });
             }
         }
 
@@ -276,39 +301,37 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
             lock = 0;
         }
 
-        function snapIfCloned() {
-            if (pos === 0) { pos = total; paint(false); }
-            else if (pos === total + 1) { pos = 1; paint(false); }
+        function settle() {
+            if (pos < FIRST) { pos += total; paint(false); }
+            else if (pos > LAST) { pos -= total; paint(false); }
         }
 
         track.addEventListener('transitionend', function (e) {
             if (e.target !== track || e.propertyName !== 'transform') return;
-            snapIfCloned();
+            settle();
             unlock();
         });
 
         function step(delta) {
             if (lock) return;
             lock = 1;
-            // Kunci dilepas lewat transitionend; timer ini hanya jaring pengaman.
             window.clearTimeout(lockFallback);
-            lockFallback = window.setTimeout(function () {
-                snapIfCloned();
-                unlock();
-            }, DURATION + 260);
+            lockFallback = window.setTimeout(function () { settle(); unlock(); }, DURATION + 260);
             pos += delta;
             paint();
         }
 
         function jump(target) {
             if (lock) return;
-            // Lompat jauh cukup satu animasi; ujung terdekat memakai clone.
-            if (target === 1 && pos === total) { step(1); return; }
-            if (target === total && pos === 1) { step(-1); return; }
+            var from = pos;
+            var direct = target - from;
+            // Ujung terdekat memakai clone supaya putaran tidak melompat jauh.
+            if (target === FIRST && from === LAST) { step(1); return; }
+            if (target === LAST && from === FIRST) { step(-1); return; }
             lock = 1;
             window.clearTimeout(lockFallback);
-            lockFallback = window.setTimeout(function () { snapIfCloned(); unlock(); }, DURATION + 420);
-            pos = target;
+            lockFallback = window.setTimeout(function () { settle(); unlock(); }, DURATION + 420);
+            pos = direct === 0 ? from : target;
             paint();
         }
 
@@ -320,38 +343,39 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
         function pause() { window.clearInterval(timer); timer = null; }
 
         dots.forEach(function (d, i) {
-            d.addEventListener('click', function () { jump(i + 1); restart(); });
+            d.addEventListener('click', function () { jump(FIRST + i); restart(); });
         });
-        slides.forEach(function (s, i) {
-            s.addEventListener('click', function () {
-                if (Math.abs(i - pos) !== 1) return;
-                step(i - pos);
+        slides.forEach(function (el, i) {
+            el.addEventListener('click', function () {
+                if (i === pos) return;
+                var d = i - pos;
+                if (Math.abs(d) > CLONES) return;
+                step(d);
                 restart();
             });
         });
+        if (prevBtn) prevBtn.addEventListener('click', function () { step(-1); restart(); });
+        if (nextBtn) nextBtn.addEventListener('click', function () { step(1); restart(); });
         stage.addEventListener('keydown', function (e) {
             if (e.key === 'ArrowRight') { e.preventDefault(); step(1); restart(); }
             if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); restart(); }
         });
-        var prevBtn = document.getElementById('slidePrev');
-        var nextBtn = document.getElementById('slideNext');
-        if (prevBtn) prevBtn.addEventListener('click', function () { step(-1); restart(); });
-        if (nextBtn) nextBtn.addEventListener('click', function () { step(1); restart(); });
-
         stage.addEventListener('mouseenter', pause);
         stage.addEventListener('mouseleave', restart);
         stage.addEventListener('focusin', pause);
         stage.addEventListener('focusout', restart);
         stage.addEventListener('pointerdown', pause);
-        window.addEventListener('pageshow', function () { pause(); paint(false); restart(); });
+        window.addEventListener('pageshow', function () { measure(); pause(); paint(false); restart(); });
         window.addEventListener('resize', function () {
             window.clearTimeout(lockFallback);
             lock = 0;
+            measure();
             paint(false);
         });
 
+        measure();
         paint(false);
-        requestAnimationFrame(function () { paint(true); });
+        requestAnimationFrame(function () { paint(); });
         restart();
     })();
     </script>
