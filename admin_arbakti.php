@@ -270,7 +270,10 @@ if (!empty($who['ok'])) {
 
 $productCounts = ['topup' => 0, 'sosmed' => 0];
 $q = mysqli_query($conn, "SELECT source, COUNT(*) c FROM arbakti_products GROUP BY source");
-if ($q) while ($r = mysqli_fetch_assoc($q)) $productCounts[(string)$r['source']] = (int)$r['c'];
+if ($q) while ($r = mysqli_fetch_assoc($q)) {
+    $srcKey = (string)($r['source'] ?? '');
+    if ($srcKey !== '') $productCounts[$srcKey] = ($productCounts[$srcKey] ?? 0) + (int)($r['c'] ?? 1);
+}
 
 $synced = [];
 $q = mysqli_query($conn, "SELECT source,total,inserted,updated,ok,message,created_at FROM arbakti_syncs WHERE source IN ('topup','sosmed') ORDER BY id DESC LIMIT 6");
@@ -537,15 +540,15 @@ $tabLabels = [
                     <tr>
                         <td>
                             <div class="font-bold truncate max-w-[320px]" title="<?= htmlspecialchars($it['name']) ?>"><?= htmlspecialchars($it['name']) ?></div>
-                            <div class="text-[10.5px] text-[#8B8B93]">#<?= $iid ?> · <?= htmlspecialchars((string)$it['ext_id']) ?><?= $it['sosmed_server'] !== '' ? ' · ' . htmlspecialchars($it['sosmed_server']) : '' ?></div>
+                            <div class="text-[10.5px] text-[#8B8B93]">#<?= $iid ?> · <?= htmlspecialchars((string)($it['ext_id'] ?? '')) ?><?= ($it['sosmed_server'] ?? '') !== '' ? ' · ' . htmlspecialchars((string)$it['sosmed_server']) : '' ?></div>
                         </td>
                         <td><?= a2_money($it['price_modal']) ?></td>
                         <td class="text-[#5EEAD4]"><?= a2_money($it['price_reseller']) ?></td>
                         <td class="text-[#5EEAD4]"><?= a2_money($it['price_buyer']) ?></td>
                         <td colspan="2">
                             <div class="flex items-center gap-1.5">
-                                <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_reseller" type="number" step="any" value="<?= $it['price_manual_reseller'] !== null ? (float)$it['price_manual_reseller'] : '' ?>" placeholder="auto">
-                                <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_buyer" type="number" step="any" value="<?= $it['price_manual_buyer'] !== null ? (float)$it['price_manual_buyer'] : '' ?>" placeholder="auto">
+                                <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_reseller" type="number" step="any" value="<?= ($it['price_manual_reseller'] ?? null) !== null ? (float)$it['price_manual_reseller'] : '' ?>" placeholder="auto">
+                                <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_buyer" type="number" step="any" value="<?= ($it['price_manual_buyer'] ?? null) !== null ? (float)$it['price_manual_buyer'] : '' ?>" placeholder="auto">
                             </div>
                         </td>
                         <td>
