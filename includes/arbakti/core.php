@@ -257,6 +257,8 @@ if (!function_exists('arb_request')) {
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $c['verify_ssl']);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $c['verify_ssl'] ? 2 : 0);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+            curl_setopt($ch, CURLOPT_COOKIEFILE, '');
+            curl_setopt($ch, CURLOPT_COOKIEJAR, '');
 
             $raw = curl_exec($ch);
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);

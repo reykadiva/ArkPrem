@@ -227,13 +227,15 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
         $spec = arb_idgame_spec((string)$detail['ext_id'], (string)$detail['brand'], (string)$detail['name']);
         $idCheck = !empty($spec['available']);
         $needZone = $idCheck && !empty($spec['has_zone']);
+        $zoneOptions = $needZone ? (array)($spec['zones'] ?? []) : [];
+        $useZoneSelect = $idCheck && $needZone && count($zoneOptions) > 0;
         $detailRegion = arb_region_from_name((string)$detail['name'], (string)$detail['brand']);
         $detailNote = arb_note_text($detail['note'], $detail['name']);
         $brandBack = 'topup.php?brand=' . urlencode($brand) . ($region !== '' ? '&region=' . urlencode($region) : '');
         $idValue = (string)($_GET['target'] ?? '');
         $zoneValue = (string)($_GET['zone'] ?? '');
         $targetHelp = $idCheck
-            ? ($needZone ? 'Nama akun dicek otomatis begitu ID dan Zone terisi.' : 'Nama akun dicek otomatis begitu ID terisi.')
+            ? ($needZone ? 'Nama akun dicek otomatis begitu ID dan server terisi.' : 'Nama akun dicek otomatis begitu ID terisi.')
             : 'Game ini tidak mendukung cek nickname otomatis. Pastikan User ID sudah benar sebelum membayar.';
     ?>
     <nav class="crumb" aria-label="Breadcrumb">
@@ -282,7 +284,25 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 </div>
 
                 <div class="form-row">
-                    <?php if ($needZone): ?>
+                    <?php if ($useZoneSelect): ?>
+                    <div class="field-pair">
+                        <div>
+                            <label class="field-label" for="target">ID akun game</label>
+                            <input id="target" name="target" class="field" required minlength="3" maxlength="24"
+                                   inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                   placeholder="Contoh: 12345678" value="<?= htmlspecialchars($idValue) ?>">
+                        </div>
+                        <div>
+                            <label class="field-label" for="zone">Server</label>
+                            <select id="zone" name="zone" class="field field-select" required>
+                                <option value=""<?= $zoneValue === '' ? ' selected' : '' ?>>Pilih Server</option>
+                                <?php foreach ($zoneOptions as $opt): ?>
+                                <option value="<?= htmlspecialchars($opt['value']) ?>"<?= $zoneValue === $opt['value'] ? ' selected' : '' ?>><?= htmlspecialchars($opt['label']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <?php elseif ($needZone): ?>
                     <div class="field-pair">
                         <div>
                             <label class="field-label" for="target">ID akun game</label>
@@ -381,6 +401,28 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     btn.disabled = !allowSubmit;
                 }
 
+                // Pilih-kata status agar tidak ada teks mentah API yang tampil.
+                var MSG = {
+                    loading: 'Mengecek ID akun...',
+                    valid: 'Akun ditemukan: ',
+                    invalid: 'ID tidak ditemukan, periksa lagi datanya.',
+                    need: 'Silakan pilih server terlebih dahulu.',
+                    broken: 'Gagal mengecek ID, silakan coba beberapa saat lagi.'
+                };
+
+                // Nickname bersih sebelum ditampilkan: buang sisa "null" dan
+                // spasi berlebih yang kadang menyusup dari balasan API.
+                function cleanNick(raw) {
+                    var t = String(raw || '').replace(/\s+/g, ' ').trim();
+                    for (var i = 0; i < 3; i++) {
+                        t = t.replace(/(^|\s)(null|undefined|n\/?a|none|kosong)(\s|$)/gi, '$1$3').trim();
+                        t = t.replace(/^[-–—"'` ]+|[-–—"'` ]+$/g, '').trim();
+                    }
+                    if (/^(null|undefined|n\/?a|none|kosong)$/i.test(t)) return '';
+                    if (/^(null|undefined)(\s|$)/i.test(t)) return cleanNick(t.replace(/^(null|undefined)\s*/i, ''));
+                    return t;
+                }
+
                 // Tombol dikunci dari sini, bukan dari HTML: tanpa JavaScript
                 // form lama tetap bisa dikirim dan pengecekan jalan di halaman order.
                 btn.disabled = true;
@@ -397,7 +439,13 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 function check(force) {
                     var p = pair();
                     var key = p.id + '|' + p.zone;
-                    if (p.id.length < 3 || (zoneEl && p.zone === '')) { reset(); return; }
+                    if (p.id.length < 3) { reset(); return; }
+                    if (zoneEl && p.zone === '') {
+                        // Game ber-Zone menunggu pilihan server, bukan memanggil API.
+                        done = { key: '', state: '', text: '' };
+                        paint('need', MSG.need, false);
+                        return;
+                    }
 
                     if (!force && done.key === key && done.state !== '') {
                         paint(done.state, done.text, done.state === 'valid' || done.state === 'skip');
@@ -408,7 +456,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     clearTimeout(timer);
                     if (ctrl) ctrl.abort();
                     ctrl = new AbortController();
-                    paint('loading', 'Mengecek ID akun...', false);
+                    paint('loading', MSG.loading, false);
 
                     // Cek yang menggantung tidak boleh mengunci tombol selamanya.
                     var timed = false;
@@ -439,21 +487,23 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     }).then(function (j) {
                         if (my !== seq) return;
                         if (j.state === 'valid') {
-                            settle('valid', 'Nickname: ' + j.name, true);
+                            var nick = cleanNick(j.name);
+                            if (nick === '') { settle('invalid', MSG.invalid, false); return; }
+                            settle('valid', MSG.valid + nick, true);
                         } else if (j.state === 'invalid') {
-                            settle('invalid', j.message || 'ID tidak ditemukan, periksa lagi datanya.', false);
+                            settle('invalid', MSG.invalid, false);
                         } else if (j.state === 'need') {
-                            reset();
+                            paint('need', MSG.need, false);
+                        } else if (j.state === 'error') {
+                            settle('skip', j.message || MSG.broken, true);
                         } else {
                             // Cek ID tidak tersedia: jangan kunci pembeli.
-                            settle('skip', j.state === 'error' ? (j.message || '') : '', true);
+                            settle('skip', '', true);
                         }
                     }).catch(function (err) {
                         if (my !== seq) return;
                         if (err && err.name === 'AbortError' && !timed) return;
-                        settle('skip', timed
-                            ? 'Pengecekan terlalu lama. Tombol tetap bisa dipakai.'
-                            : 'Pengecekan otomatis gagal tersambung.', true);
+                        settle('skip', MSG.broken, true);
                     });
                 }
 
@@ -465,16 +515,25 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 
                 function watch(el) {
                     if (!el) return;
-                    el.addEventListener('input', function () {
+                    var kind = el.tagName === 'SELECT' ? 'change' : 'input';
+                    el.addEventListener(kind, function () {
                         // Kolom dikosongkan: status lama tidak boleh tertinggal.
                         if (el.value.trim() === '') { reset(); return; }
-                        schedule(DEBOUNCE);
+                        schedule(kind === 'change' ? 120 : DEBOUNCE);
                     });
-                    el.addEventListener('paste', function () { schedule(60); });
-                    el.addEventListener('blur', function () {
-                        clearTimeout(timer);
-                        check(false);
-                    });
+                    if (kind === 'change') {
+                        el.addEventListener('input', function () {
+                            if (el.value.trim() === '') { reset(); return; }
+                            schedule(DEBOUNCE);
+                        });
+                    }
+                    if (kind !== 'change') {
+                        el.addEventListener('paste', function () { schedule(60); });
+                        el.addEventListener('blur', function () {
+                            clearTimeout(timer);
+                            check(false);
+                        });
+                    }
                 }
                 watch(idEl);
                 watch(zoneEl);

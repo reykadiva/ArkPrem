@@ -141,6 +141,20 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
         $max = max(0, (int)($service['max_qty'] ?? 0));
         $canon = arb_sosmed_allowed((string)$service['brand']);
         $note = trim((string)$service['note']);
+        // Tipe layanan menentukan isi kolom target: komentar per baris, link
+        // postingan, atau username tanpa @. "is_link" dan "no_at" dipakai JS.
+        $svcName = mb_strtolower((string)$service['name']);
+        $svcType = mb_strtolower(trim((string)($service['type'] ?? '')));
+        $isComment = $svcType === 'custom_comments' || $svcType === 'comments' || str_contains($svcName, 'komentar') || str_contains($svcName, 'comment');
+        $noAt = str_contains($svcName, 'followers') || str_contains($svcName, 'follower')
+            || str_contains($svcName, 'likes') || str_contains($svcName, 'like')
+            || str_contains($svcName, 'views') || str_contains($svcName, 'view')
+            || str_contains($svcName, 'subscribers') || str_contains($svcName, 'members');
+        $targetLabel = $isComment ? 'Komentar (satu per baris)' : 'Target';
+        $targetPlaceholder = $isComment
+            ? 'Tulis komentar, satu komentar per baris'
+            : ($noAt ? 'Username tanpa @, atau link postingan' : 'Link postingan, username, atau URL profil');
+        $stepQty = max(1, min($min, 100));
     ?>
     <div class="detail">
         <section class="detail-main">
@@ -156,18 +170,39 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
                 <?php if ($min > 1 || $max > 0): ?>Batas pesanan <?= $min ?><?= $max > 0 ? ' sampai ' . $max : '' ?> unit.<?php endif; ?>
             </p>
 
-            <form method="post" action="sosmed-order.php">
+            <form method="post" action="sosmed-order.php" id="smForm"
+                  data-per1000="<?= htmlspecialchars((string)$sellPer1000) ?>"
+                  data-min="<?= $min ?>" data-max="<?= $max ?>"
+                  data-noat="<?= $noAt ? '1' : '' ?>"<?= $isComment ? ' data-comments="1"' : '' ?>>
                 <input type="hidden" name="product_id" value="<?= (int)$service['id'] ?>">
 
                 <div class="form-row">
-                    <label class="field-label" for="target">Target</label>
-                    <input id="target" name="target" class="field" required maxlength="180" placeholder="Link postingan, username, atau URL profil" value="<?= htmlspecialchars((string)($_GET['target'] ?? '')) ?>">
-                    <p class="field-help">Pastikan akun tidak dikunci. Pesanan gagal karena akun privat tidak bisa dikembalikan.</p>
+                    <label class="field-label" for="target"><?= htmlspecialchars($targetLabel) ?></label>
+                    <?php if ($isComment): ?>
+                    <textarea id="target" name="target" class="field field-area" required rows="4" maxlength="900"
+                              placeholder="<?= htmlspecialchars($targetPlaceholder) ?>"><?= htmlspecialchars((string)($_GET['target'] ?? '')) ?></textarea>
+                    <?php else: ?>
+                    <input id="target" name="target" class="field" required maxlength="180"
+                           autocomplete="off" spellcheck="false"
+                           placeholder="<?= htmlspecialchars($targetPlaceholder) ?>" value="<?= htmlspecialchars((string)($_GET['target'] ?? '')) ?>">
+                    <?php endif; ?>
+                    <p class="field-help"><?= $noAt && !$isComment ? 'Tulis username tanpa tanda @. Akun tidak boleh dikunci.' : 'Pastikan akun tidak dikunci. Pesanan gagal karena akun privat tidak bisa dikembalikan.' ?></p>
                 </div>
 
                 <div class="form-row">
                     <label class="field-label" for="qty">Jumlah unit</label>
-                    <input id="qty" name="qty" type="number" class="field" required min="<?= $min ?>" <?= $max > 0 ? 'max="' . $max . '"' : '' ?> value="<?= $min ?>" inputmode="numeric">
+                    <input id="qty" name="qty" type="number" class="field" required min="<?= $min ?>" <?= $max > 0 ? 'max="' . $max . '"' : '' ?> step="<?= $stepQty ?>" value="<?= $min ?>" inputmode="numeric">
+                    <p class="field-help" id="qtyHelp"<?= $max > 0 ? '' : ' hidden' ?>>Batas <?= $min ?><?= $max > 0 ? ' sampai ' . $max : '' ?> unit.</p>
+                </div>
+
+                <div class="form-row">
+                    <div class="total">
+                        <div>
+                            <p>Total bayar</p>
+                            <div class="price" id="smPrice">Rp <?= number_format((int)ceil($sellPer1000 * $min / 1000), 0, ',', '.') ?></div>
+                        </div>
+                        <span class="tag"><?= $is_reseller ? 'Harga reseller' : 'Harga buyer' ?></span>
+                    </div>
                 </div>
 
                 <div class="form-row">
@@ -177,8 +212,57 @@ $page_title = $service ? (string)$service['name'] : ($plat !== '' ? $plat : 'Sos
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Lanjut ke pembayaran</button>
+                <button type="submit" class="btn btn-primary" id="smBtn">Lanjut ke pembayaran</button>
             </form>
+
+            <script>
+            (function () {
+                var form = document.getElementById('smForm');
+                if (!form) return;
+                var qtyEl = document.getElementById('qty');
+                var priceEl = document.getElementById('smPrice');
+                var helpEl = document.getElementById('qtyHelp');
+                var btn = document.getElementById('smBtn');
+                var target = document.getElementById('target');
+                var per1000 = parseFloat(form.getAttribute('data-per1000')) || 0;
+                var min = parseInt(form.getAttribute('data-min'), 10) || 1;
+                var max = parseInt(form.getAttribute('data-max'), 10) || 0;
+                var fmt = new Intl.NumberFormat('id-ID');
+
+                function total(qty) {
+                    return Math.ceil(per1000 * qty / 1000);
+                }
+
+                function paint() {
+                    var qty = parseInt(qtyEl.value, 10) || 0;
+                    var bad = false;
+                    if (qty < min) bad = true;
+                    if (max > 0 && qty > max) bad = true;
+                    qtyEl.setAttribute('aria-invalid', bad ? 'true' : 'false');
+                    btn.disabled = bad || qty < 1;
+                    if (priceEl) priceEl.textContent = 'Rp ' + fmt.format(total(Math.max(qty, 1)));
+                    if (helpEl) {
+                        helpEl.hidden = !bad;
+                        helpEl.textContent = max > 0
+                            ? 'Batas ' + fmt.format(min) + ' sampai ' + fmt.format(max) + ' unit.'
+                            : 'Minimal ' + fmt.format(min) + ' unit.';
+                    }
+                }
+
+                qtyEl.addEventListener('input', paint);
+                paint();
+
+                form.addEventListener('submit', function (ev) {
+                    var qty = parseInt(qtyEl.value, 10) || 0;
+                    var ok = qty >= min && (max <= 0 || qty <= max);
+                    var filled = target && target.value.trim() !== '';
+                    if (!ok || !filled) {
+                        ev.preventDefault();
+                        paint();
+                    }
+                });
+            })();
+            </script>
         </section>
 
         <aside class="detail-side">

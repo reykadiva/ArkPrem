@@ -2,15 +2,17 @@
 /**
  * ArkPrem - cek ID akun game untuk form top up.
  *
- * Dipanggil topup.php sambil pembeli mengetik ID (dan Zone). Hanya membaca,
- * tidak menyimpan apa pun, dan hanya menerima SKU yang benar-benar dijual.
+ * Dipanggil topup.php sambil pembeli mengetik ID (dan memilih server). Hanya
+ * membaca, tidak menyimpan apa pun, dan hanya menerima SKU yang benar-benar
+ * dijual. Semua pesan yang keluar sudah kalimat baku, tidak pernah teks mentah
+ * dari API.
  *
  * Jawaban state:
- *   valid       nama akun ketemu
- *   invalid     ID atau Zone ditolak server game
- *   need        Zone belum ikut dikirim
+ *   valid       nama akun ketemu dan bersih
+ *   invalid     ID, Zone, atau server ditolak server game
+ *   need        server / zone belum dipilih
  *   unavailable cek ID tidak tersedia untuk game ini, form boleh lanjut
- *   error       permintaan tidak sah atau terlalu sering
+ *   error       permintaan tidak sah atau sedang ada gangguan
  */
 
 require __DIR__ . '/config.php';
@@ -23,6 +25,10 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex');
 
+const IDCEK_INVALID = 'ID tidak ditemukan, periksa lagi datanya.';
+const IDCEK_NEED = 'Silakan pilih server terlebih dahulu.';
+const IDCEK_BROKEN = 'Gagal mengecek ID, silakan coba beberapa saat lagi.';
+
 function idcek_reply(array $body, $code = 200) {
     http_response_code((int)$code);
     echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -30,12 +36,12 @@ function idcek_reply(array $body, $code = 200) {
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-    idcek_reply(['state' => 'error', 'message' => 'Metode tidak didukung.'], 405);
+    idcek_reply(['state' => 'error', 'message' => IDCEK_BROKEN], 405);
 }
 // Tiap cek memanggil API Arbakti yang dibatasi 10 kali per menit, jadi satu IP
 // dijaga di bawah itu. Hasil yang sudah pasti juga disimpan di arbakti_cache.
 if (!ark_rl_hit('topup-cek', 20, 60)) {
-    idcek_reply(['state' => 'error', 'message' => 'Terlalu banyak pengecekan. Tunggu sebentar.'], 429);
+    idcek_reply(['state' => 'error', 'message' => 'Terlalu banyak pengecekan. Tunggu sebentar lalu coba lagi.'], 429);
 }
 
 $sku = trim((string)($_POST['sku'] ?? ''));
@@ -43,9 +49,9 @@ $id = trim((string)($_POST['target'] ?? ''));
 $zone = trim((string)($_POST['zone'] ?? ''));
 
 if ($sku === '' || $id === '') {
-    idcek_reply(['state' => 'error', 'message' => 'SKU dan ID wajib diisi.'], 400);
+    idcek_reply(['state' => 'error', 'message' => 'ID akun belum diisi.'], 400);
 }
-if (mb_strlen($id) > 40 || mb_strlen($zone) > 16) {
+if (mb_strlen($id) > 40 || mb_strlen($zone) > 32) {
     idcek_reply(['state' => 'error', 'message' => 'ID terlalu panjang.'], 400);
 }
 if (!arb_ready()) {
@@ -66,21 +72,21 @@ if (empty($spec['available'])) {
     idcek_reply(['state' => 'unavailable']);
 }
 if (!empty($spec['has_zone']) && $zone === '') {
-    idcek_reply(['state' => 'need', 'message' => 'Lengkapi Zone / server untuk mengecek akun.']);
+    idcek_reply(['state' => 'need', 'message' => IDCEK_NEED]);
 }
 
 $res = arb_idgame_check($sku, $zone !== '' ? $id . ' ' . $zone : $id, $brand, $name);
 
 if (empty($res['ok'])) {
-    // Cakupan atau jaringan Arbakti belum siap. Halaman order juga melewatkan
-    // pengecekan pada kondisi ini, jadi form dibiarkan lanjut.
+    // Cakupan, kuota, atau jaringan Arbakti belum siap. Halaman order juga
+    // melewatkan pengecekan pada kondisi ini, jadi form dibiarkan lanjut.
     arb_log('idgame', 'cek form dilewati ' . $sku, ['error' => (string)$res['error']]);
-    idcek_reply(['state' => 'unavailable', 'message' => (string)$res['error']]);
+    idcek_reply(['state' => 'error', 'message' => IDCEK_BROKEN]);
 }
 if (!empty($res['valid'])) {
-    idcek_reply(['state' => 'valid', 'name' => (string)$res['name'], 'slug' => (string)$spec['slug']]);
+    $nick = arb_idgame_clean_nick((string)($res['name'] ?? ''));
+    if ($nick !== '') {
+        idcek_reply(['state' => 'valid', 'name' => $nick, 'slug' => (string)$spec['slug']]);
+    }
 }
-idcek_reply([
-    'state' => 'invalid',
-    'message' => (string)($res['error'] !== '' ? $res['error'] : 'ID tidak ditemukan, periksa lagi datanya.'),
-]);
+idcek_reply(['state' => 'invalid', 'message' => IDCEK_INVALID]);

@@ -36,19 +36,38 @@ if (!$product) {
     exit;
 }
 
-if (mb_strlen($target) < 3 || mb_strlen($target) > 180) {
-    header('Location: ' . $back . '&err=' . urlencode('Target wajib diisi 3 sampai 180 karakter.'));
+if (mb_strlen($target) < 3 || mb_strlen($target) > 900) {
+    header('Location: ' . $back . '&err=' . urlencode('Target wajib diisi minimal 3 karakter.'));
     exit;
+}
+
+// Layanan followers, likes, views, dan sejenisnya meminta username tanpa @.
+// Tanda @ di awal cukup sering ikut tertempel, jadi dilepas di sini.
+$svcName = mb_strtolower((string)$product['name']);
+$plainName = preg_replace('/[^a-z0-9]+/u', ' ', $svcName);
+$isProfile = (bool)preg_match('/follower|subscriber|member|join group|friend|whatsapp|wa /', ' ' . $plainName . ' ');
+if ($isProfile) {
+    $parts = preg_split('/[\r\n]+/', $target) ?: [$target];
+    $parts = array_map(static function ($line) {
+        $line = trim($line);
+        if ($line !== '' && $line[0] === '@') $line = ltrim($line, '@');
+        return $line;
+    }, $parts);
+    $target = implode("\n", $parts);
 }
 
 $min = max(1, (int)($product['min_qty'] ?? 1));
 $max = max(0, (int)($product['max_qty'] ?? 0));
 if ($qty < $min) {
-    header('Location: ' . $back . '&err=' . urlencode('Jumlah minimal ' . $min . ' unit.'));
+    header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode('Jumlah minimal ' . $min . ' unit.'));
     exit;
 }
 if ($max > 0 && $qty > $max) {
-    header('Location: ' . $back . '&err=' . urlencode('Jumlah maksimal ' . $max . ' unit.'));
+    header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode('Jumlah maksimal ' . $max . ' unit.'));
+    exit;
+}
+if (mb_strlen($target) > 220 && $isProfile) {
+    header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode('Satu layanan hanya menerima satu username.'));
     exit;
 }
 

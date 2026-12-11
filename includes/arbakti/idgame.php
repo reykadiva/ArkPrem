@@ -276,14 +276,77 @@ if (!function_exists('arb_idgame_parse_target')) {
     }
 }
 
+if (!function_exists('arb_idgame_clean_nick')) {
+    /**
+     * Bersihkan teks nickname dari balasan API: buang kata null/undefined yang
+     * menempel, spasi ganda, dan tanda kutip. Hasil kosong berarti gagal.
+     */
+    function arb_idgame_clean_nick($text) {
+        $t = trim((string)$text);
+        $t = preg_replace('/\s+/', ' ', $t);
+        $t = trim((string)$t, " \t\n\r\0\x0B\"'`");
+        for ($i = 0; $i < 3; $i++) {
+            $t = preg_replace('/(^|\s)(null|undefined|n\/?a|none|kosong|tidak ditemukan)(\s|$)/iu', '$1$3', trim((string)$t));
+            $t = trim((string)$t, " \t\n\r\0\x0B-–—\"'`");
+        }
+        $bad = ['', '-', '--', 'null', 'undefined', 'n/a', 'na', 'none', 'kosong'];
+        return in_array(mb_strtolower($t), $bad, true) ? '' : $t;
+    }
+}
+
+if (!function_exists('arb_idgame_zone_options')) {
+    /**
+     * Ubah isi listZoneId dari API jadi daftar pilihan server.
+     * Bentuk yang diterima per butir: "kode", "label:kode", "label|kode", "kode|label".
+     * @return array<int,array{value:string,label:string}>
+     */
+    function arb_idgame_zone_options($raw) {
+        $raw = trim((string)$raw);
+        if ($raw === '') return [];
+        $tokens = preg_split('/[,;|\n\r]+/u', $raw) ?: [];
+        $out = [];
+        foreach ($tokens as $t) {
+            $t = trim($t);
+            if ($t === '') continue;
+            $value = $t;
+            $label = $t;
+            $hitung = preg_match_all('/:|=/u', $t, $mm);
+            if ($hitung === 1) {
+                // Satu pemisah: pilih sisi yang berbentuk kode sebagai nilai.
+                $pos = (int)strcspn($t, ':=');
+                $a = trim(mb_substr($t, 0, $pos));
+                $b = trim(mb_substr($t, $pos + 1));
+                $codeA = preg_match('/^[a-z0-9_.\-]{1,24}$/i', $a);
+                $codeB = preg_match('/^[a-z0-9_.\-]{1,24}$/i', $b);
+                if ($codeB && !$codeA) { $value = $b; $label = $a; }
+                elseif ($codeA && !$codeB) { $value = $a; $label = $b; }
+                else {
+                    // Kedua sisi berbentuk kode: kiri dianggap label singkat,
+                    // kanan nilai yang dikirim ke API.
+                    $value = $b; $label = $a;
+                }
+            } elseif (str_contains($t, ' ') || !preg_match('/^[a-z0-9_.\-]{1,24}$/i', $t)) {
+                // Butir tanpa pemisah dan bukan kode, mis. "Pilih Server:", bukan nilai.
+                continue;
+            }
+            $key = mb_strtolower($value);
+            if ($key === '' || isset($out[$key])) continue;
+            $out[$key] = ['value' => $value, 'label' => $label];
+            if (count($out) >= 12) break;
+        }
+        return array_values($out);
+    }
+}
+
 if (!function_exists('arb_idgame_spec')) {
     /**
-     * Kemampuan cek ID satu produk: ada endpoint-nya tidak, dan butuh Zone atau tidak.
+     * Kemampuan cek ID satu produk: ada endpoint-nya tidak, butuh Zone atau tidak,
+     * dan daftar pilihan server bila API mengirim listZoneId.
      * Produk tanpa slug tidak punya cek ID, jadi form tidak boleh menjanjikan apa pun.
-     * @return array{available:bool,has_zone:bool,slug:string}
+     * @return array{available:bool,has_zone:bool,slug:string,zones:array}
      */
     function arb_idgame_spec($sku, $brand = '', $name = '') {
-        $out = ['available' => false, 'has_zone' => false, 'slug' => ''];
+        $out = ['available' => false, 'has_zone' => false, 'slug' => '', 'zones' => []];
         if (!arb_idgame_enabled()) return $out;
         $games = arb_idgame_games();
         if (empty($games['ok'])) return $out;
@@ -291,7 +354,11 @@ if (!function_exists('arb_idgame_spec')) {
         if ($slug === '') return $out;
         $out['slug'] = $slug;
         foreach ($games['items'] as $game) {
-            if ($game['slug'] === $slug) { $out['has_zone'] = !empty($game['has_zone']); break; }
+            if ($game['slug'] === $slug) {
+                $out['has_zone'] = !empty($game['has_zone']);
+                $out['zones'] = arb_idgame_zone_options($game['zone_list'] ?? '');
+                break;
+            }
         }
         $out['available'] = true;
         return $out;
@@ -432,7 +499,7 @@ if (!function_exists('arb_idgame_id_error')) {
     /** Pesan Arbakti yang menunjuk akun atau zona yang salah, bukan gangguan layanan. */
     function arb_idgame_id_error($msg) {
         $msg = trim((string)$msg);
-        if ($msg === '') return true;
+        if ($msg === '' || $msg === 'Pilih Server' || $msg === 'Pilih Server:') return false;
         // Arbakti kadang mengirim kode bertanda hubung, mis. "user-not-found".
         $low = str_replace(['-', '_'], ' ', strtolower($msg));
         foreach ([
@@ -466,16 +533,27 @@ if (!function_exists('arb_idgame_message')) {
 }
 
 if (!function_exists('arb_idgame_read')) {
-    /** Baca balasan cek ID jadi bentuk baku. */
+    /**
+     * Baca balasan cek ID jadi bentuk baku. Nickname kosong, "-", atau berisi
+     * teks "null"/"undefined" dianggap gagal walau HTTP dan status API bilang sukses.
+     */
     function arb_idgame_read($payload, array $out) {
         $d = is_array($payload['data'] ?? null) ? $payload['data'] : (is_array($payload) ? $payload : []);
-        $nick = trim((string)($d['username'] ?? $d['name'] ?? $d['nickname'] ?? ''));
+        $raw = '';
+        foreach (['username', 'nickname', 'name', 'display_name', 'ign', 'player_name'] as $k) {
+            $v = $d[$k] ?? null;
+            if (is_string($v) || is_int($v) || is_float($v)) {
+                $cand = arb_idgame_clean_nick($v);
+                if ($cand !== '') { $raw = $cand; break; }
+            }
+        }
         $status = $payload['status'] ?? ($d['status'] ?? null);
+        $nick = $status === false ? '' : $raw;
 
         $out['ok'] = true;
-        $out['valid'] = $nick !== '' && $status !== false;
+        $out['valid'] = $nick !== '';
         $out['name'] = $nick;
-        if (!$out['valid']) $out['error'] = arb_idgame_message((string)($payload['message'] ?? $d['message'] ?? ''));
+        $out['error'] = $nick !== '' ? '' : 'ID tidak ditemukan, periksa lagi datanya.';
         return $out;
     }
 }
