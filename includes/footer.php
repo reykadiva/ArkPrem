@@ -52,7 +52,7 @@ $admin_wa_fmt = ark_format_wa($admin_wa);
 <footer class="arkfoot">
     <div class="arkfoot-in">
         <div class="arkfoot-brand">
-            <img class="arkfoot-logo" src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
+            <img class="arkfoot-logo" data-no-media src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
             <p class="arkfoot-tag">Layanan digital otomatis &amp; pembayaran QRIS 24 jam.</p>
             <?php if ($admin_wa !== ''): ?>
             <a class="arkfoot-wa" href="https://wa.me/<?= htmlspecialchars($admin_wa) ?>" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp admin">

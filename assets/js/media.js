@@ -38,6 +38,8 @@
     }
 
     function prepare(img) {
+        // Gambar dekoratif yang sudah punya lapisan sendiri tidak perlu skeleton.
+        if (img.closest('[data-no-media]')) return;
         if (img.dataset.mediaReady === '1') return;
         img.dataset.mediaReady = '1';
         var host = img.parentElement;
