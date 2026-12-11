@@ -276,17 +276,33 @@ if (!function_exists('arb_idgame_parse_target')) {
     }
 }
 
+if (!function_exists('arb_idgame_spec')) {
+    /**
+     * Kemampuan cek ID satu produk: ada endpoint-nya tidak, dan butuh Zone atau tidak.
+     * Produk tanpa slug tidak punya cek ID, jadi form tidak boleh menjanjikan apa pun.
+     * @return array{available:bool,has_zone:bool,slug:string}
+     */
+    function arb_idgame_spec($sku, $brand = '', $name = '') {
+        $out = ['available' => false, 'has_zone' => false, 'slug' => ''];
+        if (!arb_idgame_enabled()) return $out;
+        $games = arb_idgame_games();
+        if (empty($games['ok'])) return $out;
+        $slug = arb_idgame_resolve($sku, $brand, $name, $games['items']);
+        if ($slug === '') return $out;
+        $out['slug'] = $slug;
+        foreach ($games['items'] as $game) {
+            if ($game['slug'] === $slug) { $out['has_zone'] = !empty($game['has_zone']); break; }
+        }
+        $out['available'] = true;
+        return $out;
+    }
+}
+
 if (!function_exists('arb_idgame_needs_zone')) {
     /** Benar kalau game ini meminta Zone ID, dipakai untuk petunjuk di form. */
     function arb_idgame_needs_zone($sku, $brand = '', $name = '') {
-        $games = arb_idgame_games();
-        if (empty($games['ok'])) return false;
-        $slug = arb_idgame_resolve($sku, $brand, $name, $games['items']);
-        if ($slug === '') return false;
-        foreach ($games['items'] as $game) {
-            if ($game['slug'] === $slug) return !empty($game['has_zone']);
-        }
-        return false;
+        $spec = arb_idgame_spec($sku, $brand, $name);
+        return $spec['available'] && $spec['has_zone'];
     }
 }
 

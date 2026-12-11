@@ -24,20 +24,24 @@ if (!arb_ready()) {
 }
 
 $sku = trim((string)($_POST['sku'] ?? ''));
-$target = trim((string)($_POST['target'] ?? ''));
+$id_in = trim((string)($_POST['target'] ?? ''));
+$zone_in = trim((string)($_POST['zone'] ?? ''));
+// Form punya kolom Zone sendiri; bentuk lama "1234|5678" di satu kolom tetap diterima.
+$target = $zone_in !== '' ? trim($id_in . ' ' . $zone_in) : $id_in;
 $region = strtoupper(trim((string)($_POST['region'] ?? '')));
 $qty = 1;
 
 $back = 'topup.php';
 if ($sku !== '') $back .= '?brand=' . urlencode((string)($_POST['brand'] ?? '')) . '&sku=' . urlencode($sku);
 if ($region !== '') $back .= '&region=' . urlencode($region);
+$restore = ($id_in !== '' ? '&target=' . urlencode($id_in) : '') . ($zone_in !== '' ? '&zone=' . urlencode($zone_in) : '');
 
 if ($sku === '' || mb_strlen($target) < 3 || mb_strlen($target) > 40) {
-    header('Location: ' . $back . '&err=' . urlencode('ID tujuan wajib diisi minimal 3 karakter.'));
+    header('Location: ' . $back . $restore . '&err=' . urlencode('ID tujuan wajib diisi minimal 3 karakter.'));
     exit;
 }
 if (!preg_match('/^[A-Za-z0-9 ().|_-]+$/', $target)) {
-    header('Location: ' . $back . '&err=' . urlencode('Format ID tidak dikenali. Gunakan huruf, angka, spasi, atau kurung.'));
+    header('Location: ' . $back . $restore . '&err=' . urlencode('Format ID tidak dikenali. Gunakan huruf, angka, spasi, atau kurung.'));
     exit;
 }
 
@@ -58,7 +62,7 @@ $web_name = ark_setting('web_name', 'ArkPrem');
 $gate = arb_idgame_gate($sku, $target);
 if (empty($gate['pass'])) {
     $why = $gate['error'] !== '' ? $gate['error'] : 'ID tidak ditemukan di server game.';
-    header('Location: ' . $back . '&target=' . urlencode($target) . '&err=' . urlencode($why));
+    header('Location: ' . $back . $restore . '&err=' . urlencode($why));
     exit;
 }
 $nick = (string)($gate['name'] ?? '');
@@ -66,7 +70,7 @@ $nick = (string)($gate['name'] ?? '');
 $price = $is_reseller ? (float)$product['price_reseller'] : (float)$product['price_buyer'];
 if ($price <= 0) $price = (float)$product['price_buyer'];
 if ($price <= 0) {
-    header('Location: ' . $back . '&err=' . urlencode('Harga produk belum diatur admin.'));
+    header('Location: ' . $back . $restore . '&err=' . urlencode('Harga produk belum diatur admin.'));
     exit;
 }
 
@@ -96,7 +100,7 @@ foreach ($vals as $v) {
 }
 $ok = mysqli_query($conn, "INSERT INTO transactions (" . implode(',', $cols) . ") VALUES (" . implode(',', $escaped) . ")");
 if (!$ok) {
-    header('Location: ' . $back . '&err=' . urlencode('Pesanan gagal dibuat. Coba lagi.'));
+    header('Location: ' . $back . $restore . '&err=' . urlencode('Pesanan gagal dibuat. Coba lagi.'));
     exit;
 }
 
@@ -111,7 +115,7 @@ if (empty($bill['ok'])) {
     $msg = (string)($bill['error'] ?? 'Tagihan gagal dibuat.');
     $safe = mysqli_real_escape_string($conn, $msg);
     mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$safe', supplier_status='BILL_FAILED' WHERE trx_local='$trx' LIMIT 1");
-    header('Location: ' . $back . '&err=' . urlencode('Pembayaran gagal disiapkan: ' . $msg));
+    header('Location: ' . $back . $restore . '&err=' . urlencode('Pembayaran gagal disiapkan: ' . $msg));
     exit;
 }
 
