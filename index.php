@@ -169,7 +169,21 @@ $shelf_dur = max(30, (int)round(count($shelf) * 191 / 62));
             <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
         </a>
         <?php if ($is_reseller): ?>
-        <a href="logout.php" class="btn btn-ghost btn-sm">Logout</a>
+        <?php $reseller_label = trim((string)($current_reseller['name'] ?? '')) ?: (string)($current_reseller['username'] ?? ''); ?>
+        <div class="top-actions">
+            <span class="top-user" title="Akun reseller <?= htmlspecialchars($reseller_label) ?>">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.6 4.8 3 9.2V10a3 3 0 0 0 3 3v6.5a1 1 0 0 0 1 1h4v-5h2v5h4a1 1 0 0 0 1-1V13a3 3 0 0 0 3-3v-.8l-1.6-4.4a2 2 0 0 0-1.9-1.3h-11a2 2 0 0 0-1.9 1.3Z"/></svg>
+                <b><?= htmlspecialchars($reseller_label) ?></b>
+            </span>
+            <a class="top-tab" href="riwayat.php">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4.5l3 1.7"/></svg>
+                Riwayat
+            </a>
+            <a class="top-exit" href="logout.php" aria-label="Logout akun reseller">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+                <span>Logout</span>
+            </a>
+        </div>
         <?php else: ?>
         <a href="login.php" class="btn btn-cta btn-sm">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
