@@ -11,6 +11,7 @@
 require 'config.php';
 require 'core.php';
 require_once __DIR__ . '/includes/manual_products.php';
+require_once __DIR__ . '/includes/premku/client.php';
 
 
 // Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
@@ -77,7 +78,18 @@ $join_wa_link = ark_wa_link(ark_wa_fill(
 // ============================================================
 $service_rows = ark_load_service_overrides();
 
-$res_api = requestAPI('products', []);
+// Katalog premku lewat klien baru: kunci dari pengaturan, gaya auth lama
+// dicoba dulu, lalu access token kalau server menolak.
+$res_api = function_exists('premku_products') ? premku_products() : requestAPI('products', []);
+$premku_products = [];
+$premku_error = '';
+if (is_array($res_api)) {
+    $premku_products = isset($res_api['products']) && is_array($res_api['products']) ? $res_api['products'] : [];
+    $premku_error = (string)($res_api['error'] ?? '');
+}
+if ($premku_error !== '' && empty($premku_products)) {
+    error_log('premku catalog: ' . $premku_error);
+}
 $library = [];
 
 $brand_keywords = [
@@ -91,8 +103,8 @@ $brand_keywords = [
     'remini' => 'Remini', 'leonardo' => 'Leonardo', 'zoom' => 'Zoom', 'scribd' => 'Scribd'
 ];
 
-if(isset($res_api['success']) && $res_api['success'] && !empty($res_api['products'])) {
-    foreach($res_api['products'] as $row) {
+if(!empty($premku_products)) {
+    foreach($premku_products as $row) {
         $id = (int)$row['id'];
         $current_stock = (int)($row['stock'] ?? 0);
         $status = strtolower($row['status'] ?? 'available');
@@ -420,7 +432,12 @@ uasort($library, function($a, $b) {
 
         <!-- Catalog Container -->
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            
+
+            <?php if (empty($library) && $premku_error !== ''): ?>
+            <div class="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-300" role="alert">
+                Katalog Akun Premium belum bisa dimuat. Coba muat ulang halaman beberapa saat lagi.
+            </div>
+            <?php endif; ?>
 
             <!-- Product Grid -->
             <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">

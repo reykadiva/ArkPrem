@@ -6,7 +6,13 @@
 if (!function_exists('ark_render_manual_products')) {
     function ark_render_manual_products($placement) {
         if (!function_exists('ark_manual_products_for')) return;
-        $items = ark_manual_products_for($placement);
+        try {
+            $items = ark_manual_products_for($placement);
+        } catch (Throwable $e) {
+            // Halaman publik tidak boleh ikut mati kalau data manual bermasalah.
+            error_log('ark_render_manual_products: ' . $e->getMessage());
+            return;
+        }
         if (empty($items)) return;
 
         $wa_template = (string)ark_setting('wa_template_manual_order', '');

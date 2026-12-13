@@ -188,13 +188,21 @@ if (!function_exists('ark_manual_products_for')) {
         global $conn;
         if (!$conn) return [];
         $p = mysqli_real_escape_string($conn, (string)$placement);
-        $where = "order_type='manual' AND status='available' AND (manual_placement='$p' OR manual_placement='all'";
-        if ($placement === 'botwa') $where .= " OR manual_placement=''";
-        $where .= ")";
-        $q = mysqli_query($conn, "SELECT * FROM services WHERE $where ORDER BY id ASC");
-        if (!$q) return [];
         $rows = [];
-        while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
+        try {
+            $where = "order_type='manual' AND status='available' AND (manual_placement='$p' OR manual_placement='all'";
+            if ($placement === 'botwa') $where .= " OR manual_placement=''";
+            $where .= ")";
+            $q = mysqli_query($conn, "SELECT * FROM services WHERE $where ORDER BY id ASC");
+            if ($q) {
+                while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
+            }
+        } catch (Throwable $e) {
+            // Kolom manual_placement bisa tertinggal di server yang migrasinya
+            // dilewati. Halaman publik tidak boleh mati karena itu.
+            error_log('ark_manual_products_for: ' . $e->getMessage());
+            $rows = [];
+        }
         return $rows;
     }
 }
@@ -428,7 +436,11 @@ if (!function_exists('ark_column_exists')) {
         global $conn;
         $t = str_replace('`', '', $table);
         $c = mysqli_real_escape_string($conn, $column);
-        $q = @mysqli_query($conn, "SHOW COLUMNS FROM `$t` LIKE '$c'");
+        try {
+            $q = mysqli_query($conn, "SHOW COLUMNS FROM `$t` LIKE '$c'");
+        } catch (Throwable $e) {
+            return false;
+        }
         return ($q && mysqli_num_rows($q) > 0);
     }
 }
@@ -1272,5 +1284,36 @@ if (!function_exists('ark_asset')) {
     }
 }
 
+if (!function_exists('ark_schema_patch')) {
+    /**
+     * Kolom yang ditambahkan setelah versi skema tersimpan. Dijalankan sekali
+     * per penanda supaya server lama tetap ikut punya kolom terbaru.
+     */
+    function ark_schema_patch() {
+        global $conn;
+        if (!$conn) return;
+        $mark = '2026-12-manual-placement';
+        if ((string)ark_setting('ark_schema_patch', '') === $mark) return;
+
+        ark_add_column('services', 'order_type', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
+        ark_add_column('services', 'price_reseller', "DOUBLE NULL DEFAULT NULL");
+        ark_add_column('services', 'price_buyer', "DOUBLE NULL DEFAULT NULL");
+        ark_add_column('services', 'stock', "INT NOT NULL DEFAULT 0");
+        ark_add_column('services', 'manual_placement', "VARCHAR(64) NOT NULL DEFAULT ''");
+        ark_add_column('transactions', 'product_name', "VARCHAR(255) NULL DEFAULT NULL");
+        ark_add_column('transactions', 'package_name', "VARCHAR(255) NULL DEFAULT NULL");
+        ark_add_column('transactions', 'role_type', "VARCHAR(20) NOT NULL DEFAULT 'reseller'");
+        ark_add_column('transactions', 'order_kind', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
+        ark_add_column('resellers', 'remember_selector', "VARCHAR(64) NULL DEFAULT NULL");
+        ark_add_column('resellers', 'remember_hash', "VARCHAR(255) NULL DEFAULT NULL");
+        ark_add_column('resellers', 'remember_expires', "DATETIME NULL DEFAULT NULL");
+        ark_add_column('resellers', 'last_login_at', "DATETIME NULL DEFAULT NULL");
+
+        ark_save_setting('ark_schema_patch', $mark);
+    }
+}
+
 // Jalankan migrasi sekali per request, hanya kalau versi belum cocok.
 ark_migrate();
+// Tambalan kolom yang bisa tertinggal kalau versi skema sudah terlanjur sama.
+ark_schema_patch();
