@@ -10,6 +10,7 @@
  */
 require 'config.php';
 require 'core.php';
+require_once __DIR__ . '/includes/premku/client.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -36,7 +37,10 @@ $admin_wa_formatted = ark_format_wa($admin_wa_link);
 // ============================================================
 $service_rows = ark_load_service_overrides();
 
-$res_api = requestAPI('products', []);
+$premku_catalog = function_exists('premku_products') ? premku_products() : null;
+$res_api = is_array($premku_catalog)
+    ? ['success' => !empty($premku_catalog['products']), 'products' => $premku_catalog['products']]
+    : requestAPI('products', []);
 $product_list = [];
 
 if(isset($res_api['success']) && $res_api['success']) {

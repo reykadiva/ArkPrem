@@ -10,6 +10,7 @@
  */
 require 'config.php';
 require 'core.php';
+require_once __DIR__ . '/includes/premku/client.php';
 
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login)
@@ -423,7 +424,10 @@ $q_prod = mysqli_query($conn, "SELECT * FROM services WHERE id='$sid' LIMIT 1");
 $prod = $q_prod ? mysqli_fetch_assoc($q_prod) : null;
 $order_type = $prod ? (($prod['order_type'] ?? 'automatic') === 'manual' ? 'manual' : 'automatic') : 'automatic';
 
-$res_api = requestAPI('products', []);
+$premku_catalog = function_exists('premku_products') ? premku_products() : null;
+$res_api = is_array($premku_catalog)
+    ? ['success' => !empty($premku_catalog['products']), 'products' => $premku_catalog['products']]
+    : requestAPI('products', []);
 $api_price = 0; 
 $prod_name = "Produk #".$sid; 
 $package_name = '';
