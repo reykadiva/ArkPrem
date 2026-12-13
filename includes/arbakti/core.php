@@ -49,13 +49,6 @@ if (!function_exists('arb_ready')) {
     }
 }
 
-if (!function_exists('arb_pg_ready')) {
-    function arb_pg_ready() {
-        $c = arb_cfg();
-        return $c['enabled'] && $c['pg_key'] !== '';
-    }
-}
-
 // ============================================================
 // LOG
 // ============================================================
@@ -162,19 +155,6 @@ if (!function_exists('arb_migrate')) {
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 PRIMARY KEY (cache_key)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            mysqli_query($conn, "CREATE TABLE IF NOT EXISTS arbakti_withdrawals (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                ext_id VARCHAR(64) NOT NULL DEFAULT '',
-                amount INT NOT NULL DEFAULT 0,
-                bank_code VARCHAR(32) NOT NULL DEFAULT '',
-                account_number VARCHAR(64) NOT NULL DEFAULT '',
-                account_name VARCHAR(96) NOT NULL DEFAULT '',
-                status VARCHAR(24) NOT NULL DEFAULT 'PENDING',
-                note VARCHAR(255) NOT NULL DEFAULT '',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                INDEX idx_ext (ext_id),
-                INDEX idx_status (status)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         } catch (Throwable $e) {
             error_log('arb_migrate tables: ' . $e->getMessage());
         }
@@ -206,7 +186,6 @@ if (!function_exists('arb_migrate')) {
         }
         ark_add_column('arbakti_products', 'sosmed_server', "VARCHAR(64) NOT NULL DEFAULT ''");
         ark_add_column('arbakti_products', 'sosmed_category', "VARCHAR(64) NOT NULL DEFAULT ''");
-        ark_add_column('arbakti_withdrawals', 'reference_id', "VARCHAR(80) NOT NULL DEFAULT ''");
 
         ark_add_column('services', 'arb_product_id', "INT NULL DEFAULT NULL");
         ark_add_column('services', 'arb_source', "VARCHAR(16) NULL DEFAULT NULL");

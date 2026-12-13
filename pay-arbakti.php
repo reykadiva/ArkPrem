@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * ====================================================================
  * ArkPrem - INVOICE ARBAKTI (dipanggil dari pay.php)

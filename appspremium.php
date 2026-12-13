@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * ====================================================================
  * ArkPrem - AUTOMATED DIGITAL PRODUCT STORE

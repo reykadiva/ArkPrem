@@ -9,7 +9,8 @@
  */
 
 require_once __DIR__ . '/core.php';      // konfigurasi, log, migrasi, HTTP, signature
-require_once __DIR__ . '/pay.php';       // saldo, tagihan, channel, penarikan
+require_once __DIR__ . '/pg.php';        // payment gateway mandiri (tagihan + callback)
+require_once __DIR__ . '/pay.php';       // saldo, tagihan, channel
 require_once __DIR__ . '/catalog.php';   // katalog, blokir merek, harga jual
 require_once __DIR__ . '/region.php';    // pengelompokan region dari nama produk
 require_once __DIR__ . '/order.php';     // transaksi lokal, pesanan supplier

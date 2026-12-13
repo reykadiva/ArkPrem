@@ -88,14 +88,10 @@ foreach ($pending as $bill) {
     $trx = arb_trx_by_ref($ref);
     if (!$trx) continue;
 
-    if (in_array($status, ['SUCCEEDED', 'SETTLED'], true)) {
-        if (!in_array($trx['status'], ['COMPLETED', 'PROCESSING'], true)) {
-            arb_trx_set_status($ref, 'PAID', null, 'PAID');
-            $trx['status'] = 'PAID';
-            $fulfil = arb_fulfil($trx);
-            arb_cron_line('bayar terdeteksi ' . $ref . ' -> ' . $fulfil['note']);
-            if (empty($fulfil['ok'])) $failed++;
-        }
+    if (in_array($status, ['PAID', 'SUCCEEDED', 'SETTLED'], true)) {
+        $fulfil = arb_mark_paid($ref, $remote);
+        arb_cron_line('bayar terdeteksi ' . $ref . ' -> ' . $fulfil['note']);
+        if (empty($fulfil['ok'])) $failed++;
     } elseif (in_array($status, ['EXPIRED', 'FAILED'], true)) {
         if ($trx['status'] === 'WAITING') {
             arb_trx_set_status($ref, 'FAILED', 'Tagihan ' . strtolower($status) . ' sebelum dibayar.', $status);

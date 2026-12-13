@@ -81,6 +81,32 @@ if (!function_exists('arb_status_map')) {
     }
 }
 
+if (!function_exists('arb_mark_paid')) {
+    /**
+     * Pembayaran terkonfirmasi (webhook PG atau cron): tandai PAID, lalu
+     * langsung kirim pesanan ke Product & Order API Arbakti. Saldo modal
+     * Arbakti yang dipakai, bukan saldo PG. Status COMPLETED diisi begitu
+     * supplier menjawab sukses.
+     */
+    function arb_mark_paid($ref, array $data = []) {
+        $trx = arb_trx_by_ref((string)$ref);
+        if (!$trx) {
+            $alt = (string)($data['reference_id'] ?? '');
+            if ($alt !== '' && $alt !== (string)$ref) $trx = arb_trx_by_ref($alt);
+        }
+        if (!$trx) return ['ok' => true, 'note' => 'transaksi lokal tidak ditemukan'];
+
+        $localRef = (string)$trx['trx_local'];
+        if (in_array((string)$trx['status'], ['COMPLETED', 'PROCESSING'], true)) {
+            return ['ok' => true, 'note' => 'sudah diproses'];
+        }
+
+        arb_trx_set_status($localRef, 'PAID', null, 'PAID');
+        $trx['status'] = 'PAID';
+        return arb_fulfil($trx);
+    }
+}
+
 // ============================================================
 // PESANAN KE SUPPLIER
 // ============================================================

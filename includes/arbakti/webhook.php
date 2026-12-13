@@ -55,10 +55,6 @@ if (!function_exists('arb_webhook_process')) {
             case 'deposit.expired':
                 return ['ok' => true, 'note' => 'dicatat tanpa aksi lokal'];
 
-            case 'withdrawal.succeeded':
-            case 'withdrawal.failed':
-                return arb_handle_withdrawal($event, $data, $ref);
-
             case 'report.replied':
             case 'report.closed':
                 return ['ok' => true, 'note' => 'dicatat tanpa aksi lokal'];
@@ -143,17 +139,11 @@ if (!function_exists('arb_handle_payment')) {
         $trx = arb_find_trx($referenceId, $data);
         if (!$trx) return ['ok' => true, 'note' => 'tagihan tanpa transaksi lokal'];
 
-        $localRef = (string)$trx['trx_local'];
-
         if ($event === 'payment.succeeded') {
-            if (in_array($trx['status'], ['COMPLETED', 'PROCESSING'], true)) {
-                return ['ok' => true, 'note' => 'sudah diproses'];
-            }
-            arb_trx_set_status($localRef, 'PAID', null, 'PAID');
-            $trx['status'] = 'PAID';
-            return arb_fulfil($trx);
+            return arb_mark_paid((string)$trx['trx_local'], $data);
         }
 
+        $localRef = (string)$trx['trx_local'];
         if ($event === 'payment.expired' || $event === 'payment.failed') {
             if ($trx['status'] === 'WAITING') {
                 arb_trx_set_status($localRef, 'FAILED', 'Tagihan ' . strtolower($billStatus) . ' sebelum dibayar.', $billStatus);
@@ -227,30 +217,5 @@ if (!function_exists('arb_handle_manual')) {
         }
         arb_trx_set_status($localRef, 'FAILED', 'Pesanan manual gagal.', 'failed');
         return ['ok' => true, 'note' => 'manual gagal'];
-    }
-}
-
-
-if (!function_exists('arb_handle_withdrawal')) {
-    function arb_handle_withdrawal($event, array $data, $ref) {
-        global $conn;
-        if (!$conn) return ['ok' => true, 'note' => 'db tidak siap'];
-
-        $status = $event === 'withdrawal.succeeded' ? 'SUCCEEDED' : 'FAILED';
-        $keys = [
-            (string)($data['id'] ?? ''),
-            (string)($data['reference_id'] ?? ''),
-            (string)$ref,
-        ];
-        $note = mysqli_real_escape_string($conn, mb_substr((string)($data['note'] ?? $data['message'] ?? ''), 0, 255));
-        $hit = 0;
-        foreach ($keys as $key) {
-            if ($key === '') continue;
-            $k = mysqli_real_escape_string($conn, $key);
-            mysqli_query($conn, "UPDATE arbakti_withdrawals SET status='$status', note='$note' WHERE ext_id='$k'");
-            $hit += mysqli_affected_rows($conn);
-            if ($hit > 0) break;
-        }
-        return ['ok' => true, 'note' => 'penarikan ' . strtolower($status)];
     }
 }
