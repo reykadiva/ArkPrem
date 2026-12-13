@@ -852,5 +852,6 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .region-pill.is-active { border-color: var(--teal, #0E9594); background: rgba(14,149,148,.14); color: #5EEAD4; }
 .region-pill-count { font-size: 10.5px; font-weight: 800; opacity: .72; }
 .region-pill-flag { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; }
+@media (max-width: 640px) { .region-pill { min-height: 44px; padding: 0 14px; } }
 .region-flag { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: -3px; }
 .region-code { display: inline-flex; align-items: center; gap: 4px; }
