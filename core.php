@@ -1257,5 +1257,20 @@ if (!function_exists('ark_head_riwayat')) {
     }
 }
 
+if (!function_exists('ark_asset')) {
+    /**
+     * URL aset dengan cap versi dari waktu ubah file. Browser HP dan Safari
+     * kadang menyimpan CSS/JS lama berhari-hari, jadi cap ini memaksa versi
+     * terbaru terpakai tanpa menyuruh pengguna menghapus cache.
+     */
+    function ark_asset($path) {
+        $rel = ltrim((string)$path, '/');
+        if ($rel === '') return '';
+        $stamp = @filemtime(__DIR__ . '/' . $rel);
+        if (!$stamp) return $rel;
+        return $rel . (strpos($rel, '?') === false ? '?v=' : '&v=') . $stamp;
+    }
+}
+
 // Jalankan migrasi sekali per request, hanya kalau versi belum cocok.
 ark_migrate();

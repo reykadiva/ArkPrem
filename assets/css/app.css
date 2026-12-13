@@ -62,9 +62,14 @@ img { max-width: 100%; }
 
 /* ---------- topbar ---------- */
 .topbar {
-  position: sticky; top: 0; z-index: 20;
-  background: rgba(18, 18, 18, .94);
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(17, 17, 19, .97);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
+}
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .topbar { background: #111113; }
 }
 .topbar-in { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand img { height: 26px; width: auto; display: block; }
@@ -264,8 +269,8 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
   position: relative; overflow: hidden; display: flex; align-items: flex-end;
   min-height: 132px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel);
 }
-.svc-tile-art { position: absolute; right: -6%; bottom: -14%; width: 64%; height: 130%; z-index: 0;
-  background-repeat: no-repeat; background-position: right bottom; background-size: contain; pointer-events: none; }
+.svc-tile-art { position: absolute; right: -6px; bottom: -16px; width: 112px; height: auto;
+  object-fit: contain; object-position: right bottom; z-index: 0; pointer-events: none; }
 .svc-tile::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(25, 26, 29, .92) 0%, rgba(25, 26, 29, .36) 56%, rgba(25, 26, 29, 0) 100%); }
 .svc-tile div { position: relative; z-index: 2; padding: 14px; }
 .svc-tile b { display: block; font-size: 12.5px; font-weight: 800; }
@@ -342,8 +347,16 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .detail-note svg { flex: 0 0 auto; width: 14px; height: 14px; margin-top: 2px; color: var(--accent-text); }
 .form-row { margin-bottom: 16px; }
 .total { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--raise); }
+.total-head { min-width: 0; }
 .total p { margin: 0; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
-.total .price { font-size: 20px; margin-top: 2px; }
+.total .price { font-size: 20px; margin-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.total-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+@media (max-width: 640px) {
+  .total { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .total-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; }
+  .total .price { margin-top: 0; font-size: 18px; }
+  .total-tags { width: 100%; justify-content: flex-start; }
+}
 .pay { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--panel); }
 .pay svg { flex: 0 0 auto; width: 20px; height: 20px; color: var(--accent-text); }
 .pay b { display: block; font-size: 12.5px; font-weight: 800; }
@@ -543,6 +556,8 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
   .svc-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .grid-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .svc-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .svc-tile { min-height: 118px; }
+  .svc-tile-art { width: 78px; right: -4px; bottom: -10px; }
   .section-head .hint { display: none; }
   .game-hero { grid-template-columns: 132px minmax(0, 1fr); gap: 14px; padding: 14px; }
   .game-hero h1 { font-size: 20px; }
@@ -654,7 +669,8 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
    Satu banner penuh di tengah, potongan slide tetangga meredup di kiri dan
    kanan. Lebar banner diatur JS (56-60% atau maksimal 740px di desktop, 84% di
    ponsel) supaya teks tetap terbaca dan panggung tidak terlalu tinggi. */
-.hero-slider { position: relative; width: 100%; max-width: 100%; margin: 18px auto 4px; overflow: visible; background: transparent; border: 0; border-radius: 0; }
+.hero-slider { position: relative; width: 100%; max-width: 100%; margin: 18px auto 4px; overflow-x: clip; background: transparent; border: 0; border-radius: 0; }
+@supports not (overflow-x: clip) { .hero-slider { overflow: hidden; } }
 .slide-stage { position: relative; width: 100%; max-width: 100%; overflow: hidden; border-radius: 0; outline: none; }
 .slide-track {
   position: absolute; top: 50%; left: 0; display: flex; align-items: center;
@@ -787,13 +803,15 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .testi-sub { margin: 0 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--text-3); }
 .testi-sub svg { color: #FBBF24; }
 .testi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.testi-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--panel); }
-.testi-stars { display: flex; gap: 3px; color: #FBBF24; }
-.testi-text { margin: 0; font-size: 12px; line-height: 1.6; color: var(--text-2); flex: 1 1 auto; }
+.testi-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--panel); }
+.testi-stars { display: flex; flex-wrap: wrap; gap: 3px; color: #FBBF24; }
+.testi-stars svg { display: block; flex: none; }
+.testi-text { margin: 0; font-size: 12px; line-height: 1.6; color: var(--text-2); flex: 1 1 auto; overflow-wrap: break-word; }
 .testi-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .testi-name { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 800; color: var(--text); }
 .testi-check { color: #5EEAD4; flex: none; }
-.testi-badge { font-size: 10px; font-weight: 800; letter-spacing: .02em; padding: 3px 8px; border-radius: 6px;
+.testi-badge { display: inline-block; max-width: 100%; font-size: 10px; font-weight: 800; letter-spacing: .02em;
+  line-height: 1.35; padding: 3px 8px; border-radius: 6px; white-space: normal;
   border: 1px solid var(--border-strong); background: var(--raise); color: var(--text-2); }
 .testi-badge-gold { border-color: rgba(249, 115, 22, .45); background: rgba(249, 115, 22, .12); color: #FDBA74; }
 @media (max-width: 900px) { .testi-grid { grid-template-columns: 1fr; } }
@@ -845,13 +863,13 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 
 /* pill region dengan bendera */
 .region-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-.region-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 9999px;
-  border: 1px solid var(--border); background: #151618; color: var(--text-2); font-size: 12px; font-weight: 700;
+.region-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9999px;
+  border: 1px solid var(--border-strong); background: var(--raise); color: var(--text-2); font-size: 12px; font-weight: 700;
   cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
-.region-pill:hover { border-color: #3C3D42; color: var(--text); }
+.region-pill:hover { border-color: #4A4D57; color: var(--text); }
 .region-pill.is-active { border-color: var(--teal, #0E9594); background: rgba(14,149,148,.14); color: #5EEAD4; }
 .region-pill-count { font-size: 10.5px; font-weight: 800; opacity: .72; }
 .region-pill-flag { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; }
-@media (max-width: 640px) { .region-pill { min-height: 44px; padding: 0 14px; } }
+@media (max-width: 640px) { .region-pills { gap: 8px; margin: 0 0 14px; } .region-pill { min-height: 44px; } }
 .region-flag { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: -3px; }
 .region-code { display: inline-flex; align-items: center; gap: 4px; }

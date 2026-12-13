@@ -50,7 +50,7 @@ if (!function_exists('arb_note_text')) {
     /** Catatan kosong atau yang hanya mengulang nama produk tidak ditampilkan. */
     function arb_note_text($note, $name = '') {
         $note = trim((string)$note);
-        if ($note === '' || $note === '-' || $note === '—') return '';
+        if ($note === '' || $note === '-' || $note === 'â€”') return '';
         $name = trim((string)$name);
         if ($name !== '' && mb_strtolower($note) === mb_strtolower($name)) return '';
         return $note;
@@ -201,7 +201,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="assets/css/app.css" rel="stylesheet">
+    <link href="<?= ark_asset('assets/css/app.css') ?>" rel="stylesheet">
 </head>
 <body>
 
@@ -271,7 +271,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 <img src="<?= htmlspecialchars($cover) ?>" alt="" width="52" height="72" class="detail-cover">
                 <?php endif; ?>
                 <div>
-                    <p class="detail-kicker"><?= htmlspecialchars($detail['brand']) ?><?php if (!in_array($detailRegion, ['UMUM', 'ID'], true)): ?> · <?= htmlspecialchars(arb_region_label($detailRegion)) ?><?php endif; ?></p>
+                    <p class="detail-kicker"><?= htmlspecialchars($detail['brand']) ?><?php if (!in_array($detailRegion, ['UMUM', 'ID'], true)): ?> Â· <?= htmlspecialchars(arb_region_label($detailRegion)) ?><?php endif; ?></p>
                     <h1><?= htmlspecialchars($detail['name']) ?></h1>
                 </div>
             </div>
@@ -371,12 +371,14 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 
                 <div class="form-row">
                     <div class="total">
-                        <div>
+                        <div class="total-head">
                             <p>Total bayar</p>
                             <div class="price">Rp <?= number_format($price, 0, ',', '.') ?></div>
                         </div>
-                        <span class="tag">Region <?= htmlspecialchars(arb_region_label($detailRegion)) ?></span>
-                        <span class="tag"><?= $is_reseller ? 'Harga reseller' : 'Harga buyer' ?></span>
+                        <div class="total-tags">
+                            <span class="tag">Region <?= htmlspecialchars(arb_region_label($detailRegion)) ?></span>
+                            <span class="tag"><?= $is_reseller ? 'Harga reseller' : 'Harga buyer' ?></span>
+                        </div>
                     </div>
                 </div>
 
@@ -802,7 +804,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
     <nav class="crumb" aria-label="Breadcrumb">
         <a href="index.php">Layanan</a><em>/</em>
         <a href="topup.php">Top Up Game</a><em>/</em>
-        <span><?= htmlspecialchars($brand) ?><?= $region_active !== '' ? ' · ' . htmlspecialchars($region_label_active) : '' ?></span>
+        <span><?= htmlspecialchars($brand) ?><?= $region_active !== '' ? ' Â· ' . htmlspecialchars($region_label_active) : '' ?></span>
     </nav>
 
     <section class="brand-hero" aria-labelledby="brandHeroTitle">
@@ -818,7 +820,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <div class="brand-hero-copy">
                 <p class="eyebrow">Top up game</p>
                 <h1 id="brandHeroTitle">Top Up <?= htmlspecialchars($brand) ?></h1>
-                <p class="lead"><b><?= $hero_count ?></b> paket · mulai Rp <?= number_format($hero_min, 0, ',', '.') ?><?= $region_active !== '' ? ' · ' . htmlspecialchars(arb_region_label($region_active)) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
+                <p class="lead"><b><?= $hero_count ?></b> paket Â· mulai Rp <?= number_format($hero_min, 0, ',', '.') ?><?= $region_active !== '' ? ' Â· ' . htmlspecialchars(arb_region_label($region_active)) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
                 <div class="svc-hero-actions">
                     <a href="#paket" class="btn btn-primary btn-sm">Lihat paket</a>
                     <a href="topup.php" class="btn btn-ghost btn-sm">Ganti game</a>
@@ -928,7 +930,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
     <div class="page-head">
         <div>
             <h1>Top Up Game</h1>
-            <p class="lede"><?= count($games) ?> game · <?= (int)$product_count ?> paket · diproses otomatis</p>
+            <p class="lede"><?= count($games) ?> game Â· <?= (int)$product_count ?> paket Â· diproses otomatis</p>
         </div>
     </div>
 
@@ -1052,7 +1054,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     name.textContent = r.label;
                     const meta = document.createElement('span');
                     meta.className = 'region-meta';
-                    meta.textContent = r.count + ' paket' + (r.min > 0 ? ' · mulai Rp ' + rupiah.format(r.min) : '');
+                    meta.textContent = r.count + ' paket' + (r.min > 0 ? ' Â· mulai Rp ' + rupiah.format(r.min) : '');
                     text.appendChild(name);
                     text.appendChild(meta);
                     a.appendChild(code);
@@ -1077,6 +1079,6 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
-    <script src="assets/js/media.js" defer></script>
+    <script src="<?= ark_asset('assets/js/media.js') ?>" defer></script>
 </body>
 </html>

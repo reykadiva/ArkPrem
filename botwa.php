@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 /**
  * ====================================================================
  * ArkPrem - AUTOMATED DIGITAL PRODUCT STORE
@@ -396,7 +396,7 @@ foreach (ark_manual_catalog() as $mp) {
                             $order_url = ark_wa_link($message);
                             ?>
                             <label class="bp-pkgcard">
-                                <input type="radio" name="pkg-<?= (int)$prod['id'] ?>" value="<?= htmlspecialchars($order_url) ?>" data-label="<?= htmlspecialchars($pkg_label . ' · ' . $price_fmt) ?>" <?= $pi === 0 ? 'checked' : '' ?> class="peer sr-only">
+                                <input type="radio" name="pkg-<?= (int)$prod['id'] ?>" value="<?= htmlspecialchars($order_url) ?>" data-label="<?= htmlspecialchars($pkg_label . ' Â· ' . $price_fmt) ?>" <?= $pi === 0 ? 'checked' : '' ?> class="peer sr-only">
                                 <span class="bp-pkgcard-in">
                                     <span class="bp-pkgcard-name"><?= htmlspecialchars($pkg_label) ?></span>
                                     <span class="bp-pkgcard-price"><?= $price_fmt ?></span>
@@ -512,6 +512,6 @@ foreach (ark_manual_catalog() as $mp) {
 </main>
 
     <?php require_once __DIR__ . '/includes/footer.php'; ?>
-    <script src="assets/js/media.js" defer></script>
+    <script src="<?= ark_asset('assets/js/media.js') ?>" defer></script>
 </body>
 </html>

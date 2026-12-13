@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 /**
  * ====================================================================
  * ArkPrem - AUTOMATED DIGITAL PRODUCT STORE
@@ -1529,6 +1529,6 @@ uasort($library, function($a, $b) {
         });
     })();
     </script>
-    <script src="assets/js/media.js" defer></script>
+    <script src="<?= ark_asset('assets/js/media.js') ?>" defer></script>
 </body>
 </html>

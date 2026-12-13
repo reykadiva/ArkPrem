@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 /**
  * ====================================================================
  * ArkPrem - CEK PESANAN (tanpa login)
@@ -37,7 +37,7 @@ $web_name = ark_setting('web_name', 'ArkPrem');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="assets/css/app.css" rel="stylesheet">
+    <link href="<?= ark_asset('assets/css/app.css') ?>" rel="stylesheet">
     <style>
     .cp-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
     .cp-card { padding: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); }
@@ -230,6 +230,6 @@ $web_name = ark_setting('web_name', 'ArkPrem');
 })();
 </script>
 
-    <script src="assets/js/media.js" defer></script>
+    <script src="<?= ark_asset('assets/js/media.js') ?>" defer></script>
 </body>
 </html>

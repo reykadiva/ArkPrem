@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 /**
  * ====================================================================
  * ArkPrem - INVOICE ARBAKTI (dipanggil dari pay.php)
@@ -62,7 +62,7 @@ $pill_class = $status_tone === 'ok' ? 'pill-ok' : ($status_tone === 'bad' ? 'pil
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="assets/css/app.css" rel="stylesheet">
+    <link href="<?= ark_asset('assets/css/app.css') ?>" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 </head>
 <body>
@@ -163,7 +163,7 @@ $pill_class = $status_tone === 'ok' ? 'pill-ok' : ($status_tone === 'bad' ? 'pil
                 <?php endif; ?>
 
                 <?php if ($arb_expires !== ''): ?>
-                <p style="margin:14px 0 0;font-size:11.5px;color:var(--text-3)">Bayar sebelum <span style="color:var(--text-2);font-weight:700"><?= htmlspecialchars(date('d/m/Y H:i', strtotime($arb_expires))) ?></span> WIB<span id="countdownWrap"> · sisa <span id="countdown" style="color:#FDE68A;font-weight:700">-</span></span></p>
+                <p style="margin:14px 0 0;font-size:11.5px;color:var(--text-3)">Bayar sebelum <span style="color:var(--text-2);font-weight:700"><?= htmlspecialchars(date('d/m/Y H:i', strtotime($arb_expires))) ?></span> WIB<span id="countdownWrap"> Â· sisa <span id="countdown" style="color:#FDE68A;font-weight:700">-</span></span></p>
                 <?php endif; ?>
 
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">

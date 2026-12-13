@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 /**
  * ====================================================================
  * ArkPrem - SOSMED BOOSTER
@@ -117,7 +117,7 @@ if ($ready && !$service && $plat !== '' && $category !== '') {
 }
 $pages = max(1, (int)ceil($total / $per));
 $err = trim((string)($_GET['err'] ?? ''));
-$page_title = $service ? arb_sosmed_clean_name((string)$service['name']) : ($plat !== '' ? $plat . ' · ' . $category : 'Sosmed Booster');
+$page_title = $service ? arb_sosmed_clean_name((string)$service['name']) : ($plat !== '' ? $plat . ' Â· ' . $category : 'Sosmed Booster');
 
 /** URL halaman katalog dengan konteks yang sedang dipakai. */
 $catalogUrl = function (array $over = []) use ($plat, $server, $category, $search, $page) {
@@ -143,7 +143,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="assets/css/app.css" rel="stylesheet">
+    <link href="<?= ark_asset('assets/css/app.css') ?>" rel="stylesheet">
 </head>
 <body>
 
@@ -217,7 +217,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         <section class="detail-main">
             <div class="detail-head">
                 <div>
-                    <p class="detail-kicker"><?= htmlspecialchars($canon) ?> · <?= htmlspecialchars($svcServer) ?> · <?= htmlspecialchars($svcCat) ?></p>
+                    <p class="detail-kicker"><?= htmlspecialchars($canon) ?> Â· <?= htmlspecialchars($svcServer) ?> Â· <?= htmlspecialchars($svcCat) ?></p>
                     <h1><?= htmlspecialchars(arb_sosmed_clean_name($service['name'])) ?></h1>
                 </div>
             </div>
@@ -419,7 +419,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         <div class="svc-hero-art"><img src="assets/services/sosmed-booster.webp" alt="" width="520" height="693" fetchpriority="high" decoding="async"></div>
         <div class="svc-hero-copy">
             <p class="eyebrow">Sosmed booster</p>
-            <h1 id="sosmedHeroTitle">Sosmed Booster · <?= htmlspecialchars($plat) ?></h1>
+            <h1 id="sosmedHeroTitle">Sosmed Booster Â· <?= htmlspecialchars($plat) ?></h1>
             <p class="lead"><?= (int)($platforms[$plat]['jumlah'] ?? 0) ?> layanan siap diproses otomatis. Pilih server dan kategori, lalu bayar QRIS.</p>
             <div class="svc-hero-actions">
                 <a href="#sosmedList" class="btn btn-primary btn-sm">Lihat layanan</a>
@@ -472,7 +472,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
     </script>
 
     <div class="toolbar" id="sosmedList" style="margin-top:18px">
-        <p class="count"><?= (int)$total ?> layanan<?= $search !== '' ? ' cocok' : '' ?> · <?= htmlspecialchars($server) ?> · <?= htmlspecialchars($category) ?></p>
+        <p class="count"><?= (int)$total ?> layanan<?= $search !== '' ? ' cocok' : '' ?> Â· <?= htmlspecialchars($server) ?> Â· <?= htmlspecialchars($category) ?></p>
         <a class="btn btn-ghost btn-sm" href="sosmed.php">Ganti platform</a>
     </div>
 
@@ -494,7 +494,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
                 <?php $noteTxt = arb_sosmed_note((string)$item['note']); if ($noteTxt !== ''): ?><p class="pack-note"><?= htmlspecialchars(mb_substr($noteTxt, 0, 120)) ?></p><?php endif; ?>
             </div>
             <div class="pack-foot">
-                <div class="price">Rp <?= number_format($sellOf($item), 0, ',', '.') ?><span>per 1.000 · min <?= number_format(max(1, (int)$item['min_qty']), 0, ',', '.') ?></span></div>
+                <div class="price">Rp <?= number_format($sellOf($item), 0, ',', '.') ?><span>per 1.000 Â· min <?= number_format(max(1, (int)$item['min_qty']), 0, ',', '.') ?></span></div>
                 <span class="btn btn-ghost btn-sm">Pilih</span>
             </div>
         </a>
@@ -517,7 +517,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         <div class="svc-hero-copy">
             <p class="eyebrow">Sosmed booster</p>
             <h1 id="sosmedHeroTitle">Sosmed Booster</h1>
-            <p class="lead"><?= count($platforms) ?> platform · followers, likes, views, dan komentar. Harga per 1.000 unit, diproses otomatis.</p>
+            <p class="lead"><?= count($platforms) ?> platform Â· followers, likes, views, dan komentar. Harga per 1.000 unit, diproses otomatis.</p>
             <div class="svc-hero-actions">
                 <a href="#sosmedList" class="btn btn-primary btn-sm">Lihat layanan</a>
                 <a href="sosmed.php" class="btn btn-ghost btn-sm">Ganti platform</a>
@@ -553,6 +553,6 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
 
-    <script src="assets/js/media.js" defer></script>
+    <script src="<?= ark_asset('assets/js/media.js') ?>" defer></script>
 </body>
 </html>

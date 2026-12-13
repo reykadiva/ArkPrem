@@ -200,7 +200,7 @@ foreach (ark_manual_catalog() as $mp) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="assets/css/app.css" rel="stylesheet">
+    <link href="<?= ark_asset('assets/css/app.css') ?>" rel="stylesheet">
     <style>
     /* pencarian navbar */
     .nav-search { position: relative; flex: 1 1 auto; max-width: 420px; margin: 0 16px; }
@@ -595,13 +595,16 @@ foreach (ark_manual_catalog() as $mp) {
 
         <div class="svc-strip">
             <?php foreach ($services as $svc): ?>
-            <?php $subject = preg_replace('/\.webp$/', '-subject.webp', $svc['art']); ?>
+            <?php $subject = preg_replace('/\.webp$/', '-subject.webp', (string)$svc['art']); ?>
+            <?php $hasArt = $subject !== '' && is_file(__DIR__ . '/' . $subject); ?>
             <?php if (!empty($svc['live'])): ?>
             <a class="svc-tile" href="<?= htmlspecialchars($svc['href']) ?>">
             <?php else: ?>
             <div class="svc-tile">
             <?php endif; ?>
-                <span class="svc-tile-art" style="background-image:url('<?= htmlspecialchars($subject) ?>')" aria-hidden="true"></span>
+                <?php if ($hasArt): ?>
+                <img class="svc-tile-art" src="<?= htmlspecialchars($subject) ?>" alt="" width="112" height="168" decoding="async" fetchpriority="low" data-no-media>
+                <?php endif; ?>
                 <div>
                     <b><?= htmlspecialchars($svc['name']) ?></b>
                     <span><?= htmlspecialchars($svc['cta']) ?></span>
@@ -837,6 +840,6 @@ function dismissRoleGate() {
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dismissRoleGate(); });
 })();
 </script>
-    <script src="assets/js/media.js" defer></script>
+    <script src="<?= ark_asset('assets/js/media.js') ?>" defer></script>
 </body>
 </html>
