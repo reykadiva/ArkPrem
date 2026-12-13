@@ -55,7 +55,7 @@ if (!function_exists('arb_region_alias')) {
 if (!function_exists('arb_region_label')) {
     function arb_region_label($code) {
         $labels = [
-            'UMUM'  => 'Indonesia (Umum)',
+            'UMUM'  => 'Indonesia',
             'GL'    => 'Global',
             'ID'    => 'Indonesia',
             'MY'    => 'Malaysia',
@@ -94,7 +94,7 @@ if (!function_exists('arb_region_label')) {
 if (!function_exists('arb_region_rank')) {
     /** Urutan tampil region. Angka kecil tampil lebih dulu. */
     function arb_region_rank() {
-        $order = ['UMUM', 'GL', 'ID', 'MY', 'SG', 'PH', 'TH', 'VN', 'BR', 'TR', 'RU', 'EU', 'US', 'LATAM', 'SEA'];
+        $order = ['UMUM', 'ID', 'GL', 'MY', 'SG', 'PH', 'TH', 'VN', 'BR', 'TR', 'RU', 'EU', 'US', 'LATAM', 'SEA'];
         $rank = [];
         foreach ($order as $i => $code) $rank[$code] = $i;
         return $rank;
@@ -166,6 +166,55 @@ if (!function_exists('arb_region_from_name')) {
     }
 }
 
+if (!function_exists('arb_region_parse')) {
+    /**
+     * Baca region dari parameter URL. "Indonesia", "Umum", "Indo", dan
+     * "ID" semuanya menunjuk satu pilihan Indonesia.
+     */
+    function arb_region_parse($value) {
+        $code = strtoupper(trim((string)$value));
+        if ($code === '') return '';
+        $code = trim(preg_replace('/[^A-Z0-9]+/', ' ', $code));
+        $alias = [
+            'INDONESIA' => 'UMUM', 'INDONESIAN' => 'UMUM', 'INDONESIA UMUM' => 'UMUM',
+            'INDO' => 'UMUM', 'IDN' => 'UMUM',
+            'GLOBAL' => 'GL', 'WORLDWIDE' => 'GL', 'ALL SERVER' => 'GL', 'SEMUA SERVER' => 'GL',
+            'LATIN AMERICA' => 'LATAM', 'AMERIKA LATIN' => 'LATAM',
+            'UNITED STATES' => 'US', 'AMERIKA SERIKAT' => 'US',
+            'SOUTHEAST ASIA' => 'SEA', 'ASIA TENGGARA' => 'SEA',
+            'HONG KONG' => 'HK',
+        ];
+        return $alias[$code] ?? $code;
+    }
+}
+
+if (!function_exists('arb_region_effective')) {
+    /**
+     * Kode region satu produk setelah kategori Indonesia digabung.
+     * Produk ber-region Indonesia ikut tampil di kelompok Indonesia.
+     */
+    function arb_region_effective($code, array $regions) {
+        $code = strtoupper(trim((string)$code));
+        if ($code === 'ID' && isset($regions['UMUM'])) return 'UMUM';
+        return $code;
+    }
+}
+
+if (!function_exists('arb_region_resolve')) {
+    /** Cocokkan permintaan region dengan kelompok yang benar-benar ada. */
+    function arb_region_resolve($requested, array $regions) {
+        $want = arb_region_parse($requested);
+        if ($want === '') return '';
+        $try = [$want];
+        if ($want === 'UMUM') $try[] = 'ID';
+        elseif ($want === 'ID') $try[] = 'UMUM';
+        foreach ($try as $code) {
+            if (isset($regions[$code])) return $code;
+        }
+        return '';
+    }
+}
+
 if (!function_exists('arb_region_is_checker')) {
     /** Produk cek ID berlaku di semua region, jangan disaring. */
     function arb_region_is_checker($name) {
@@ -198,6 +247,18 @@ if (!function_exists('arb_region_list')) {
             if (!isset($out[$code])) $out[$code] = ['code' => $code, 'count' => 0, 'min' => 0.0, 'checker' => 0];
             $out[$code]['count']++;
             if ($price > 0 && ($out[$code]['min'] <= 0 || $price < $out[$code]['min'])) $out[$code]['min'] = $price;
+        }
+        // Kategori Umum dan Indonesia digabung supaya server Indonesia hanya
+        // punya satu pilihan. Paket dari keduanya tetap tampil semua.
+        if (isset($out['UMUM']) && isset($out['ID'])) {
+            $idMin = (float)$out['ID']['min'];
+            $out['UMUM']['count'] += (int)$out['ID']['count'];
+            $out['UMUM']['checker'] += (int)$out['ID']['checker'];
+            if ($idMin > 0 && ($out['UMUM']['min'] <= 0 || $idMin < $out['UMUM']['min'])) {
+                $out['UMUM']['min'] = $idMin;
+            }
+            $out['UMUM']['merged'] = true;
+            unset($out['ID']);
         }
         foreach ($out as $code => &$item) {
             $item['label'] = arb_region_label($code);
@@ -243,12 +304,19 @@ if (!function_exists('arb_region_real_count')) {
 if (!function_exists('arb_region_filter')) {
     /** Saring produk sesuai region pilihan. Produk cek ID selalu ikut. */
     function arb_region_filter(array $rows, $code) {
-        $code = strtoupper((string)$code);
-        if ($code === '') return $rows;
+        $requested = strtoupper(trim((string)$code));
+        if ($requested === '') return $rows;
+
+        $regions = arb_region_list($rows);
+        $target = arb_region_resolve($requested, $regions);
+        if ($target === '') return [];
+
         $out = [];
         foreach ($rows as $row) {
-            if (arb_region_is_checker((string)($row['name'] ?? ''))) { $out[] = $row; continue; }
-            if (arb_region_from_name((string)($row['name'] ?? ''), (string)($row['brand'] ?? '')) === $code) $out[] = $row;
+            $name = (string)($row['name'] ?? '');
+            if (arb_region_is_checker($name)) { $out[] = $row; continue; }
+            $rowCode = arb_region_effective(arb_region_from_name($name, (string)($row['brand'] ?? '')), $regions);
+            if ($rowCode === $target) $out[] = $row;
         }
         return $out;
     }

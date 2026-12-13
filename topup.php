@@ -27,7 +27,7 @@ $reseller = ark_reseller();
 
 $brand = trim((string)($_GET['brand'] ?? ''));
 $sku = trim((string)($_GET['sku'] ?? ''));
-$region = strtoupper(trim((string)($_GET['region'] ?? '')));
+$region = arb_region_parse((string)($_GET['region'] ?? ''));
 
 function arb_price_col($role) {
     return $role === 'reseller' ? 'price_reseller' : 'price_buyer';
@@ -106,22 +106,14 @@ if (!$detail && $brand !== '' && $ready) {
     } else {
         $brand_all_count = count($brand_rows);
         $regions = arb_region_list($brand_rows, $price_col);
-        // Indonesia selalu di depan, lalu paket umum, baru region lain.
-        if (count($regions) > 1) {
-            $ordered = [];
-            foreach (['ID', 'UMUM'] as $first) {
-                if (isset($regions[$first])) { $ordered[$first] = $regions[$first]; unset($regions[$first]); }
-            }
-            $regions = $ordered + $regions;
-        }
+        // Indonesia sudah digabung di arb_region_list dan selalu di urutan atas.
         // Semua paket dirender; region dipilih lewat pill dan difilter di klien.
-        if ($region !== '' && isset($regions[$region])) {
-            $region_active = $region;
-        } elseif (isset($regions['ID'])) {
-            $region_active = 'ID';
-        } elseif (!empty($regions)) {
+        $region_active = arb_region_resolve($region, $regions);
+        if ($region_active === '' && !empty($regions)) {
             $region_active = (string)array_key_first($regions);
         }
+        // Kode kanonik dipakai lagi untuk URL balik dan isian checkout.
+        $region = $region_active;
     }
 }
 $brand_total = count($brand_rows);
@@ -279,7 +271,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 <img src="<?= htmlspecialchars($cover) ?>" alt="" width="52" height="72" class="detail-cover">
                 <?php endif; ?>
                 <div>
-                    <p class="detail-kicker"><?= htmlspecialchars($detail['brand']) ?><?php if ($detailRegion !== 'UMUM'): ?> · <?= htmlspecialchars(arb_region_label($detailRegion)) ?><?php endif; ?></p>
+                    <p class="detail-kicker"><?= htmlspecialchars($detail['brand']) ?><?php if (!in_array($detailRegion, ['UMUM', 'ID'], true)): ?> · <?= htmlspecialchars(arb_region_label($detailRegion)) ?><?php endif; ?></p>
                     <h1><?= htmlspecialchars($detail['name']) ?></h1>
                 </div>
             </div>
@@ -795,7 +787,18 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
     </div>
 
 <?php elseif ($brand !== ''): ?>
-    <?php $brandBack = 'topup.php?brand=' . urlencode($brand); ?>
+    <?php
+        $brandBack = 'topup.php?brand=' . urlencode($brand)
+            . (count($regions) > 1 && $region_active !== '' ? '&region=' . urlencode($region_active) : '');
+        // Angka di hero mengikuti region yang sedang aktif, bukan total semua region.
+        $hero_count = (int)$brand_all_count;
+        $hero_min = (float)$brand_min;
+        if ($region_active !== '' && isset($regions[$region_active])) {
+            $hero_count = (int)($regions[$region_active]['count'] ?? $hero_count);
+            $activeMin = (float)($regions[$region_active]['min'] ?? 0);
+            if ($activeMin > 0) $hero_min = $activeMin;
+        }
+    ?>
     <nav class="crumb" aria-label="Breadcrumb">
         <a href="index.php">Layanan</a><em>/</em>
         <a href="topup.php">Top Up Game</a><em>/</em>
@@ -815,7 +818,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <div class="brand-hero-copy">
                 <p class="eyebrow">Top up game</p>
                 <h1 id="brandHeroTitle">Top Up <?= htmlspecialchars($brand) ?></h1>
-                <p class="lead"><b><?= (int)$brand_all_count ?></b> paket · mulai Rp <?= number_format($brand_min, 0, ',', '.') ?><?= $region_active !== '' ? ' · ' . htmlspecialchars(arb_region_label($region_active)) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
+                <p class="lead"><b><?= $hero_count ?></b> paket · mulai Rp <?= number_format($hero_min, 0, ',', '.') ?><?= $region_active !== '' ? ' · ' . htmlspecialchars(arb_region_label($region_active)) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
                 <div class="svc-hero-actions">
                     <a href="#paket" class="btn btn-primary btn-sm">Lihat paket</a>
                     <a href="topup.php" class="btn btn-ghost btn-sm">Ganti game</a>
@@ -843,7 +846,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
                 <input id="q" type="search" placeholder="Cari paket, misal 86 diamond" aria-label="Cari paket" autocomplete="off">
             </label>
-            <p class="count" id="count" aria-live="polite"><?= (int)$brand_total ?> paket</p>
+            <p class="count" id="count" aria-live="polite"><?= ($region_active !== '' && isset($regions[$region_active]) ? (int)$regions[$region_active]['count'] : (int)$brand_total) ?> paket</p>
         </div>
 
         <?php if ($brand_total === 0): ?>
@@ -855,7 +858,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <?php foreach ($brand_rows as $p): ?>
             <?php
                 $pr = arb_row_price($p, $price_col);
-                $pRegion = arb_region_from_name((string)$p['name'], (string)$p['brand']);
+                $pRegion = arb_region_effective(arb_region_from_name((string)$p['name'], (string)$p['brand']), $regions);
                 $pNote = arb_note_text($p['note'], $p['name']);
                 $skuUrl = $brandBack . '&sku=' . urlencode((string)$p['ext_id']);
             ?>
