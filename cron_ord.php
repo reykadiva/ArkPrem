@@ -81,12 +81,16 @@ $sql = "SELECT t.*, COALESCE(NULLIF(t.product_name, ''), s.name) as product_name
         LEFT JOIN services s ON t.service_id = s.id
         WHERE t.status IN ('WAITING','PAID','PROCESSING')
           AND (t.order_kind IS NULL OR t.order_kind <> 'manual')
+          AND (t.arb_source IS NULL OR t.arb_source = '')
         ORDER BY t.id ASC
         LIMIT $limit";
 
 $rs = mysqli_query($conn, $sql);
 if (!$rs) {
-    $out = ['success' => false, 'message' => 'DB query failed', 'error' => mysqli_error($conn)];
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Cron Order - Premku', 'DB query failed: ' . mysqli_error($conn), ['event' => 'cron.query']);
+    }
+    $out = ['success' => false, 'message' => 'DB query failed'];
     if ($is_cli) print_r($out); else echo json_encode($out);
     flock($lockFp, LOCK_UN);
     fclose($lockFp);
@@ -154,6 +158,17 @@ while ($d = mysqli_fetch_assoc($rs)) {
        ========================= */
     if ($status === 'PAID') {
         if (empty($invOrder)) {
+            mysqli_query(
+                $conn,
+                "UPDATE transactions
+                 SET status='PROCESSING'
+                 WHERE id='{$id}' AND status='PAID' AND (inv_order='' OR inv_order IS NULL)"
+            );
+            if (mysqli_affected_rows($conn) !== 1) {
+                continue;
+            }
+            $stats['to_processing']++;
+
             $resOrd = requestAPI('order', [
                 'product_id' => $sid,
                 'qty'        => $qty,
@@ -166,23 +181,30 @@ while ($d = mysqli_fetch_assoc($rs)) {
                 mysqli_query(
                     $conn,
                     "UPDATE transactions
-                     SET status='PROCESSING', inv_order='{$invOrderNew}'
-                     WHERE id='{$id}' AND status='PAID' AND (inv_order='' OR inv_order IS NULL)"
+                     SET inv_order='{$invOrderNew}'
+                     WHERE id='{$id}' AND (inv_order='' OR inv_order IS NULL)"
                 );
 
-                if (mysqli_affected_rows($conn) > 0) {
-                    $stats['to_processing']++;
-                }
                 $status   = 'PROCESSING';
                 $invOrder = $resOrd['invoice'];
             } else {
-                $error_msg = $resOrd['message'] ?? 'Produk tiba-tiba tidak tersedia di pusat.';
-                $clean_err = mysqli_real_escape_string($conn, "GAGAL: " . $error_msg);
+                $error_msg = (string)($resOrd['message'] ?? 'Produk tiba-tiba tidak tersedia di pusat.');
+                if (function_exists('ark_log_system')) {
+                    ark_log_system('Akun Premium - Premku', $error_msg, [
+                        'provider' => 'Premku',
+                        'event'    => 'cron.order',
+                        'product'  => (string)$product_name,
+                        'wa'       => (string)$cust_wa,
+                        'extra'    => ['trx' => $trx, 'service' => $sid],
+                    ]);
+                }
+                $public_msg = function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal diproses. Silakan hubungi admin.';
+                $clean_err = mysqli_real_escape_string($conn, "GAGAL: " . $public_msg);
 
                 mysqli_query(
                     $conn,
                     "UPDATE transactions
-                     SET status='FAILED', account_data='{$clean_err}'
+                     SET status='FAILED', account_data='{$clean_err}', supplier_status='FAILED'
                      WHERE id='{$id}' AND status!='FAILED' AND status!='COMPLETED'"
                 );
                 $changed = mysqli_affected_rows($conn);
@@ -193,7 +215,6 @@ while ($d = mysqli_fetch_assoc($rs)) {
 
                 if ($changed > 0) {
                     $stats['to_failed']++;
-
                 }
 
                 continue;

@@ -182,30 +182,46 @@ if(isset($_POST['action']) && $_POST['action'] == 'order_check') {
     }
 
     if($d['status'] == 'PAID') {
-        $res_ord = requestAPI('order', [
-            'product_id' => (int)$d['service_id'],
-            'qty'        => $qty,
-            'ref_id'     => $trx_ajax
-        ]);
+        mysqli_query($conn, "UPDATE transactions SET status='PROCESSING' WHERE id='{$d['id']}' AND status='PAID' AND (inv_order IS NULL OR inv_order='')");
+        if (mysqli_affected_rows($conn) === 1) {
+            $res_ord = requestAPI('order', [
+                'product_id' => (int)$d['service_id'],
+                'qty'        => $qty,
+                'ref_id'     => $trx_ajax
+            ]);
 
-        if(isset($res_ord['success']) && $res_ord['success'] == true) {
-            $inv_ord = mysqli_real_escape_string($conn, (string)($res_ord['invoice'] ?? ''));
-            mysqli_query($conn, "UPDATE transactions SET status='PROCESSING', inv_order='$inv_ord' WHERE id='{$d['id']}'");
-            $d['inv_order'] = $inv_ord;
-            $d['status'] = 'PROCESSING';
-        } else {
-            $error_msg = (string)($res_ord['message'] ?? 'Balasan Premku tidak valid.');
-            if (function_exists('ark_log_system')) {
-                ark_log_system('Akun Premium - Premku', $error_msg, [
-                    'provider' => 'Premku', 'event' => 'order.create', 'product' => (string)($d['product_name'] ?? ''),
-                    'wa' => (string)($d['target_wa'] ?? ''), 'extra' => ['trx' => $trx_ajax, 'service' => (int)$d['service_id']],
-                ]);
+            if(isset($res_ord['success']) && $res_ord['success'] == true) {
+                $inv_ord = mysqli_real_escape_string($conn, (string)($res_ord['invoice'] ?? ''));
+                mysqli_query($conn, "UPDATE transactions SET inv_order='$inv_ord' WHERE id='{$d['id']}' AND (inv_order IS NULL OR inv_order='')");
+                $d['inv_order'] = $inv_ord;
+                $d['status'] = 'PROCESSING';
+            } else {
+                $error_msg = (string)($res_ord['message'] ?? 'Balasan Premku tidak valid.');
+                if (function_exists('ark_log_system')) {
+                    ark_log_system('Akun Premium - Premku', $error_msg, [
+                        'provider' => 'Premku', 'event' => 'order.create', 'product' => (string)($d['product_name'] ?? ''),
+                        'wa' => (string)($d['target_wa'] ?? ''), 'extra' => ['trx' => $trx_ajax, 'service' => (int)$d['service_id']],
+                    ]);
+                }
+                $public_msg = function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal diproses. Silakan hubungi admin.';
+                $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $public_msg);
+                mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err', supplier_status='FAILED' WHERE id='{$d['id']}'");
+                echo json_encode(['status' => 'FAILED', 'msg' => $public_msg]);
+                exit;
             }
-            $public_msg = function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal diproses. Silakan hubungi admin.';
-            $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $public_msg);
-            mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err', supplier_status='FAILED' WHERE id='{$d['id']}'");
-            echo json_encode(['status' => 'FAILED', 'msg' => $public_msg]);
-            exit;
+        } else {
+            $fresh = ark_find_trx($trx_ajax);
+            if ($fresh) {
+                $d = $fresh;
+                if ($d['status'] == 'COMPLETED') {
+                    echo json_encode(['status' => 'COMPLETED', 'akun' => $d['account_data']]);
+                    exit;
+                }
+                if ($d['status'] == 'FAILED') {
+                    echo json_encode(['status' => 'FAILED', 'msg' => function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal diproses. Silakan hubungi admin.']);
+                    exit;
+                }
+            }
         }
     }
 

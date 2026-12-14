@@ -35,7 +35,7 @@ echo "<pre>--- START CRON CHECK DEPOSIT ---\n";
 
 // 1. Ambil transaksi yang statusnya masih WAITING
 // Kita limit 50 per jalan biar server gak keberatan
-$query = mysqli_query($conn, "SELECT * FROM transactions WHERE status='WAITING' ORDER BY id ASC LIMIT 10");
+$query = mysqli_query($conn, "SELECT * FROM transactions WHERE status='WAITING' AND (arb_source IS NULL OR arb_source = '') ORDER BY id ASC LIMIT 10");
 
 $count = mysqli_num_rows($query);
 echo "Ditemukan: $count transaksi pending.\n\n";

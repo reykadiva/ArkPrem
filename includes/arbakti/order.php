@@ -89,6 +89,7 @@ if (!function_exists('arb_mark_paid')) {
      * supplier menjawab sukses.
      */
     function arb_mark_paid($ref, array $data = []) {
+        global $conn;
         $trx = arb_trx_by_ref((string)$ref);
         if (!$trx) {
             $alt = (string)($data['reference_id'] ?? '');
@@ -97,12 +98,19 @@ if (!function_exists('arb_mark_paid')) {
         if (!$trx) return ['ok' => true, 'note' => 'transaksi lokal tidak ditemukan'];
 
         $localRef = (string)$trx['trx_local'];
-        if (in_array((string)$trx['status'], ['COMPLETED', 'PROCESSING'], true)) {
+        $rEsc = mysqli_real_escape_string($conn, $localRef);
+        mysqli_query(
+            $conn,
+            "UPDATE transactions
+             SET status='PROCESSING', paid_at=IFNULL(paid_at, NOW()), supplier_status='PAID'
+             WHERE trx_local='{$rEsc}' AND status IN ('WAITING','PAID') AND (inv_order IS NULL OR inv_order='')
+             LIMIT 1"
+        );
+        if (mysqli_affected_rows($conn) !== 1) {
             return ['ok' => true, 'note' => 'sudah diproses'];
         }
 
-        arb_trx_set_status($localRef, 'PAID', null, 'PAID');
-        $trx['status'] = 'PAID';
+        $trx['status'] = 'PROCESSING';
         return arb_fulfil($trx);
     }
 }
