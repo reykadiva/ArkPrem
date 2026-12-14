@@ -10,7 +10,6 @@
  */
 require 'config.php';
 require 'core.php';
-require_once __DIR__ . '/includes/shopee.php';
 require_once __DIR__ . '/includes/premku/client.php';
 
 // ============================================================
@@ -475,7 +474,14 @@ if (!empty($coupon_code)) {
 }
 
 $total_pay = $subtotal - $discount;
-$total_final = (int)ceil($total_pay);
+$res_pay = requestAPI('pay', ['amount' => $total_pay]);
+
+if (!isset($res_pay['success']) || $res_pay['success'] != true) {
+    echo json_encode(['success' => false, 'message' => 'Gagal menghubungkan ke gateway pembayaran pusat!']); exit;
+}
+
+$inv_depo = $res_pay['data']['invoice'] ?? '';
+$total_final = (int)($res_pay['data']['total_bayar'] ?? $total_pay);
 
 $trx_local = 'TRX-' . strtoupper(base_convert((string) time(), 10, 36))
     . strtoupper(str_pad(base_convert((string) random_int(0, 2176782335), 10, 36), 6, '0', STR_PAD_LEFT));
@@ -486,22 +492,12 @@ $prod_name_esc = mysqli_real_escape_string($conn, $prod_name);
 $package_esc = mysqli_real_escape_string($conn, $package_name);
 $role_esc = mysqli_real_escape_string($conn, $role);
 
-$sql = "INSERT INTO transactions (trx_local, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status, product_name, package_name, role_type, order_kind)
-        VALUES ('$trx_local', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, $reseller_sql, 'WAITING', '$prod_name_esc', '$package_esc', '$role_esc', '$order_type')";
+$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status, product_name, package_name, role_type, order_kind, cost_modal, profit_net)
+        VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, $reseller_sql, 'WAITING', '$prod_name_esc', '$package_esc', '$role_esc', '$order_type')";
 
-if (!mysqli_query($conn, $sql)) {
+if (mysqli_query($conn, $sql)) {
+    if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");
+    echo json_encode(['success' => true, 'trx' => $trx_local]);
+} else {
     echo json_encode(['success' => false, 'message' => 'Database error pada pembuatan transaksi!']);
-    exit;
 }
-
-$desc = mb_substr($prod_name . ' x' . $qty . ' - ' . $trx_local, 0, 200);
-$inv = shopee_create_invoice($trx_local, $total_final, $desc);
-if (empty($inv['ok'])) {
-    $msg = mysqli_real_escape_string($conn, (string)$inv['error']);
-    mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='QRIS gagal dibuat: $msg' WHERE trx_local='$trx_local' LIMIT 1");
-    echo json_encode(['success' => false, 'message' => 'QRIS gagal dibuat: ' . $inv['error']]);
-    exit;
-}
-
-if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");
-echo json_encode(['success' => true, 'trx' => $trx_local]);

@@ -59,7 +59,8 @@ if (!function_exists('ark_trx_product_name')) {
 }
 
 // ============================================================
-// Status QRIS ShopeePay (dipakai tombol cek dan polling halaman invoice)
+// Status QRIS ShopeePay untuk transaksi Arbakti (Top Up & Sosmed)
+// ============================================================
 if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -68,6 +69,11 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
     if (!$dAjax) {
         http_response_code(404);
         echo json_encode(['ok' => false, 'error' => 'not_found']);
+        exit;
+    }
+    if (empty($dAjax['arb_source'])) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'not_arbakti']);
         exit;
     }
 
@@ -92,13 +98,13 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
     exit;
 }
 
-// Batalkan QRIS selama status masih pending
+// Batalkan QRIS Arbakti selama status masih pending
 if (isset($_POST['action']) && $_POST['action'] === 'shopee_cancel') {
     header('Content-Type: application/json; charset=utf-8');
     $trxCancel = (string)($_POST['trx'] ?? '');
     $dCancel = ark_find_trx($trxCancel);
-    if (!$dCancel) {
-        echo json_encode(['ok' => false, 'error' => 'Transaksi tidak ditemukan.']);
+    if (!$dCancel || empty($dCancel['arb_source'])) {
+        echo json_encode(['ok' => false, 'error' => 'Transaksi Arbakti tidak ditemukan.']);
         exit;
     }
     $resCancel = shopee_cancel($trxCancel);
@@ -133,14 +139,14 @@ if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
         exit;
     }
 
-    // Tanya PG ShopeePay
-    $sync = shopee_sync_status($trx_ajax);
-    $new_api_stat = $sync['status'];
+    // Tanya Pusat
+    $res_api = requestAPI('pay_status', ['invoice' => $d_now['inv_deposit']]);
+    $new_api_stat = $res_api['data']['status'] ?? 'waiting';
 
     ob_end_clean();
-
-    if($new_api_stat === 'paid') {
-        shopee_pay_invoice($trx_ajax);
+    
+    if($new_api_stat == 'success' || $new_api_stat == 'PAID') {
+        mysqli_query($conn, "UPDATE transactions SET status='PAID' WHERE trx_local='$trx_ajax'");
         echo json_encode(['success' => true, 'status' => 'PAID', 'msg' => 'Pembayaran terdeteksi!']);
     } else {
         echo json_encode(['success' => false, 'msg' => 'Pembayaran belum terdeteksi. Silakan tunggu beberapa saat atau pastikan nominal transfer tepat.']);
@@ -165,17 +171,30 @@ if(isset($_POST['action']) && $_POST['action'] == 'order_check') {
     $qty = max(1, (int)($d['qty'] ?? 1));
 
     if($d['status'] == 'WAITING') {
-        $sync = shopee_sync_status($trx_ajax);
-        if($sync['ok'] && $sync['status'] === 'paid') {
+        $res = requestAPI('pay_status', ['invoice' => $d['inv_deposit']]);
+        if(isset($res['data']['status']) && $res['data']['status'] == 'success') {
+            mysqli_query($conn, "UPDATE transactions SET status='PAID' WHERE id='{$d['id']}'");
             $d['status'] = 'PAID';
         }
     }
 
     if($d['status'] == 'PAID') {
-        $fulfil = shopee_pay_invoice($trx_ajax);
-        $d = ark_find_trx($trx_ajax) ?: $d;
-        if (($d['status'] ?? '') === 'FAILED') {
-            echo json_encode(['status' => 'FAILED', 'msg' => $d['account_data'] ?? 'Pesanan gagal diproses.']);
+        $res_ord = requestAPI('order', [
+            'product_id' => (int)$d['service_id'],
+            'qty'        => $qty,
+            'ref_id'     => $trx_ajax
+        ]);
+
+        if(isset($res_ord['success']) && $res_ord['success'] == true) {
+            $inv_ord = mysqli_real_escape_string($conn, (string)($res_ord['invoice'] ?? ''));
+            mysqli_query($conn, "UPDATE transactions SET status='PROCESSING', inv_order='$inv_ord' WHERE id='{$d['id']}'");
+            $d['inv_order'] = $inv_ord;
+            $d['status'] = 'PROCESSING';
+        } else {
+            $error_msg = $res_ord['message'] ?? 'Produk tidak tersedia di pusat.';
+            $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $error_msg);
+            mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err' WHERE id='{$d['id']}'");
+            echo json_encode(['status' => 'FAILED', 'msg' => $error_msg]);
             exit;
         }
     }
@@ -285,8 +304,8 @@ $d['prod_name'] = ark_trx_product_name($d);
 $status = $d['status'];
 $is_buyer_order = ($d['role_type'] ?? 'reseller') === 'buyer' || empty($d['reseller_id']);
 
-// Semua transaksi baru memakai invoice QRIS ShopeePay Merchant.
-if (shopee_invoice_find($trx)) {
+// Pisahkan jalur pembayaran: Arbakti memakai QRIS ShopeePay, premium tetap QR Premku.
+if (!empty($d['arb_source'])) {
     require __DIR__ . '/pay-shopee.php';
     exit;
 }

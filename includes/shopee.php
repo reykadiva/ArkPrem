@@ -360,75 +360,21 @@ if (!function_exists('shopee_set_trx_status')) {
     }
 }
 
-if (!function_exists('shopee_fulfil_premium')) {
-    /**
-     * Pesanan Akun Premium: kirim ke API Premku sekali saja memakai saldo Premku.
-     */
-    function shopee_fulfil_premium(array $trx) {
-        $trxLocal = (string)$trx['trx_local'];
-        if (($trx['status'] ?? '') === 'COMPLETED') return ['ok' => true, 'note' => 'sudah selesai'];
-
-        $ref = (string)($trx['inv_order'] ?? '');
-        if ($ref === '') {
-            $res = requestAPI('order', [
-                'product_id' => (int)($trx['service_id'] ?? 0),
-                'qty' => max(1, (int)($trx['qty'] ?? 1)),
-                'ref_id' => $trxLocal,
-            ]);
-            if (empty($res['success'])) {
-                $msg = (string)($res['message'] ?? 'Premku menolak pesanan.');
-                shopee_set_trx_status($trxLocal, 'FAILED', 'GAGAL: ' . $msg, 'FAILED');
-                return ['ok' => false, 'note' => $msg];
-            }
-            $ref = (string)($res['invoice'] ?? '');
-            if ($ref !== '') {
-                global $conn;
-                $r = mysqli_real_escape_string($conn, mb_substr($ref, 0, 50));
-                $t = mysqli_real_escape_string($conn, $trxLocal);
-                mysqli_query($conn, "UPDATE transactions SET inv_order='$r' WHERE trx_local='$t' LIMIT 1");
-            }
-            shopee_set_trx_status($trxLocal, 'PROCESSING', null, 'PENDING');
-            $trx['inv_order'] = $ref;
-            $trx['status'] = 'PROCESSING';
-        }
-
-        $stat = requestAPI('status', ['invoice' => $trx['inv_order']]);
-        if (empty($stat['success'])) return ['ok' => true, 'note' => 'menunggu status Premku'];
-
-        $pusat = strtolower((string)($stat['status'] ?? ''));
-        if ($pusat === 'success') {
-            $akun = '';
-            if (!empty($stat['accounts']) && is_array($stat['accounts'])) {
-                foreach ($stat['accounts'] as $i => $acc) {
-                    $akun .= 'Data Akun ' . ($i + 1) . "\nUser : " . ($acc['username'] ?? '-') . "\nPass : " . ($acc['password'] ?? '-') . "\n\n";
-                }
-            }
-            if ($akun === '') $akun = 'Akun telah siap. Silakan cek invoice ini kembali.';
-            shopee_set_trx_status($trxLocal, 'COMPLETED', $akun, 'SUCCESS');
-            return ['ok' => true, 'note' => 'premium selesai'];
-        }
-        if (in_array($pusat, ['failed', 'canceled', 'cancelled', 'error'], true)) {
-            $msg = (string)($stat['message'] ?? 'Dibatalkan pusat.');
-            shopee_set_trx_status($trxLocal, 'FAILED', 'GAGAL: ' . $msg, 'FAILED');
-            return ['ok' => true, 'note' => 'premium gagal'];
-        }
-        return ['ok' => true, 'note' => 'diproses Premku'];
-    }
-}
-
 if (!function_exists('shopee_fulfil')) {
     /**
      * Teruskan pesanan setelah pembayaran QRIS lunas, sesuai kategori.
      */
     function shopee_fulfil(array $trx) {
         $src = (string)($trx['arb_source'] ?? '');
-        if ($src === 'topup' || $src === 'sosmed') {
-            if (!function_exists('arb_mark_paid')) {
-                require_once __DIR__ . '/arbakti/init.php';
-            }
-            return arb_mark_paid((string)$trx['trx_local'], []);
+        // Hanya transaksi Arbakti yang lewat QRIS ShopeePay. Akun Premium
+        // memakai QR Premku dan diproses di pay.php.
+        if ($src !== 'topup' && $src !== 'sosmed') {
+            return ['ok' => false, 'note' => 'bukan transaksi Arbakti'];
         }
-        return shopee_fulfil_premium($trx);
+        if (!function_exists('arb_mark_paid')) {
+            require_once __DIR__ . '/arbakti/init.php';
+        }
+        return arb_mark_paid((string)$trx['trx_local'], []);
     }
 }
 

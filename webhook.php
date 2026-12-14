@@ -50,6 +50,16 @@ if ($isShopee) {
     $amount = (int)round((float)($data['amount'] ?? 0));
 
     $inv = $tid !== '' ? shopee_invoice_by_tid($tid) : null;
+    if ($inv) {
+        // QRIS ShopeePay hanya untuk transaksi Arbakti (Top Up & Sosmed).
+        $trxRow = arb_trx_by_ref((string)$inv['trx_local']);
+        if (!$trxRow || empty($trxRow['arb_source'])) {
+            arb_log('webhook', 'shopee: transaksi bukan Arbakti', ['trx' => $inv['trx_local']]);
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'not_arbakti']);
+            exit;
+        }
+    }
     if (!$inv) {
         arb_log('webhook', 'shopee: transaksi tidak dikenal', ['tid' => $tid, 'body' => substr($raw, 0, 250)]);
         http_response_code(404);
