@@ -767,11 +767,12 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .wa-prefix {
   position: absolute; left: 1px; top: 1px; bottom: 1px; width: 46px;
   display: flex; align-items: center; justify-content: center;
+  line-height: 1; font-variant-numeric: tabular-nums;
   border-right: 1px solid var(--border); border-radius: var(--r-sm) 0 0 var(--r-sm);
   background: var(--raise); color: var(--text-2);
   font-size: 13px; font-weight: 800; letter-spacing: .02em; pointer-events: none;
 }
-.wa-input .field { padding-left: 58px; }
+.wa-input .field { padding-left: 58px; min-width: 0; }
 
 /* ---------- gambar: skeleton halus sampai aset siap ---------- */
 .media-hold { overflow: hidden; background: #16171A; }

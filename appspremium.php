@@ -672,10 +672,12 @@ uasort($library, function($a, $b) {
                                 <label class="block text-xs font-bold text-charcoal dark:text-white mb-2">
                                     Nomor WhatsApp
                                 </label>
-                                <div class="relative">
-                                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 dark:text-gray-500 select-none">+62</span>
-                                    <input type="tel" name="wa" id="waInput" required inputmode="numeric" maxlength="16" autocomplete="tel" placeholder="81234567890"
-                                           class="w-full h-11 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-12 pr-3.5 text-xs sm:text-sm font-medium text-charcoal dark:text-white placeholder-gray-400 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all shadow-sm">
+                                <div>
+                                    <div class="flex items-center h-11 bg-white dark:bg-darkSlate-card border border-deepTeal/20 dark:border-darkSlate-border rounded-xl pl-3.5 pr-3.5 shadow-sm transition-all focus-within:border-deepTeal focus-within:ring-1 focus-within:ring-deepTeal">
+                                        <span class="shrink-0 select-none text-xs font-bold text-gray-400 dark:text-gray-500" aria-hidden="true">+62</span>
+                                        <input type="tel" name="wa" id="waInput" required inputmode="numeric" maxlength="16" autocomplete="tel" placeholder="81234567890"
+                                               class="flex-1 min-w-0 h-full w-full bg-transparent border-0 outline-none pl-2.5 pr-0 text-xs sm:text-sm font-medium text-charcoal dark:text-white placeholder-gray-400">
+                                    </div>
                                     <p class="text-[11px] text-gray-500 dark:text-[#A1A1AA] mt-1.5 leading-relaxed">Masukkan nomor tanpa angka 0 atau 62 di awal (contoh: 81234567890)</p>
                                 </div>
                             </div>
