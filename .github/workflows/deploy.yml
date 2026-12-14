@@ -50,8 +50,6 @@ jobs:
             --exclude-glob AGENTS.md \
             --exclude-glob skills-lock.json \
             --exclude-glob config.php \
-            --exclude-glob cron_depo.php \
-            --exclude-glob cron_ord.php \
             --exclude-glob worker.php \
             --exclude-glob php.ini \
             --exclude-glob _cron_orders.lock \
