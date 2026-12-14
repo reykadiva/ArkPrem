@@ -39,14 +39,6 @@ if (!function_exists('ark_topup_panel')) {
         }
         $first = $items[$selectedIndex];
         $firstRegion = $hasRegion ? (string)($regions[0]['key'] ?? '') : '';
-        $firstCat = (string)($categories[0] ?? '');
-
-        // Apakah game ini butuh Zone/Server dan apakah ada daftar server tetap.
-        $spec = arb_idgame_spec((string)$first['sku'], $brand, (string)$first['name']);
-        $idCheck = !empty($spec['available']);
-        $needZone = $idCheck && !empty($spec['has_zone']);
-        $zoneOptions = $needZone ? (array)($spec['zones'] ?? []) : [];
-        $useZoneSelect = $needZone && count($zoneOptions) > 0;
 
         $step = 0;
         $numRegion = $hasRegion ? ++$step : 0;
@@ -68,7 +60,7 @@ if (!function_exists('ark_topup_panel')) {
         <a class="tu-close" href="<?= htmlspecialchars($brandBack) ?>" aria-label="Ganti game">&times;</a>
     </header>
 
-    <form method="post" action="topup-order.php" class="tu-body" id="tuForm">
+    <form method="get" action="topup.php" class="tu-body" id="tuForm">
         <?php if (!empty($_GET['err'])): ?>
         <p class="tu-alert" role="alert"><?= htmlspecialchars((string)$_GET['err']) ?></p>
         <?php endif; ?>
@@ -130,60 +122,15 @@ if (!function_exists('ark_topup_panel')) {
             <p class="tu-empty" id="tuEmpty" hidden>Belum ada item pada pilihan region dan kategori ini.</p>
         </div>
 
-        <div class="tu-step">
-            <p class="tu-step-label">DATA AKUN &amp; WHATSAPP</p>
-            <div class="tu-fields">
-                <?php if ($needZone): ?>
-                <div class="tu-pair">
-                    <div>
-                        <label class="tu-label" for="tuTarget">User ID</label>
-                        <input id="tuTarget" name="target" class="tu-input" required minlength="3" maxlength="24"
-                               inputmode="numeric" autocomplete="off" placeholder="Masukkan User ID"
-                               value="<?= htmlspecialchars((string)($_GET['target'] ?? '')) ?>">
-                    </div>
-                    <div>
-                        <label class="tu-label" for="tuZone">Zone ID</label>
-                        <?php if ($useZoneSelect): ?>
-                        <select id="tuZone" name="zone" class="tu-input" required>
-                            <option value="">Pilih Zone</option>
-                            <?php foreach ($zoneOptions as $opt): ?>
-                            <option value="<?= htmlspecialchars((string)$opt['value']) ?>"><?= htmlspecialchars((string)$opt['label']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                        <?php else: ?>
-                        <input id="tuZone" name="zone" class="tu-input" required minlength="1" maxlength="8"
-                               inputmode="numeric" autocomplete="off" placeholder="Masukkan Zone ID"
-                               value="<?= htmlspecialchars((string)($_GET['zone'] ?? '')) ?>">
-                        <?php endif; ?>
-                    </div>
+        <footer class="tu-foot" id="tuFoot">
+            <div class="tu-foot-inner">
+                <div class="tu-foot-total">
+                    <span class="tu-foot-item" id="tuSelectedName"><?= htmlspecialchars((string)$first['name']) ?></span>
+                    <p>Total Pembayaran</p>
+                    <b id="tuTotal">Rp <?= number_format((float)$first['price'], 0, ',', '.') ?></b>
                 </div>
-                <?php else: ?>
-                <div>
-                    <label class="tu-label" for="tuTarget">User ID / ID akun</label>
-                    <input id="tuTarget" name="target" class="tu-input" required minlength="3" maxlength="40"
-                           inputmode="numeric" autocomplete="off" placeholder="Masukkan User ID"
-                           value="<?= htmlspecialchars((string)($_GET['target'] ?? '')) ?>">
-                </div>
-                <?php endif; ?>
-
-                <div>
-                    <label class="tu-label" for="tuWa">Nomor WhatsApp</label>
-                    <div class="tu-wa">
-                        <span class="tu-wa-prefix" aria-hidden="true">+62</span>
-                        <input id="tuWa" name="wa" type="tel" class="tu-input tu-input--wa" required
-                               inputmode="numeric" maxlength="16" autocomplete="tel" placeholder="81234567890">
-                    </div>
-                    <p class="tu-help">Masukkan nomor tanpa angka 0 atau 62 di awal (contoh: 81234567890)</p>
-                </div>
+                <button type="submit" class="tu-buy" id="tuBuy">Beli Sekarang <span aria-hidden="true">&rarr;</span></button>
             </div>
-        </div>
-
-        <footer class="tu-foot">
-            <div class="tu-foot-total">
-                <p>Total Pembayaran</p>
-                <b id="tuTotal">Rp <?= number_format((float)$first['price'], 0, ',', '.') ?></b>
-            </div>
-            <button type="submit" class="tu-buy" id="tuBuy">Beli Sekarang <span aria-hidden="true">&rarr;</span></button>
         </footer>
     </form>
 </section>
@@ -192,11 +139,13 @@ if (!function_exists('ark_topup_panel')) {
 (function () {
     var panel = document.getElementById('tuPanel');
     if (!panel) return;
+    document.body.classList.add('has-tu-foot');
     var grid = document.getElementById('tuItems');
     var cards = Array.prototype.slice.call(grid.querySelectorAll('.tu-item'));
     var regionPills = Array.prototype.slice.call(document.querySelectorAll('#tuRegions .tu-pill'));
     var catPills = Array.prototype.slice.call(document.querySelectorAll('#tuCats .tu-pill'));
     var totalEl = document.getElementById('tuTotal');
+    var nameEl = document.getElementById('tuSelectedName');
     var emptyEl = document.getElementById('tuEmpty');
     var regionInput = document.getElementById('tuRegionInput');
     var buyBtn = document.getElementById('tuBuy');
@@ -241,6 +190,11 @@ if (!function_exists('ark_topup_panel')) {
         var radio = card.querySelector('input[type=radio]');
         if (radio) radio.checked = true;
         activeCard = card;
+        if (nameEl) {
+            var titleEl = card.querySelector('.tu-item-top b');
+            nameEl.textContent = titleEl ? titleEl.textContent : '';
+            nameEl.hidden = !nameEl.textContent;
+        }
         totalEl.textContent = fmt(card.getAttribute('data-price'));
         if (buyBtn) buyBtn.disabled = false;
     }
@@ -257,7 +211,10 @@ if (!function_exists('ark_topup_panel')) {
         var keep = vis.indexOf(activeCard) !== -1 ? activeCard : vis[0] || null;
         activeCard = null;
         if (keep) selectCard(keep);
-        else if (totalEl) totalEl.textContent = 'Rp 0';
+        else {
+            if (nameEl) { nameEl.textContent = ''; nameEl.hidden = true; }
+            if (totalEl) totalEl.textContent = 'Rp 0';
+        }
     }
 
     function setActive(list, btn, attr) {

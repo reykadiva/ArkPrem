@@ -895,8 +895,9 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .tu-close { flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px;
   border: 1px solid var(--tu-line); color: #cfd3da; font-size: 22px; line-height: 1; text-decoration: none; }
 .tu-close:hover { border-color: #3a3f4b; color: #fff; }
-.tu-body { padding: 18px 20px 0; }
+.tu-body { padding: 18px 20px 22px; }
 .tu-step { margin: 0 0 22px; }
+.tu-step:last-of-type { margin-bottom: 0; }
 .tu-step-label { margin: 0 0 10px; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: var(--tu-muted); text-transform: uppercase; }
 .tu-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .tu-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 7px 14px;
@@ -944,30 +945,42 @@ select.tu-input { appearance: none; -webkit-appearance: none; background-image: 
 .tu-input--wa { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; padding-left: 10px; box-shadow: none; }
 .tu-input--wa:focus { box-shadow: none; border: 0; }
 .tu-help { margin: 7px 0 0; font-size: 11px; color: #7c828d; line-height: 1.5; }
-.tu-foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  margin: 4px -20px 0; padding: 14px 20px; border-top: 1px solid var(--tu-line); background: rgba(17,19,24,.97);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body.has-tu-foot, body:has(.tu-foot) { padding-bottom: 112px; }
+.tu-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  border-top: 1px solid var(--tu-line, #262a33); background: rgba(17,19,24,.96);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 -10px 30px rgba(0,0,0,.45); }
+.tu-foot-inner { max-width: 1120px; margin: 0 auto; padding: 14px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.tu-foot-total { min-width: 0; flex: 1 1 auto; }
+.tu-foot-item { display: inline-block; max-width: 100%; margin: 0 0 4px; padding: 3px 9px;
+  border-radius: 6px; background: #181b22; border: 1px solid #262a33;
+  font-size: 11.5px; font-weight: 700; color: #eef0f4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tu-foot-total p { margin: 0; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--tu-muted); }
 .tu-foot-total b { display: block; margin-top: 3px; font-size: 22px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
-.tu-buy { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px; border: 0; border-radius: 10px;
-  background: var(--tu-accent); color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+.tu-buy { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px; border: 0; border-radius: 10px;
+  background: var(--tu-accent); color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .tu-buy:hover { background: #f2703f; }
 .tu-buy:disabled { opacity: .5; cursor: not-allowed; }
 .tu-buy span { font-size: 15px; line-height: 1; }
 .tu-empty-state { padding: 28px 20px; font-size: 13px; color: var(--tu-muted); }
 @media (min-width: 720px) {
   .tu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tu-body { padding: 22px 24px 0; }
+  .tu-body { padding: 22px 24px 26px; }
   .tu-head { padding: 20px 24px; }
-  .tu-foot { margin-left: -24px; margin-right: -24px; padding: 16px 24px; }
+  .tu-foot-inner { padding: 16px 20px; }
 }
 @media (max-width: 560px) {
+  body.has-tu-foot, body:has(.tu-foot) { padding-bottom: 104px; }
   .tu-title { font-size: 18px; }
   .tu-head { gap: 10px; padding: 14px 14px; }
   .tu-head-art { width: 48px; height: 48px; border-radius: 12px; }
-  .tu-body { padding: 16px 14px 0; }
-  .tu-foot { margin-left: -14px; margin-right: -14px; padding: 12px 14px; }
-  .tu-foot-total b { font-size: 19px; }
+  .tu-body { padding: 16px 14px 20px; }
+  .tu-foot-inner { padding: 12px 14px; gap: 10px; }
+  .tu-foot-item { font-size: 11px; }
+  .tu-foot-total b { font-size: 18px; }
+  .tu-buy { min-height: 44px; padding: 0 16px; font-size: 13px; }
   .tu-pair { grid-template-columns: 1fr 1fr; gap: 8px; }
   .tu-pill { min-height: 36px; padding: 6px 12px; font-size: 11.5px; }
 }
