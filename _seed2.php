@@ -32,3 +32,16 @@ echo 'modul: ', function_exists('shopee_create_invoice') ? 'ada' : 'hilang', "\n
 echo 'tabel invoice: ', (function_exists('shopee_table_ready') && shopee_table_ready()) ? 'siap' : 'belum', "\n";
 echo 'callback: ', shopee_callback_url(), "\n";
 echo 'patch marker: ', (string)ark_setting('ark_schema_patch', ''), "\n";
+echo "--- tabel ---\n";
+try {
+    $q = mysqli_query($conn, "SHOW TABLES LIKE 'shopee_invoices'");
+    echo 'jumlah baris: ', $q ? mysqli_num_rows($q) : -1, "\n";
+} catch (Throwable $e) {
+    echo 'THROW: ', $e->getMessage(), "\n";
+}
+echo "--- error_log tail ---\n";
+$lf = __DIR__ . '/error_log';
+if (is_file($lf)) {
+    $fh = fopen($lf, 'rb'); fseek($fh, max(0, filesize($lf) - 2500)); echo fread($fh, 2500); fclose($fh);
+} else { echo "tidak ada error_log\n"; }
+
