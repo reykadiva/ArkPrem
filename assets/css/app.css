@@ -704,7 +704,7 @@ h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 }
 @media (max-width: 767px) {
   .hero-slider { margin: 12px auto 0; }
-  .slide-nav { width: 34px; height: 34px; }
+  .slide-nav { width: 44px; height: 44px; }
   .slide-dots { margin: 10px 0 20px; }
   .dot { width: 14px; }
   .dot[aria-current="true"] { width: 26px; }

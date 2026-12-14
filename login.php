@@ -162,7 +162,7 @@ $wa_link = ark_wa_link("Halo Admin " . $web_name . ", saya butuh bantuan akun re
                                placeholder="Password reseller"
                                class="w-full h-11 bg-[#232327] border border-[#34343A] rounded-xl pl-9 pr-11 text-xs sm:text-sm font-medium text-white placeholder-gray-500 focus:outline-none focus:border-deepTeal focus:ring-1 focus:ring-deepTeal transition-all">
                         <button type="button" id="togglePassword" aria-label="Tampilkan kata sandi" aria-pressed="false"
-                                class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 flex items-center justify-center transition-colors">
+                                class="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 flex items-center justify-center transition-colors">
                             <svg id="eyeOpen" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
                             <svg id="eyeClosed" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M6.7 6.7C4.6 8.1 2 12 2 12s3.6 6.5 10 6.5c1.6 0 3-.4 4.3-1"/><path d="M14 5.9A11 11 0 0 1 22 12s-1 1.9-2.9 3.6"/></svg>
                         </button>

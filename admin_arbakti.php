@@ -799,6 +799,6 @@ function copyFrom(id, btn) {
     });
 })();
 
-</script></script>
+</script>
 </body>
 </html>

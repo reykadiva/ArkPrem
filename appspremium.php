@@ -558,7 +558,7 @@ uasort($library, function($a, $b) {
                         <p class="text-[11px] text-[#A1A1AA] mt-1 leading-relaxed">Harga dan tampilan katalog menyesuaikan pilihanmu. Bisa diganti kapan saja.</p>
                     </div>
                     <button type="button" onclick="dismissRoleGate()" aria-label="Tutup pilihan role"
-                            class="w-8 h-8 rounded-lg bg-[#27272A] hover:bg-[#323236] text-gray-300 flex items-center justify-center shrink-0">
+                            class="w-11 h-11 rounded-lg bg-[#27272A] hover:bg-[#323236] text-gray-300 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-xmark text-sm"></i>
                     </button>
                 </div>

@@ -475,16 +475,25 @@ foreach (ark_manual_catalog() as $mp) {
         var lbImg = document.getElementById('bpLightboxImg');
         function openLightbox(src, alt) {
             if (!lb || !lbImg) return;
+            lbImg.hidden = false;
             lbImg.src = src;
             lbImg.alt = alt || '';
             lb.classList.add('is-open');
         }
+        function closeLightbox() {
+            if (!lb) return;
+            lb.classList.remove('is-open');
+            if (lbImg) {
+                lbImg.hidden = true;
+                lbImg.removeAttribute('src');
+            }
+        }
         if (lb) {
             lb.addEventListener('click', function (e) {
-                if (e.target === lb || e.target.closest('[data-lb-close]')) lb.classList.remove('is-open');
+                if (e.target === lb || e.target.closest('[data-lb-close]')) closeLightbox();
             });
             document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') lb.classList.remove('is-open');
+                if (e.key === 'Escape') closeLightbox();
             });
         }
 
@@ -510,7 +519,7 @@ foreach (ark_manual_catalog() as $mp) {
 
     <div class="bp-lightbox" id="bpLightbox" role="dialog" aria-modal="true" aria-label="Foto demo">
         <button type="button" class="bp-lightbox-close" data-lb-close aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
-        <img id="bpLightboxImg" src="" alt="">
+        <img id="bpLightboxImg" alt="" hidden>
     </div>
 
 </main>
