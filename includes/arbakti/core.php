@@ -7,7 +7,7 @@
 
 if (!defined('ARB_LIB_LOADED')) {
     define('ARB_LIB_LOADED', true);
-    define('ARB_SCHEMA_VERSION', '10');
+    define('ARB_SCHEMA_VERSION', '11');
     define('ARB_DEFAULT_BASE', 'https://arbakti.id');
     define('ARB_ROOT', dirname(__DIR__, 2));
     define('ARB_LOG_FILE', ARB_ROOT . '/storage/arbakti.log');
@@ -136,7 +136,8 @@ if (!function_exists('arb_migrate')) {
         ark_add_column('transactions', 'arb_source', "VARCHAR(16) NULL DEFAULT NULL");
         ark_add_column('transactions', 'arb_ext_id', "VARCHAR(96) NULL DEFAULT NULL");
         ark_add_column('transactions', 'arb_variant', "VARCHAR(96) NULL DEFAULT NULL");
-        ark_add_column('transactions', 'arb_target', "VARCHAR(96) NULL DEFAULT NULL");
+        ark_add_column('transactions', 'arb_target', "TEXT NULL DEFAULT NULL");
+        @mysqli_query($conn, "ALTER TABLE transactions MODIFY COLUMN arb_target TEXT NULL DEFAULT NULL");
         ark_add_column('transactions', 'arb_bill', "VARCHAR(80) NULL DEFAULT NULL");
         ark_add_column('transactions', 'paid_at', "DATETIME NULL DEFAULT NULL");
         ark_add_column('transactions', 'supplier_status', "VARCHAR(32) NULL DEFAULT NULL");

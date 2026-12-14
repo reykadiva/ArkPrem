@@ -120,7 +120,7 @@ $vals = [
     'sosmed',
     mysqli_real_escape_string($conn, (string)$product['ext_id']),
     mysqli_real_escape_string($conn, $meta),
-    mysqli_real_escape_string($conn, mb_substr($target, 0, 96)),
+    mysqli_real_escape_string($conn, $target),
     $isCommentSvc && $comments !== '' ? mysqli_real_escape_string($conn, $comments) : 'NULL',
 ];
 $escaped = [];

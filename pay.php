@@ -83,6 +83,9 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
         $fulfil = shopee_pay_invoice($trxAjax);
         $paidNow = !empty($fulfil['ok']);
         $dAjax = ark_find_trx($trxAjax) ?: $dAjax;
+    } elseif ($sync['ok'] && in_array($sync['status'], ['expired', 'cancelled'], true) && ($dAjax['status'] ?? '') === 'WAITING') {
+        shopee_set_trx_status($trxAjax, 'FAILED', 'Tagihan QRIS ' . ($sync['status'] === 'expired' ? 'kedaluwarsa.' : 'dibatalkan.'), strtoupper($sync['status']));
+        $dAjax = ark_find_trx($trxAjax) ?: $dAjax;
     }
 
     $inv = shopee_invoice_find($trxAjax);
@@ -343,7 +346,8 @@ if (!empty($d['arb_source'])) {
     exit;
 }
 
-// --- LOGIC AUTO CANCEL JIKA EXPIRED ---
+// --- LOGIC AUTO CANCEL JIKA EXPIRED & AMBIL QR SEKALI ---
+$qr_image = '';
 if($status == 'WAITING') {
     $res_cek = requestAPI('pay_status', ['invoice' => $d['inv_deposit']]);
     $api_stat = $res_cek['data']['status'] ?? 'waiting';
@@ -351,18 +355,14 @@ if($status == 'WAITING') {
     if($api_stat == 'expired' || $api_stat == 'canceled') {
         mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='Transaksi Expired / Dibatalkan' WHERE trx_local='$trx'");
         $status = 'FAILED';
+    } else {
+        $qr_image = $res_cek['data']['qr_image'] ?? '';
     }
 }
 
 $is_completed = ($status == 'COMPLETED');
 $is_failed    = ($status == 'FAILED');
 $is_pending   = ($status == 'WAITING' || $status == 'PAID' || $status == 'PROCESSING');
-
-$qr_image = '';
-if($status == 'WAITING') {
-    $res_qr = requestAPI('pay_status', ['invoice' => $d['inv_deposit']]);
-    $qr_image = $res_qr['data']['qr_image'] ?? '';
-}
 ?>
 <!DOCTYPE html>
 <html lang="id" class="dark">

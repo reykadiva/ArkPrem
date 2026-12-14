@@ -47,8 +47,8 @@ if ($sku === '' || mb_strlen($target) < 3 || mb_strlen($target) > 40) {
     header('Location: ' . $back . $restore . '&err=' . urlencode('ID tujuan wajib diisi minimal 3 karakter.'));
     exit;
 }
-if (!preg_match('/^[A-Za-z0-9 ().|_-]+$/', $target)) {
-    header('Location: ' . $back . $restore . '&err=' . urlencode('Format ID tidak dikenali. Gunakan huruf, angka, spasi, atau kurung.'));
+if (!preg_match('/^[A-Za-z0-9 ().|#@-]+$/', $target)) {
+    header('Location: ' . $back . $restore . '&err=' . urlencode('Format ID tidak dikenali. Gunakan huruf, angka, spasi, pagar (#), @, atau kurung.'));
     exit;
 }
 

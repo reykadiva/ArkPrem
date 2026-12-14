@@ -416,7 +416,10 @@ $wa  = isset($_POST['wa'])  ? (string)$_POST['wa'] : '';
 $qty = isset($_POST['qty']) ? (int)$_POST['qty'] : 1;
 $coupon_code = isset($_POST['coupon_code']) ? strtoupper(mysqli_real_escape_string($conn, trim($_POST['coupon_code']))) : '';
 
-if ($qty < 1) $qty = 1;
+if ($qty < 1 || $qty > 100) {
+    echo json_encode(['success' => false, 'message' => 'Jumlah pembelian harus antara 1 sampai 100.']);
+    exit;
+}
 $wa = ark_wa_normalize($wa) ?: normalizeWa($wa);
 if (!isValidWa($wa)) { echo json_encode(['success' => false, 'message' => 'Nomor WhatsApp tidak valid. Gunakan format yang benar!']); exit; }
 
@@ -486,12 +489,23 @@ if (!empty($coupon_code)) {
     $coupon = mysqli_fetch_assoc($q_coupon);
     if ($coupon && $subtotal >= $coupon['min_order']) {
         $discount = $subtotal * ((float)$coupon['discount_percent'] / 100);
-        if ($discount > (float)$coupon['max_discount']) $discount = (float)$coupon['max_discount'];
+        $maxDisc = (float)($coupon['max_discount'] ?? 0);
+        if ($maxDisc > 0 && $discount > $maxDisc) $discount = $maxDisc;
         $final_coupon = $coupon_code;
     }
 }
 
 $total_pay = max(1, (int)round($subtotal - $discount));
+
+$coupon_claimed = false;
+if ($final_coupon !== null) {
+    mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon' AND quota > 0");
+    if (mysqli_affected_rows($conn) !== 1) {
+        echo json_encode(['success' => false, 'message' => 'Kuota kupon baru saja habis. Silakan hapus kode kupon atau coba lagi.']);
+        exit;
+    }
+    $coupon_claimed = true;
+}
 
 $call_premku_pay = static function ($amount) {
     if (function_exists('premku_api')) {
@@ -548,6 +562,9 @@ if (!$pay_res['ok']) {
 }
 
 if (!$pay_res['ok']) {
+    if ($coupon_claimed) {
+        mysqli_query($conn, "UPDATE coupons SET quota = quota + 1 WHERE code='$final_coupon'");
+    }
     if (function_exists('ark_log_system')) {
         ark_log_system('Akun Premium - Premku', $pay_res['message'] !== '' ? $pay_res['message'] : 'Gagal membuat tagihan Premku.', [
             'provider' => 'Premku', 'event' => 'pay.create', 'product' => $prod_name, 'wa' => $wa,
@@ -582,9 +599,11 @@ try {
     $dbErr = $e->getMessage();
 }
 if ($saved) {
-    if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");
     echo json_encode(['success' => true, 'trx' => $trx_local]);
 } else {
+    if ($coupon_claimed) {
+        mysqli_query($conn, "UPDATE coupons SET quota = quota + 1 WHERE code='$final_coupon'");
+    }
     if (function_exists('ark_log_system')) {
         ark_log_system('Akun Premium - Premku', $dbErr !== '' ? $dbErr : 'Gagal menyimpan transaksi ke database.', [
             'provider' => 'Lokal', 'event' => 'db.insert', 'product' => $prod_name, 'wa' => $wa,
