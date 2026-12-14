@@ -73,7 +73,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
     }
     if (empty($dAjax['arb_source'])) {
         http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'not_arbakti']);
+        echo json_encode(['ok' => false, 'error' => 'Metode pembayaran tidak sesuai.']);
         exit;
     }
 
@@ -93,7 +93,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
         'account_data' => (string)($dAjax['account_data'] ?? ''),
         'amount' => (int)($inv['amount'] ?? ($dAjax['amount_pay'] ?? 0)),
         'paid_now' => $paidNow,
-        'error' => (string)($sync['error'] ?? ''),
+        'error' => 'Pemeriksaan status sedang tidak tersedia. Coba lagi beberapa saat lagi.',
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -104,7 +104,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'shopee_cancel') {
     $trxCancel = (string)($_POST['trx'] ?? '');
     $dCancel = ark_find_trx($trxCancel);
     if (!$dCancel || empty($dCancel['arb_source'])) {
-        echo json_encode(['ok' => false, 'error' => 'Transaksi Arbakti tidak ditemukan.']);
+        echo json_encode(['ok' => false, 'error' => 'Transaksi tidak ditemukan.']);
         exit;
     }
     $resCancel = shopee_cancel($trxCancel);
@@ -112,7 +112,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'shopee_cancel') {
         shopee_set_trx_status($trxCancel, 'FAILED', 'Dibatalkan oleh pembeli.', 'CANCELLED');
         echo json_encode(['ok' => true]);
     } else {
-        echo json_encode(['ok' => false, 'error' => (string)($resCancel['error'] ?? 'Gagal membatalkan.')]);
+        echo json_encode(['ok' => false, 'error' => 'Pembatalan gagal diproses. Coba lagi beberapa saat lagi.']);
     }
     exit;
 }
@@ -166,7 +166,10 @@ if(isset($_POST['action']) && $_POST['action'] == 'order_check') {
     if(!$d) { echo json_encode(['status' => 'ERROR', 'msg' => 'ID tidak ditemukan atau bukan milik akun Anda']); exit; }
 
     if($d['status'] == 'COMPLETED') { echo json_encode(['status' => 'COMPLETED', 'akun' => $d['account_data']]); exit; }
-    if($d['status'] == 'FAILED') { echo json_encode(['status' => 'FAILED', 'msg' => $d['account_data']]); exit; }
+    if($d['status'] == 'FAILED') {
+        echo json_encode(['status' => 'FAILED', 'msg' => function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal diproses. Silakan hubungi admin.']);
+        exit;
+    }
 
     $qty = max(1, (int)($d['qty'] ?? 1));
 
@@ -191,10 +194,17 @@ if(isset($_POST['action']) && $_POST['action'] == 'order_check') {
             $d['inv_order'] = $inv_ord;
             $d['status'] = 'PROCESSING';
         } else {
-            $error_msg = $res_ord['message'] ?? 'Produk tidak tersedia di pusat.';
-            $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $error_msg);
-            mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err' WHERE id='{$d['id']}'");
-            echo json_encode(['status' => 'FAILED', 'msg' => $error_msg]);
+            $error_msg = (string)($res_ord['message'] ?? 'Balasan Premku tidak valid.');
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Akun Premium - Premku', $error_msg, [
+                    'provider' => 'Premku', 'event' => 'order.create', 'product' => (string)($d['product_name'] ?? ''),
+                    'wa' => (string)($d['target_wa'] ?? ''), 'extra' => ['trx' => $trx_ajax, 'service' => (int)$d['service_id']],
+                ]);
+            }
+            $public_msg = function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal diproses. Silakan hubungi admin.';
+            $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $public_msg);
+            mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err', supplier_status='FAILED' WHERE id='{$d['id']}'");
+            echo json_encode(['status' => 'FAILED', 'msg' => $public_msg]);
             exit;
         }
     }
@@ -224,10 +234,17 @@ if(isset($_POST['action']) && $_POST['action'] == 'order_check') {
             }
 
             if(in_array($pusat, ['failed', 'canceled', 'error'], true)) {
-                $error_msg = $res_stat['message'] ?? 'Dibatalkan oleh pusat.';
-                $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $error_msg);
-                mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err' WHERE id='{$d['id']}'");
-                echo json_encode(['status' => 'FAILED', 'msg' => $error_msg]);
+                $error_msg = (string)($res_stat['message'] ?? 'Status Premku tidak valid.');
+                if (function_exists('ark_log_system')) {
+                    ark_log_system('Akun Premium - Premku', $error_msg, [
+                        'provider' => 'Premku', 'event' => 'order.status', 'product' => (string)($d['product_name'] ?? ''),
+                        'wa' => (string)($d['target_wa'] ?? ''), 'extra' => ['trx' => $trx_ajax, 'invoice' => (string)($d['inv_order'] ?? '')],
+                    ]);
+                }
+                $public_msg = function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal diproses. Silakan hubungi admin.';
+                $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $public_msg);
+                mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err', supplier_status='FAILED' WHERE id='{$d['id']}'");
+                echo json_encode(['status' => 'FAILED', 'msg' => $public_msg]);
                 exit;
             }
         }

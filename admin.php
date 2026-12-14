@@ -633,6 +633,28 @@ if(isset($_POST['save_settings'])) {
 }
 
 // ============================================================
+// 3b. LOG SISTEM (detail error API, khusus admin)
+// ============================================================
+$adminCsrfOk = isset($_POST['csrf']) && hash_equals((string)$_SESSION['admin_csrf'], (string)$_POST['csrf']);
+if ($adminCsrfOk && isset($_POST['delete_log'])) {
+    $logId = (int)$_POST['delete_log'];
+    if ($logId > 0) mysqli_query($conn, "DELETE FROM system_logs WHERE id=$logId LIMIT 1");
+    $alert = ['type' => 'success', 'title' => 'Log dihapus', 'text' => 'Satu catatan log sistem sudah dihapus.'];
+}
+if ($adminCsrfOk && isset($_POST['clear_logs'])) {
+    mysqli_query($conn, "DELETE FROM system_logs");
+    $alert = ['type' => 'success', 'title' => 'Log dibersihkan', 'text' => 'Semua catatan log sistem dihapus.'];
+}
+
+$systemLogs = [];
+try {
+    $q_logs = mysqli_query($conn, "SELECT * FROM system_logs ORDER BY id DESC LIMIT 100");
+    if ($q_logs) while ($row = mysqli_fetch_assoc($q_logs)) $systemLogs[] = $row;
+} catch (Throwable $e) {
+    error_log('admin system_logs: ' . $e->getMessage());
+}
+
+// ============================================================
 // 4. DATA DASHBOARD & SEARCH
 // ============================================================
 $settings = ark_settings(true);
@@ -835,6 +857,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
             <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
             <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
+            <button type="button" role="tab" onclick="switchTab('logs')" id="tab-logs" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Log Sistem</button>
         </div>
 
         <!-- ================= ORDERS ================= -->
@@ -1658,6 +1681,54 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <p class="text-[10px] font-bold text-[#9A9AA3] mt-3">Tombol ini hanya memicu skrip cron, tidak mengubah setting apa pun.</p>
             </div>
             </form>
+        </div>
+
+        <div id="logs" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-logs">
+            <div class="bg-[#1E1E20] border border-[#323236] p-4 sm:p-6">
+                <div class="flex items-start justify-between gap-3 flex-wrap mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold border-b-2 border-[#323236] pb-2">Log Sistem</h2>
+                        <p class="text-[11px] font-bold text-[#A1A1AA] mt-2">Detail error asli dari API supplier (Arbakti/Premku), pembuatan QRIS, dan order. Isi ini tidak pernah ditampilkan ke pembeli.</p>
+                    </div>
+                    <?php if (!empty($systemLogs)): ?>
+                    <form method="post" onsubmit="return confirm('Hapus semua log sistem?')">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
+                        <button name="clear_logs" class="bg-[#3a1414] border border-[#7f1d1d] text-[#FCA5A5] px-3 py-2 font-bold text-[10px]">Hapus Semua</button>
+                    </form>
+                    <?php endif; ?>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="rtable w-full text-xs">
+                        <thead>
+                            <tr>
+                                <th>Waktu</th><th>Kategori</th><th>Provider</th><th>Produk</th><th>WhatsApp</th><th>HTTP</th><th>Pesan</th><th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($systemLogs as $logRow): ?>
+                            <tr>
+                                <td class="whitespace-nowrap"><?= htmlspecialchars((string)$logRow['created_at']) ?></td>
+                                <td><?= htmlspecialchars((string)$logRow['category']) ?></td>
+                                <td><?= htmlspecialchars((string)$logRow['provider']) ?></td>
+                                <td class="max-w-[180px] break-words"><?= htmlspecialchars((string)$logRow['product']) ?></td>
+                                <td class="whitespace-nowrap"><?= htmlspecialchars((string)$logRow['wa']) ?></td>
+                                <td><?= (int)$logRow['http_code'] ?></td>
+                                <td class="max-w-[420px] break-words text-[#FF9B86]"><?= htmlspecialchars((string)$logRow['message']) ?></td>
+                                <td>
+                                    <form method="post">
+                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
+                                        <button name="delete_log" value="<?= (int)$logRow['id'] ?>" class="bg-[#27272A] border border-[#323236] text-[#FF9B86] px-2 py-1 font-bold text-[10px]">Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        <?php if (empty($systemLogs)): ?>
+                            <tr><td colspan="8" class="text-center text-[#9A9AA3] py-6">Belum ada log error.</td></tr>
+                        <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
     </div>

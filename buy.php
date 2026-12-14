@@ -449,8 +449,26 @@ if ($order_type === 'manual' || ($prod && $api_price == 0 && ($prod['price_buyer
     exit;
 }
 
-if ($api_price == 0) { echo json_encode(['success' => false, 'message' => 'Produk tidak ditemukan!']); exit; }
-if ($stok_pusat < $qty) { echo json_encode(['success' => false, 'message' => 'Mohon maaf, stok tersisa '.$stok_pusat.' akun!']); exit; }
+if ($api_price == 0) {
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Akun Premium - Premku', 'Produk tidak ditemukan pada katalog Premku.', [
+            'provider' => 'Premku', 'event' => 'catalog.lookup', 'product' => $prod_name, 'wa' => $wa,
+            'extra' => ['service_id' => $sid],
+        ]);
+    }
+    echo json_encode(['success' => false, 'message' => 'Paket ini sedang tidak tersedia. Silakan pilih paket lain.']);
+    exit;
+}
+if ($stok_pusat < $qty) {
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Akun Premium - Premku', 'Stok Premku tidak mencukupi permintaan.', [
+            'provider' => 'Premku', 'event' => 'catalog.stock', 'product' => $prod_name, 'wa' => $wa,
+            'extra' => ['diminta' => $qty, 'tersedia' => $stok_pusat],
+        ]);
+    }
+    echo json_encode(['success' => false, 'message' => 'Stok paket ini sedang tidak mencukupi. Silakan pilih jumlah lain atau hubungi admin.']);
+    exit;
+}
 
 $price_jual = (float)ark_variant_price([
     'price' => $api_price,
@@ -477,7 +495,15 @@ $total_pay = $subtotal - $discount;
 $res_pay = requestAPI('pay', ['amount' => $total_pay]);
 
 if (!isset($res_pay['success']) || $res_pay['success'] != true) {
-    echo json_encode(['success' => false, 'message' => 'Gagal menghubungkan ke gateway pembayaran pusat!']); exit;
+    if (function_exists('ark_log_system')) {
+        $raw = is_array($res_pay) ? (string)($res_pay['message'] ?? json_encode($res_pay, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) : 'Balasan tidak valid.';
+        ark_log_system('Akun Premium - Premku', $raw, [
+            'provider' => 'Premku', 'event' => 'pay.create', 'product' => $prod_name, 'wa' => $wa,
+            'extra' => ['amount' => $total_pay],
+        ]);
+    }
+    echo json_encode(['success' => false, 'message' => function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal dibuat karena kendala sistem sementara. Silakan coba beberapa saat lagi atau segera hubungi admin.']);
+    exit;
 }
 
 $inv_depo = $res_pay['data']['invoice'] ?? '';
@@ -499,5 +525,10 @@ if (mysqli_query($conn, $sql)) {
     if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");
     echo json_encode(['success' => true, 'trx' => $trx_local]);
 } else {
-    echo json_encode(['success' => false, 'message' => 'Database error pada pembuatan transaksi!']);
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Akun Premium - Premku', 'Gagal menyimpan transaksi ke database.', [
+            'provider' => 'Lokal', 'event' => 'db.insert', 'product' => $prod_name, 'wa' => $wa,
+        ]);
+    }
+    echo json_encode(['success' => false, 'message' => function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal dibuat karena kendala sistem sementara. Silakan coba beberapa saat lagi atau segera hubungi admin.']);
 }

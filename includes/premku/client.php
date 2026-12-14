@@ -75,6 +75,11 @@ if (!function_exists('premku_api')) {
         $key = premku_key();
         if ($key === '') {
             $out['error'] = 'Kunci API premku belum diisi.';
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Akun Premium - Premku', $out['error'], [
+                    'provider' => 'Premku', 'event' => 'api.key',
+                ]);
+            }
             return $out;
         }
 
@@ -121,6 +126,12 @@ if (!function_exists('premku_api')) {
 
         $out['http'] = $last['code'] ?? 0;
         $out['raw'] = $last['body'] ?? '';
+        if (function_exists('ark_log_system')) {
+            ark_log_system('Akun Premium - Premku', $out['error'] !== '' ? $out['error'] : 'Permintaan API gagal.', [
+                'provider' => 'Premku', 'event' => 'api.' . $endpoint,
+                'http' => (int)$out['http'], 'extra' => ['endpoint' => $endpoint],
+            ]);
+        }
         if ($out['error'] === '') {
             if (($last['error'] ?? '') !== '') {
                 $out['error'] = 'Gagal menghubungi premku: ' . $last['error'];

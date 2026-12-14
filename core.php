@@ -1285,6 +1285,62 @@ if (!function_exists('ark_asset')) {
     }
 }
 
+
+if (!function_exists('ark_user_error_message')) {
+    /** Pesan aman untuk pembeli. Tidak memuat provider, kode, atau detail API. */
+    function ark_user_error_message() {
+        return 'Pesanan gagal dibuat karena kendala sistem sementara. Silakan coba beberapa saat lagi atau segera hubungi admin.';
+    }
+}
+
+if (!function_exists('ark_log_system')) {
+    /**
+     * Simpan detail error asli untuk admin. Pembeli tidak pernah melihat isi ini.
+     * $ctx mendukung kunci: provider, event, product, wa, http, extra.
+     */
+    function ark_log_system($category, $message, array $ctx = [], $level = 'error') {
+        global $conn;
+        $message = trim((string)$message);
+        if ($message === '') $message = 'Tanpa pesan.';
+        $category = mb_substr((string)$category, 0, 64);
+        $provider = mb_substr((string)($ctx['provider'] ?? ''), 0, 32);
+        $event = mb_substr((string)($ctx['event'] ?? ''), 0, 96);
+        $product = mb_substr((string)($ctx['product'] ?? ''), 0, 190);
+        $wa = mb_substr((string)($ctx['wa'] ?? ''), 0, 32);
+        $http = (int)($ctx['http'] ?? 0);
+        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        $extra = $ctx['extra'] ?? [];
+        $json = '';
+        if (is_array($extra) && !empty($extra)) {
+            $clean = [];
+            foreach ($extra as $k => $v) {
+                if (preg_match('/api.?key|secret|token|password/i', (string)$k)) continue;
+                if (is_scalar($v) || $v === null) $clean[$k] = mb_substr((string)$v, 0, 500);
+            }
+            $json = (string)json_encode($clean, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
+        error_log('[syslog][' . $category . '] ' . $message);
+        if (!$conn) return false;
+        try {
+            $sql = "INSERT INTO system_logs (level, category, provider, event, product, wa, http_code, message, context, ip)
+                    VALUES ('" . mysqli_real_escape_string($conn, mb_substr((string)$level, 0, 16)) . "',
+                            '" . mysqli_real_escape_string($conn, $category) . "',
+                            '" . mysqli_real_escape_string($conn, $provider) . "',
+                            '" . mysqli_real_escape_string($conn, $event) . "',
+                            '" . mysqli_real_escape_string($conn, $product) . "',
+                            '" . mysqli_real_escape_string($conn, $wa) . "',
+                            $http,
+                            '" . mysqli_real_escape_string($conn, $message) . "',
+                            '" . mysqli_real_escape_string($conn, $json) . "',
+                            '" . mysqli_real_escape_string($conn, $ip) . "')";
+            return (bool)mysqli_query($conn, $sql);
+        } catch (Throwable $e) {
+            error_log('ark_log_system: ' . $e->getMessage());
+            return false;
+        }
+    }
+}
+
 if (!function_exists('ark_schema_patch')) {
     /**
      * Kolom yang ditambahkan setelah versi skema tersimpan. Dijalankan sekali
@@ -1293,7 +1349,7 @@ if (!function_exists('ark_schema_patch')) {
     function ark_schema_patch() {
         global $conn;
         if (!$conn) return;
-        $mark = '2026-12-shopee-t1';
+        $mark = '2026-12-syslog';
         if ((string)ark_setting('ark_schema_patch', '') === $mark) return;
 
         ark_add_column('services', 'order_type', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
@@ -1334,6 +1390,28 @@ if (!function_exists('ark_schema_patch')) {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         } catch (Throwable $e) {
             error_log('ark_schema_patch shopee_invoices: ' . $e->getMessage());
+        }
+
+
+        try {
+            mysqli_query($conn, "CREATE TABLE IF NOT EXISTS system_logs (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                level VARCHAR(16) NOT NULL DEFAULT 'error',
+                category VARCHAR(64) NOT NULL DEFAULT '',
+                provider VARCHAR(32) NOT NULL DEFAULT '',
+                event VARCHAR(96) NOT NULL DEFAULT '',
+                product VARCHAR(190) NOT NULL DEFAULT '',
+                wa VARCHAR(32) NOT NULL DEFAULT '',
+                http_code INT NOT NULL DEFAULT 0,
+                message TEXT NULL,
+                context MEDIUMTEXT NULL,
+                ip VARCHAR(64) NOT NULL DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_created (created_at),
+                INDEX idx_category (category)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        } catch (Throwable $e) {
+            error_log('ark_schema_patch system_logs: ' . $e->getMessage());
         }
 
         ark_save_setting('ark_schema_patch', $mark);

@@ -136,9 +136,16 @@ $bill = shopee_create_invoice($trx, $price, $productName);
 
 if (empty($bill['ok'])) {
     $msg = (string)($bill['error'] ?? 'Tagihan gagal dibuat.');
-    $safe = mysqli_real_escape_string($conn, $msg);
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Sosmed Booster - QRIS', $msg, [
+            'provider' => 'Arbakti', 'event' => 'invoice.create', 'product' => $productName, 'wa' => $wa,
+            'extra' => ['trx' => $trx, 'amount' => $price, 'qty' => $qty],
+        ]);
+    }
+    $public = function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal dibuat karena kendala sistem sementara. Silakan coba beberapa saat lagi atau segera hubungi admin.';
+    $safe = mysqli_real_escape_string($conn, $public);
     mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$safe', supplier_status='BILL_FAILED' WHERE trx_local='$trx' LIMIT 1");
-    header('Location: ' . $back . '&err=' . urlencode('Pembayaran gagal disiapkan: ' . $msg));
+    header('Location: ' . $back . '&err=' . urlencode($public));
     exit;
 }
 

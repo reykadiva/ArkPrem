@@ -68,8 +68,14 @@ $web_name = ark_setting('web_name', 'ArkPrem');
 // Cek ID game. Kalau cakupan idgame belum ada, pesanan tetap lanjut.
 $gate = arb_idgame_gate($sku, $target);
 if (empty($gate['pass'])) {
-    $why = $gate['error'] !== '' ? $gate['error'] : 'ID tidak ditemukan di server game.';
-    header('Location: ' . $back . $restore . '&err=' . urlencode($why));
+    $why = (string)($gate['error'] ?? '');
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Top Up Game - Cek ID', $why !== '' ? $why : 'ID tidak ditemukan.', [
+            'provider' => 'Arbakti', 'event' => 'idgame.check', 'product' => (string)($product['name'] ?? $sku),
+            'wa' => $wa, 'extra' => ['sku' => $sku, 'target' => $target],
+        ]);
+    }
+    header('Location: ' . $back . $restore . '&err=' . urlencode('ID akun game tidak dapat diverifikasi. Periksa User ID dan Zone, atau hubungi admin.'));
     exit;
 }
 $nick = (string)($gate['name'] ?? '');
@@ -117,9 +123,16 @@ $bill = shopee_create_invoice($trx, $price, $product_name . ' - ' . $target);
 
 if (empty($bill['ok'])) {
     $msg = (string)($bill['error'] ?? 'Tagihan gagal dibuat.');
-    $safe = mysqli_real_escape_string($conn, $msg);
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Top Up Game - QRIS', $msg, [
+            'provider' => 'Arbakti', 'event' => 'invoice.create', 'product' => $product_name, 'wa' => $target_wa,
+            'extra' => ['trx' => $trx, 'amount' => $price, 'target' => $target],
+        ]);
+    }
+    $public = function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal dibuat karena kendala sistem sementara. Silakan coba beberapa saat lagi atau segera hubungi admin.';
+    $safe = mysqli_real_escape_string($conn, $public);
     mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$safe', supplier_status='BILL_FAILED' WHERE trx_local='$trx' LIMIT 1");
-    header('Location: ' . $back . $restore . '&err=' . urlencode('Pembayaran gagal disiapkan: ' . $msg));
+    header('Location: ' . $back . $restore . '&err=' . urlencode($public));
     exit;
 }
 

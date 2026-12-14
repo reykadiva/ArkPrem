@@ -240,6 +240,15 @@ if (!function_exists('shopee_create_invoice')) {
             'callbackUrl' => shopee_callback_url(),
         ]);
         if (!$res['ok']) {
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Top Up/Sosmed - QRIS', $res['error'], [
+                    'provider' => 'Arbakti',
+                    'event' => 'shopee.create',
+                    'product' => $desc,
+                    'http' => (int)($res['http'] ?? 0),
+                    'extra' => ['amount' => $amount, 'callback' => shopee_callback_url()],
+                ]);
+            }
             return ['ok' => false, 'error' => $res['error'], 'invoice' => null];
         }
 
@@ -281,7 +290,18 @@ if (!function_exists('shopee_sync_status')) {
         $res = shopee_request('/api/v1/payment/shopee/status', [
             'transactionId' => (string)$inv['transaction_id'],
         ]);
-        if (!$res['ok']) return ['ok' => false, 'status' => (string)$inv['status'], 'error' => $res['error'], 'invoice' => $inv, 'changed' => false];
+        if (!$res['ok']) {
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Top Up/Sosmed - QRIS', $res['error'], [
+                    'provider' => 'Arbakti',
+                    'event' => 'shopee.status',
+                    'product' => (string)($inv['description'] ?? ''),
+                    'http' => (int)($res['http'] ?? 0),
+                    'extra' => ['trx' => $trx],
+                ]);
+            }
+            return ['ok' => false, 'status' => (string)$inv['status'], 'error' => $res['error'], 'invoice' => $inv, 'changed' => false];
+        }
 
         $status = shopee_status_norm($res['data']['status'] ?? 'pending');
         $changed = $status !== $inv['status'];
@@ -304,7 +324,18 @@ if (!function_exists('shopee_cancel')) {
         $res = shopee_request('/api/v1/payment/shopee/cancel', [
             'transactionId' => (string)$inv['transaction_id'],
         ]);
-        if (!$res['ok']) return ['ok' => false, 'error' => $res['error']];
+        if (!$res['ok']) {
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Top Up/Sosmed - QRIS', $res['error'], [
+                    'provider' => 'Arbakti',
+                    'event' => 'shopee.cancel',
+                    'product' => (string)($inv['description'] ?? ''),
+                    'http' => (int)($res['http'] ?? 0),
+                    'extra' => ['trx' => $trx],
+                ]);
+            }
+            return ['ok' => false, 'error' => $res['error']];
+        }
 
         shopee_invoice_update($trx, ['status' => 'cancelled', 'cancelled_at' => date('Y-m-d H:i:s')]);
         return ['ok' => true, 'error' => ''];
