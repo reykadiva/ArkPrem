@@ -491,23 +491,76 @@ if (!empty($coupon_code)) {
     }
 }
 
-$total_pay = $subtotal - $discount;
-$res_pay = requestAPI('pay', ['amount' => $total_pay]);
+$total_pay = max(1, (int)round($subtotal - $discount));
 
-if (!isset($res_pay['success']) || $res_pay['success'] != true) {
+$call_premku_pay = static function ($amount) {
+    if (function_exists('premku_api')) {
+        $r = premku_api('pay', ['amount' => (int)$amount]);
+        $d = is_array($r['data']) ? $r['data'] : [];
+        if ($r['ok']) {
+            return [
+                'ok' => isset($d['success']) ? (bool)$d['success'] : !empty($d['data']['invoice']),
+                'data' => $d['data'] ?? [],
+                'message' => (string)($d['message'] ?? ($d['msg'] ?? '')),
+                'http' => (int)$r['http'],
+                'raw' => (string)$r['raw'],
+            ];
+        }
+        return [
+            'ok' => false,
+            'data' => $d['data'] ?? [],
+            'message' => (string)($r['error'] !== '' ? $r['error'] : ($d['message'] ?? 'Balasan Premku tidak valid.')),
+            'http' => (int)$r['http'],
+            'raw' => (string)$r['raw'],
+        ];
+    }
+    $r = requestAPI('pay', ['amount' => (int)$amount]);
+    return [
+        'ok' => is_array($r) && !empty($r['success']),
+        'data' => is_array($r) ? ($r['data'] ?? []) : [],
+        'message' => is_array($r) ? (string)($r['message'] ?? json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) : 'Balasan tidak valid.',
+        'http' => 0,
+        'raw' => is_array($r) ? (string)json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '',
+    ];
+};
+
+$pay_res = $call_premku_pay($total_pay);
+$used_amount = $total_pay;
+
+if (!$pay_res['ok']) {
+    $err_text = $pay_res['message'] . ' ' . $pay_res['raw'];
+    $is_pending_dup = (bool)preg_match('/pending|tagihan|nominal|duplikat|duplicate|sudah\s*ada|already\s*exist|active\s*invoice|masih\s*aktif/i', $err_text);
+
+    if ($is_pending_dup) {
+        $retry_amount = $total_pay + random_int(1, 5);
+        if (function_exists('ark_log_system')) {
+            ark_log_system('Akun Premium - Premku', 'Tagihan pending nominal sama ditolak Premku, retry dengan nominal unik: ' . $pay_res['message'], [
+                'provider' => 'Premku', 'event' => 'pay.pending_retry', 'product' => $prod_name, 'wa' => $wa,
+                'http' => $pay_res['http'],
+                'extra' => ['amount_awal' => $total_pay, 'amount_retry' => $retry_amount, 'raw' => $pay_res['raw']],
+            ], 'warning');
+        }
+        $pay_res = $call_premku_pay($retry_amount);
+        if ($pay_res['ok']) {
+            $used_amount = $retry_amount;
+        }
+    }
+}
+
+if (!$pay_res['ok']) {
     if (function_exists('ark_log_system')) {
-        $raw = is_array($res_pay) ? (string)($res_pay['message'] ?? json_encode($res_pay, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) : 'Balasan tidak valid.';
-        ark_log_system('Akun Premium - Premku', $raw, [
+        ark_log_system('Akun Premium - Premku', $pay_res['message'] !== '' ? $pay_res['message'] : 'Gagal membuat tagihan Premku.', [
             'provider' => 'Premku', 'event' => 'pay.create', 'product' => $prod_name, 'wa' => $wa,
-            'extra' => ['amount' => $total_pay],
+            'http' => $pay_res['http'],
+            'extra' => ['amount' => $used_amount, 'raw' => $pay_res['raw']],
         ]);
     }
     echo json_encode(['success' => false, 'message' => function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal dibuat karena kendala sistem sementara. Silakan coba beberapa saat lagi atau segera hubungi admin.']);
     exit;
 }
 
-$inv_depo = mysqli_real_escape_string($conn, (string)($res_pay['data']['invoice'] ?? ''));
-$total_final = (int)($res_pay['data']['total_bayar'] ?? $total_pay);
+$inv_depo = mysqli_real_escape_string($conn, (string)($pay_res['data']['invoice'] ?? ''));
+$total_final = (int)($pay_res['data']['total_bayar'] ?? $used_amount);
 
 $trx_local = 'TRX-' . strtoupper(base_convert((string) time(), 10, 36))
     . strtoupper(str_pad(base_convert((string) random_int(0, 2176782335), 10, 36), 6, '0', STR_PAD_LEFT));
