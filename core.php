@@ -1349,7 +1349,7 @@ if (!function_exists('ark_schema_patch')) {
     function ark_schema_patch() {
         global $conn;
         if (!$conn) return;
-        $mark = '2026-12-syslog';
+        $mark = '2026-12-14-shopee-cols';
         if ((string)ark_setting('ark_schema_patch', '') === $mark) return;
 
         ark_add_column('services', 'order_type', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");
@@ -1413,6 +1413,12 @@ if (!function_exists('ark_schema_patch')) {
         } catch (Throwable $e) {
             error_log('ark_schema_patch system_logs: ' . $e->getMessage());
         }
+
+        // Kolom QRIS ShopeePay di transaksi (cermin dari shopee_invoices).
+        ark_add_column('transactions', 'shopee_trx_id', "VARCHAR(96) NULL DEFAULT NULL");
+        ark_add_column('transactions', 'qr_string', "TEXT NULL DEFAULT NULL");
+        ark_add_column('transactions', 'shopee_amount', "INT NULL DEFAULT NULL");
+        ark_add_column('transactions', 'shopee_expired_at', "DATETIME NULL DEFAULT NULL");
 
         ark_save_setting('ark_schema_patch', $mark);
     }

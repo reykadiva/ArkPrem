@@ -506,7 +506,7 @@ if (!isset($res_pay['success']) || $res_pay['success'] != true) {
     exit;
 }
 
-$inv_depo = $res_pay['data']['invoice'] ?? '';
+$inv_depo = mysqli_real_escape_string($conn, (string)($res_pay['data']['invoice'] ?? ''));
 $total_final = (int)($res_pay['data']['total_bayar'] ?? $total_pay);
 
 $trx_local = 'TRX-' . strtoupper(base_convert((string) time(), 10, 36))
@@ -518,16 +518,24 @@ $prod_name_esc = mysqli_real_escape_string($conn, $prod_name);
 $package_esc = mysqli_real_escape_string($conn, $package_name);
 $role_esc = mysqli_real_escape_string($conn, $role);
 
-$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status, product_name, package_name, role_type, order_kind, cost_modal, profit_net)
+$sql = "INSERT INTO transactions (trx_local, inv_deposit, service_id, qty, target_wa, amount_pay, coupon_used, reseller_id, status, product_name, package_name, role_type, order_kind)
         VALUES ('$trx_local', '$inv_depo', '$sid', '$qty', '$wa_esc', '$total_final', $coupon_esc, $reseller_sql, 'WAITING', '$prod_name_esc', '$package_esc', '$role_esc', '$order_type')";
 
-if (mysqli_query($conn, $sql)) {
+$dbErr = '';
+try {
+    $saved = mysqli_query($conn, $sql);
+} catch (Throwable $e) {
+    $saved = false;
+    $dbErr = $e->getMessage();
+}
+if ($saved) {
     if ($final_coupon) mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon'");
     echo json_encode(['success' => true, 'trx' => $trx_local]);
 } else {
     if (function_exists('ark_log_system')) {
-        ark_log_system('Akun Premium - Premku', 'Gagal menyimpan transaksi ke database.', [
+        ark_log_system('Akun Premium - Premku', $dbErr !== '' ? $dbErr : 'Gagal menyimpan transaksi ke database.', [
             'provider' => 'Lokal', 'event' => 'db.insert', 'product' => $prod_name, 'wa' => $wa,
+            'extra' => ['trx' => $trx_local],
         ]);
     }
     echo json_encode(['success' => false, 'message' => function_exists('ark_user_error_message') ? ark_user_error_message() : 'Pesanan gagal dibuat karena kendala sistem sementara. Silakan coba beberapa saat lagi atau segera hubungi admin.']);

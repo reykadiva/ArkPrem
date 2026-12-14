@@ -64,7 +64,7 @@ jobs:
             --exclude-glob storage/logs/** \
             ./ /
           # mirror tidak menghapus berkas di server, jadi berkas usang dibersihkan manual
-          rm -f guard_webhook.py fix_buy_tail.py orig_buy.txt orig_manual.txt orig_order.txt art_no_media.py pos_botwa.py pos_try.py _diag_premium.php _seed2.php _seed3.php _seed_shopee.php pay-arbakti.php includes/arbakti/pg.php premium-arb.php premium-order.php arbakti.php arbakti-webhook.php nomor-kosong.php nomor-kosong-order.php includes/arbakti/otp.php assets/main_page_slides/slide3.jpg
+          rm -f _diag_checkout.php guard_webhook.py fix_buy_tail.py orig_buy.txt orig_manual.txt orig_order.txt art_no_media.py pos_botwa.py pos_try.py _diag_premium.php _seed2.php _seed3.php _seed_shopee.php pay-arbakti.php includes/arbakti/pg.php premium-arb.php premium-order.php arbakti.php arbakti-webhook.php nomor-kosong.php nomor-kosong-order.php includes/arbakti/otp.php assets/main_page_slides/slide3.jpg
           quit
           EOF
 

@@ -152,7 +152,9 @@ if (!function_exists('shopee_invoice_save')) {
         $amount = (int)($row['amount'] ?? 0);
         $fee = (int)($row['fee'] ?? 0);
         $qr = $e($row['qr_string'] ?? '');
-        $exp = $e($row['expired_at'] ?? '');
+        $rawExp = trim((string)($row['expired_at'] ?? ''));
+        $expTs = $rawExp !== '' ? strtotime($rawExp) : false;
+        $exp = $expTs !== false ? date('Y-m-d H:i:s', $expTs) : '';
         $call = $e($row['callback_url'] ?? '');
         $payload = $e(json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
@@ -164,11 +166,23 @@ if (!function_exists('shopee_invoice_save')) {
                     amount=VALUES(amount), fee=VALUES(fee), status=VALUES(status), qr_string=VALUES(qr_string),
                     expired_at=VALUES(expired_at), callback_url=VALUES(callback_url), raw_payload=VALUES(raw_payload)";
         try {
-            return (bool)mysqli_query($conn, $sql);
+            $ok = (bool)mysqli_query($conn, $sql);
         } catch (Throwable $ex) {
             error_log('shopee_invoice_save: ' . $ex->getMessage());
             return false;
         }
+        if ($ok) {
+            // Cermin ke transactions supaya kolom shopee_trx_id/qr_string terisi.
+            try {
+                $upd = "UPDATE transactions SET shopee_trx_id='$tid', qr_string='$qr', shopee_amount=$amount"
+                     . ($exp !== '' ? ", shopee_expired_at='$exp'" : '')
+                     . " WHERE trx_local='$trx' LIMIT 1";
+                mysqli_query($conn, $upd);
+            } catch (Throwable $ex) {
+                // Kolom belum ada di server lama: abaikan, data utama tetap di shopee_invoices.
+            }
+        }
+        return $ok;
     }
 }
 
@@ -271,7 +285,17 @@ if (!function_exists('shopee_create_invoice')) {
         ];
         if ($row['amount'] < 1) $row['amount'] = $amount;
 
-        shopee_invoice_save($trx, $row, $res['data']);
+        if (!shopee_invoice_save($trx, $row, $res['data'])) {
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Top Up/Sosmed - QRIS', 'Gagal menyimpan invoice QRIS ke database lokal.', [
+                    'provider' => 'Lokal',
+                    'event' => 'shopee.save',
+                    'product' => $desc,
+                    'extra' => ['trx' => $trx, 'transaction_id' => $tid, 'expired_at' => (string)($d['expiredAt'] ?? '')],
+                ]);
+            }
+            return ['ok' => false, 'error' => 'Gagal menyimpan invoice QRIS ke database.', 'invoice' => null];
+        }
         return ['ok' => true, 'error' => '', 'invoice' => shopee_invoice_find($trx)];
     }
 }

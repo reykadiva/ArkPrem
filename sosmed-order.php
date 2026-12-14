@@ -127,7 +127,20 @@ $escaped = [];
 foreach ($vals as $v) {
     $escaped[] = $v === 'NULL' ? 'NULL' : "'" . $v . "'";
 }
-if (!mysqli_query($conn, "INSERT INTO transactions (" . implode(',', $cols) . ") VALUES (" . implode(',', $escaped) . ")")) {
+$inserted = false;
+$insertErr = '';
+try {
+    $inserted = (bool)mysqli_query($conn, "INSERT INTO transactions (" . implode(',', $cols) . ") VALUES (" . implode(',', $escaped) . ")");
+} catch (Throwable $e) {
+    $insertErr = $e->getMessage();
+}
+if (!$inserted) {
+    if (function_exists('ark_log_system')) {
+        ark_log_system('Checkout - database', $insertErr !== '' ? $insertErr : 'Insert transaksi gagal.', [
+            'provider' => 'Lokal', 'event' => 'db.insert', 'product' => $productName, 'wa' => $wa,
+            'extra' => ['trx' => $trx],
+        ]);
+    }
     header('Location: ' . $back . '&err=' . urlencode('Pesanan gagal dibuat. Coba lagi.'));
     exit;
 }
