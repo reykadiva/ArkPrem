@@ -45,3 +45,15 @@ if (is_file($lf)) {
     $fh = fopen($lf, 'rb'); fseek($fh, max(0, filesize($lf) - 2500)); echo fread($fh, 2500); fclose($fh);
 } else { echo "tidak ada error_log\n"; }
 
+if (($_GET['probe'] ?? '') === '1') {
+    echo "--- probe create + cancel ---\n";
+    $trx = 'PROBE-' . date('His');
+    $r = shopee_create_invoice($trx, 1, 'Probe QRIS ArkPrem, batal otomatis');
+    echo 'create: ', !empty($r['ok']) ? 'ok' : 'gagal', ' ', (string)($r['error'] ?? ''), "\n";
+    if (!empty($r['ok'])) {
+        $inv = $r['invoice'] ?: [];
+        echo 'tid: ', (string)($inv['transaction_id'] ?? ''), ' amount: ', (int)($inv['amount'] ?? 0), ' qr: ', substr((string)($inv['qr_string'] ?? ''), 0, 24), "\n";
+        $c = shopee_cancel($trx);
+        echo 'cancel: ', !empty($c['ok']) ? 'ok' : 'gagal', ' ', (string)($c['error'] ?? ''), "\n";
+    }
+}
