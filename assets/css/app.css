@@ -971,6 +971,9 @@ body.has-tu-foot, body:has(.tu-foot) { padding-bottom: 112px; }
   .tu-head { padding: 20px 24px; }
   .tu-foot-inner { padding: 16px 20px; }
 }
+@media (max-width: 768px) {
+  .tu-pill, .tu-pills--cats .tu-pill { min-height: 44px; }
+}
 @media (max-width: 560px) {
   body.has-tu-foot, body:has(.tu-foot) { padding-bottom: 104px; }
   .tu-title { font-size: 18px; }
@@ -982,7 +985,7 @@ body.has-tu-foot, body:has(.tu-foot) { padding-bottom: 112px; }
   .tu-foot-total b { font-size: 18px; }
   .tu-buy { min-height: 44px; padding: 0 16px; font-size: 13px; }
   .tu-pair { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .tu-pill { min-height: 36px; padding: 6px 12px; font-size: 11.5px; }
+  .tu-pill { min-height: 44px; padding: 6px 12px; font-size: 11.5px; }
 }
 .tu-alert { margin: 0 0 16px; padding: 11px 14px; border-radius: 10px; font-size: 12px; font-weight: 600;
   color: #ffb59e; background: rgba(232,93,42,.10); border: 1px solid rgba(232,93,42,.35); }
