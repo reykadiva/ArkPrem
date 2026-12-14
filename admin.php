@@ -349,7 +349,12 @@ if (!function_exists('admin_manual_delete_images')) {
 // ============================================================
 // 2. LOGIC TRANSAKSI
 // ============================================================
-if(isset($_POST['update_trx_status'])) {
+$adminCsrfOk = isset($_POST['csrf']) && hash_equals((string)$_SESSION['admin_csrf'], (string)$_POST['csrf']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$adminCsrfOk) {
+    $alert = ['type' => 'error', 'title' => 'Sesi tidak valid', 'text' => 'Token keamanan tidak cocok. Muat ulang halaman lalu coba lagi.'];
+}
+
+if($adminCsrfOk && isset($_POST['update_trx_status'])) {
     $trx_id = (int)$_POST['trx_id'];
     $allowed = ['WAITING', 'PAID', 'PROCESSING', 'COMPLETED', 'FAILED'];
     $new_status = in_array($_POST['status'], $allowed, true) ? $_POST['status'] : 'WAITING';
@@ -361,7 +366,7 @@ if(isset($_POST['update_trx_status'])) {
 // ============================================================
 // 2.1 HARGA DUAL (RESELLER & BUYER) UNTUK PRODUK SINKRON
 // ============================================================
-if(isset($_POST['save_prices'])) {
+if($adminCsrfOk && isset($_POST['save_prices'])) {
     $id = (int)$_POST['id'];
     $pr_raw = trim((string)($_POST['price_reseller'] ?? ''));
     $pb_raw = trim((string)($_POST['price_buyer'] ?? ''));
@@ -392,7 +397,7 @@ if(isset($_POST['save_prices'])) {
 // ============================================================
 // 2.2 PRODUK MANUAL ORDER (CRUD admin, aman dari sinkronisasi)
 // ============================================================
-if(isset($_POST['add_manual_product'])) {
+if($adminCsrfOk && isset($_POST['add_manual_product'])) {
     $name = trim((string)($_POST['name'] ?? ''));
     $desc = trim((string)($_POST['description'] ?? ''));
     $stock = max(0, (int)($_POST['stock'] ?? 0));
@@ -427,7 +432,7 @@ if(isset($_POST['add_manual_product'])) {
     }
 }
 
-if(isset($_POST['update_manual_product'])) {
+if($adminCsrfOk && isset($_POST['update_manual_product'])) {
     $id = (int)$_POST['manual_id'];
     $name = trim((string)($_POST['name'] ?? ''));
     $desc = trim((string)($_POST['description'] ?? ''));
@@ -471,7 +476,7 @@ if(isset($_POST['update_manual_product'])) {
     }
 }
 
-if(isset($_POST['delete_manual_product'])) {
+if($adminCsrfOk && isset($_POST['delete_manual_product'])) {
     $id = (int)$_POST['manual_id'];
     $images = mysqli_query($conn, "SELECT file_path FROM service_images WHERE service_id='$id'");
     while ($images && ($img = mysqli_fetch_assoc($images))) {
@@ -488,7 +493,7 @@ if(isset($_POST['delete_manual_product'])) {
 }
 
 // Reset hanya harga manual produk sinkron. Produk Manual Order tetap aman.
-if(isset($_POST['reset_all_prices'])) {
+if($adminCsrfOk && isset($_POST['reset_all_prices'])) {
     mysqli_query($conn, "DELETE FROM services WHERE order_type <> 'manual'");
     $alert = ['type' => 'success', 'title' => 'Harga sync direset', 'text' => 'Semua harga manual produk sinkron dihapus. Produk Manual Order tetap utuh.'];
 }
@@ -496,7 +501,7 @@ if(isset($_POST['reset_all_prices'])) {
 // ============================================================
 // 2.3 KUPON
 // ============================================================
-if(isset($_POST['add_coupon'])) {
+if($adminCsrfOk && isset($_POST['add_coupon'])) {
     $code = strtoupper(mysqli_real_escape_string($conn, trim($_POST['code'])));
     $disc = (int)$_POST['discount_percent']; $max = (double)$_POST['max_discount'];
     $min = (double)$_POST['min_order']; $quota = (int)$_POST['quota'];
@@ -509,7 +514,7 @@ if(isset($_POST['add_coupon'])) {
     }
 }
 
-if(isset($_POST['delete_coupon'])) {
+if($adminCsrfOk && isset($_POST['delete_coupon'])) {
     $id = (int)$_POST['coupon_id']; mysqli_query($conn, "DELETE FROM coupons WHERE id='$id'");
     $alert = ['type' => 'success', 'title' => 'Dihapus', 'text' => 'Kupon berhasil dihapus.'];
 }
@@ -517,7 +522,7 @@ if(isset($_POST['delete_coupon'])) {
 // ============================================================
 // 2.4 RESELLER CRUD & PASSWORD RESET
 // ============================================================
-if(isset($_POST['add_reseller'])) {
+if($adminCsrfOk && isset($_POST['add_reseller'])) {
     $name = trim(mysqli_real_escape_string($conn, $_POST['name']));
     $username = trim(strtolower(mysqli_real_escape_string($conn, $_POST['username'])));
     $pass = $_POST['password'] ?? '';
@@ -542,7 +547,7 @@ if(isset($_POST['add_reseller'])) {
     }
 }
 
-if(isset($_POST['toggle_reseller_status'])) {
+if($adminCsrfOk && isset($_POST['toggle_reseller_status'])) {
     $r_id = (int)$_POST['reseller_id'];
     $new_status = $_POST['status'] === 'active' ? 'active' : 'inactive';
     if(mysqli_query($conn, "UPDATE resellers SET status='$new_status' WHERE id='$r_id'")) {
@@ -550,7 +555,7 @@ if(isset($_POST['toggle_reseller_status'])) {
     }
 }
 
-if(isset($_POST['toggle_weekly_rule'])) {
+if($adminCsrfOk && isset($_POST['toggle_weekly_rule'])) {
     $r_id = (int)($_POST['weekly_reseller_id'] ?? 0);
     if ($r_id > 0) {
         $exempt_ids = ark_weekly_exempt_ids();
@@ -572,7 +577,7 @@ if(isset($_POST['toggle_weekly_rule'])) {
     }
 }
 
-if(isset($_POST['reset_reseller_password'])) {
+if($adminCsrfOk && isset($_POST['reset_reseller_password'])) {
     $r_id = (int)$_POST['reseller_id'];
     $new_pass = $_POST['new_password'] ?? '';
     if($new_pass !== '') {
@@ -587,7 +592,7 @@ if(isset($_POST['reset_reseller_password'])) {
 // ============================================================
 // 3. SETTINGS, MARKUP GANDA, KETENTUAN RESELLER
 // ============================================================
-if(isset($_POST['save_settings'])) {
+if($adminCsrfOk && isset($_POST['save_settings'])) {
     $openPass = trim((string)($_POST['pass'] ?? ''));
     $texts = [
         'nomor_admin'         => $_POST['wa'] ?? '',
@@ -622,7 +627,7 @@ if(isset($_POST['save_settings'])) {
     if(isset($_FILES['logo_file']) && $_FILES['logo_file']['error'] == 0) {
         if(!is_dir('assets')) mkdir('assets', 0777, true);
         $ext = strtolower(pathinfo($_FILES['logo_file']['name'], PATHINFO_EXTENSION));
-        if(in_array($ext, ['png', 'jpg', 'jpeg', 'svg', 'gif', 'webp'])) {
+        if(in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
             $logo_path = 'assets/logo_' . time() . '.' . $ext;
             if(move_uploaded_file($_FILES['logo_file']['tmp_name'], $logo_path)) {
                 ark_save_setting('web_logo', $logo_path);
@@ -635,7 +640,6 @@ if(isset($_POST['save_settings'])) {
 // ============================================================
 // 3b. LOG SISTEM (detail error API, khusus admin)
 // ============================================================
-$adminCsrfOk = isset($_POST['csrf']) && hash_equals((string)$_SESSION['admin_csrf'], (string)$_POST['csrf']);
 if ($adminCsrfOk && isset($_POST['delete_log'])) {
     $logId = (int)$_POST['delete_log'];
     if ($logId > 0) mysqli_query($conn, "DELETE FROM system_logs WHERE id=$logId LIMIT 1");
@@ -813,9 +817,13 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <a href="admin_arbakti.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0E9594]/10 hover:bg-[#0E9594]/20 border border-[#0E9594]/30 text-[#5EEAD4] text-xs font-bold transition-colors">
                     <i class="fa-solid fa-plug text-xs"></i> <span class="hidden md:inline">Arbakti</span>
                 </a>
-                <a href="logout.php?type=admin" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#C9411F]/10 hover:bg-[#C9411F]/20 text-[#FF9B86] border border-[#ED5535]/20 text-xs font-bold transition-colors">
-                    <i class="fa-solid fa-power-off text-xs"></i> <span class="hidden md:inline">Keluar</span>
-                </a>
+                <form method="post" action="logout.php" class="inline m-0">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars(ark_logout_csrf()) ?>">
+                    <input type="hidden" name="type" value="admin">
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#C9411F]/10 hover:bg-[#C9411F]/20 text-[#FF9B86] border border-[#ED5535]/20 text-xs font-bold transition-colors">
+                        <i class="fa-solid fa-power-off text-xs"></i> <span class="hidden md:inline">Keluar</span>
+                    </button>
+                </form>
             </div>
         </div>
     </header>
@@ -945,6 +953,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             <td class="px-5 py-4 text-base font-bold">Rp <?= number_format((float)$r['amount_pay'], 0, ',', '.') ?></td>
                             <td class="px-5 py-4">
                                 <form method="post" action="?tab=orders" class="m-0">
+                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                     <input type="hidden" name="update_trx_status" value="1">
                                     <input type="hidden" name="trx_id" value="<?= (int)$r['id'] ?>">
                                     <label class="sr-only" for="status-<?= (int)$r['id'] ?>">Status transaksi</label>
@@ -1091,6 +1100,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                         <?= $week_ok ? 'Qualified' : 'Belum qualified' ?>
                                     </span>
                                     <form method="post" action="?tab=resellers" class="m-0 mt-1">
+                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                         <input type="hidden" name="toggle_weekly_rule" value="1">
                                         <input type="hidden" name="weekly_reseller_id" value="<?= (int)$wr['id'] ?>">
                                         <button type="submit" class="inline-flex items-center px-2 py-1 text-[10px] font-bold border border-[#3F3F46] bg-[#27272A] hover:bg-[#323236] text-[#C7C7CE] hover:text-white">
@@ -1114,6 +1124,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <div class="xl:col-span-1 bg-[#1E1E20] border border-[#323236] p-6 self-start">
                     <h2 class="text-lg font-bold mb-4 border-b-2 border-[#323236] pb-2"><i class="fa-solid fa-user-plus"></i> Tambah Reseller</h2>
                     <form method="POST" action="?tab=resellers" class="space-y-3">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                         <div>
                             <label for="res-name" class="text-[10px] font-bold tracking-wide">Nama Lengkap / Konter</label>
                             <input id="res-name" type="text" name="name" required placeholder="Contoh: Budi Cell" class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
@@ -1156,6 +1167,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                     <span class="block text-[10px] font-bold text-[#93C5FD] truncate">@<?= htmlspecialchars((string)$er['username']) ?></span>
                                 </span>
                                 <form method="post" action="?tab=resellers" class="m-0 shrink-0">
+                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                     <input type="hidden" name="toggle_weekly_rule" value="1">
                                     <input type="hidden" name="weekly_reseller_id" value="<?= (int)$er['id'] ?>">
                                     <button type="submit" class="inline-flex items-center px-2 py-1 text-[10px] font-bold border border-[#115E59] bg-[#10312A] text-[#5EEAD4] hover:bg-[#0B7B7A] hover:text-white">
@@ -1216,6 +1228,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                     <td class="px-4 py-3 text-center">
                                         <div class="flex items-center justify-center gap-1.5">
                                             <form method="post" action="?tab=resellers" class="m-0">
+                                                <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                                 <input type="hidden" name="toggle_reseller_status" value="1">
                                                 <input type="hidden" name="reseller_id" value="<?= (int)$res['id'] ?>">
                                                 <input type="hidden" name="status" value="<?= $is_act ? 'inactive' : 'active' ?>">
@@ -1241,6 +1254,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             </div>
 
             <form id="formResetPass" method="post" action="?tab=resellers" class="hidden">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                 <input type="hidden" name="reset_reseller_password" value="1">
                 <input type="hidden" name="reseller_id" id="resetResellerId">
                 <input type="hidden" name="new_password" id="resetNewPass">
@@ -1255,6 +1269,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     Produk manual tampil di tab Manual Order dan prosesnya diarahkan ke WhatsApp admin. Setiap produk bisa punya beberapa paket dan sampai 5 foto pratinjau. Sinkronisasi Premku tidak menyentuh data ini.
                 </p>
                 <form method="POST" action="?tab=manual" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                     <div class="lg:col-span-6">
                         <label for="mp-name" class="text-[10px] font-bold tracking-wide block mb-1">Nama Produk</label>
                         <input id="mp-name" type="text" name="name" required placeholder="Contoh: Jasa Setup Akun" class="w-full border border-[#323236] px-3 py-2 font-bold">
@@ -1311,6 +1326,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         $mp_images = $mp['images'] ?? [];
                     ?>
                     <form method="POST" action="?tab=manual" enctype="multipart/form-data" class="p-4 sm:p-5 space-y-4">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                         <input type="hidden" name="manual_id" value="<?= $mp_id ?>">
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
                             <div class="md:col-span-6">
@@ -1409,6 +1425,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     </p>
                 </div>
                 <form method="post" action="?tab=products">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                     <button name="reset_all_prices" onclick="return confirm('Hapus semua harga manual produk sinkron dan kembalikan ke Auto Markup? Produk Manual Order tetap aman.')"
                             class="bg-[#C9411F] text-[#FFFFFF] px-4 py-2.5 font-bold hover:brightness-110 transition-colors text-[11px]">
                         <i class="fa-solid fa-rotate-left"></i> Reset Harga Sync
@@ -1455,6 +1472,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             <td class="px-5 py-4 font-bold text-xs text-[#FF9B86]">Rp <?= number_format($auto_buy, 0, ',', '.') ?></td>
                             <td colspan="2" class="px-5 py-4">
                                 <form method="post" action="?tab=products" class="flex flex-wrap items-center gap-2">
+                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                     <input type="hidden" name="id" value="<?= $id ?>">
                                     <div>
                                         <label for="pr-<?= $id ?>" class="sr-only">Harga reseller produk <?= $id ?></label>
@@ -1489,6 +1507,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <div class="xl:col-span-1 bg-[#1E1E20] border border-[#323236] p-6 self-start">
                     <h2 class="text-lg font-bold mb-4 border-b-2 border-[#323236] pb-2"><i class="fa-solid fa-ticket"></i> Buat Kupon</h2>
                     <form method="POST" action="?tab=coupons" class="space-y-3">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                         <div>
                             <label for="cp-code" class="text-[10px] font-bold tracking-wide">Kode Kupon (tanpa spasi)</label>
                             <input id="cp-code" type="text" name="code" required class="w-full border border-[#323236] px-3 py-2 font-bold mt-1">
@@ -1549,6 +1568,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 <td class="px-4 py-3 text-xs text-center font-bold text-[#FF9B86]"><?= date('d M Y', strtotime($c['expired_at'])) ?></td>
                                 <td class="px-4 py-3 text-center">
                                     <form method="post" action="?tab=coupons" class="m-0">
+                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                         <input type="hidden" name="coupon_id" value="<?= (int)$c['id'] ?>">
                                         <button name="delete_coupon" onclick="return confirm('Hapus kupon ini?')" class="bg-[#C9411F] text-[#FFFFFF] px-3 py-1 font-bold text-[10px] hover:brightness-110">Hapus</button>
                                     </form>
@@ -1566,6 +1586,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
         <!-- ================= SETTINGS ================= -->
         <div id="settings" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-settings">
             <form method="post" action="?tab=settings" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
                 <div class="bg-[#1E1E20] border border-[#323236] p-6 space-y-5">
                     <h2 class="text-lg font-bold border-b-2 border-[#323236] pb-2">Identitas & Koneksi</h2>
@@ -1863,10 +1884,12 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
         }
 
         async function runCron(type) {
-            const url = type === 'depo' ? 'cron_depo.php' : 'cron_ord.php?key=GANTI_DENGAN_SECRET_PANJANG_RANDOM';
+            const url = type === 'depo' ? 'cron_depo.php' : 'cron_ord.php';
             Swal.fire({ title: 'Menjalankan skrip...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
             try {
-                const response = await fetch(url);
+                const body = new FormData();
+                body.append('csrf', '<?= htmlspecialchars($_SESSION['admin_csrf']) ?>');
+                const response = await fetch(url, { method: 'POST', body });
                 if (response.ok) {
                     Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Perintah dieksekusi.', confirmButtonColor: '#0B7B7A' }).then(() => window.location.reload());
                 } else {

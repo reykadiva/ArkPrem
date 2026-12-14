@@ -2,7 +2,18 @@
 require 'config.php';
 require 'core.php';
 
-$type = isset($_GET['type']) ? $_GET['type'] : '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header("Location: index.php");
+    exit;
+}
+
+$csrf = (string)($_POST['csrf'] ?? '');
+if ($csrf === '' || empty($_SESSION['ark_logout_csrf']) || !hash_equals((string)$_SESSION['ark_logout_csrf'], $csrf)) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+$type = isset($_POST['type']) ? $_POST['type'] : '';
 
 if ($type === 'admin') {
     unset($_SESSION['admin_logged']);

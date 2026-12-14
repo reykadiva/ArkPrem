@@ -35,10 +35,7 @@ if (!function_exists('shopee_base')) {
 
 if (!function_exists('shopee_callback_url')) {
     function shopee_callback_url() {
-        $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
-        if ($host === '') $host = 'arkprem.web.id';
-        $https = function_exists('ark_is_https') ? ark_is_https() : true;
-        return ($https ? 'https' : 'http') . '://' . $host . '/webhook.php?source=shopee';
+        return 'https://arkprem.web.id/webhook.php?source=shopee';
     }
 }
 

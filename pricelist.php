@@ -204,11 +204,14 @@ usort($product_list, function($a, $b) {
                 </a>
 
                 <!-- Logout Button -->
-                <a href="logout.php" title="Keluar akun reseller"
-                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
-                    <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                    <span>Logout</span>
-                </a>
+                <form method="post" action="logout.php" class="inline m-0">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars(ark_logout_csrf()) ?>">
+                    <button type="submit" title="Keluar akun reseller"
+                            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-all focus:outline-none">
+                        <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+                        <span>Logout</span>
+                    </button>
+                </form>
             </div>
         </div>
     </header>
@@ -554,7 +557,7 @@ usort($product_list, function($a, $b) {
                 return;
             }
 
-            textLines.push("\n⚡ *Order Otomatis 24 Jam:* <?= (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] ?>");
+            textLines.push("\n⚡ *Order Otomatis 24 Jam:* https://arkprem.web.id");
             const fullText = textLines.join("\n");
 
             navigator.clipboard.writeText(fullText).then(() => {

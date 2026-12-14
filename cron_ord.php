@@ -7,12 +7,6 @@ set_time_limit(0);
 
 
 /* =====================================================
-   SECURITY (WAJIB kalau dibuka via web cron)
-   Panggil: cron_orders.php?key=SECRET_KAMU
-   ===================================================== */
-$CRON_SECRET = "GANTI_DENGAN_SECRET_PANJANG_RANDOM";
-
-/* =====================================================
    SETTING CRON
    ===================================================== */
 $BATCH_LIMIT = 50;         // transaksi diproses per hit
@@ -28,11 +22,23 @@ if (!$is_cli) {
 }
 
 /* =====================================================
-   AUTH (WEB ONLY)
+   AUTH (CLI, storage/cron.key, atau sesi admin POST+CSRF)
    ===================================================== */
 if (!$is_cli) {
-    $key = $_GET['key'] ?? '';
-    if ($CRON_SECRET !== '' && !hash_equals($CRON_SECRET, (string)$key)) {
+    $cronKeyFile = __DIR__ . '/storage/cron.key';
+    if (!is_file($cronKeyFile)) {
+        @mkdir(dirname($cronKeyFile), 0775, true);
+        @file_put_contents($cronKeyFile, bin2hex(random_bytes(16)));
+        @chmod($cronKeyFile, 0600);
+    }
+    $cronKey = is_file($cronKeyFile) ? trim((string) @file_get_contents($cronKeyFile)) : '';
+    $providedKey = (string) ($_GET['k'] ?? ($_GET['key'] ?? ''));
+    $hasCronKey = $cronKey !== '' && hash_equals($cronKey, $providedKey);
+    $isAdminPost = $_SERVER['REQUEST_METHOD'] === 'POST'
+        && !empty($_SESSION['admin_logged'])
+        && !empty($_SESSION['admin_csrf'])
+        && hash_equals((string) $_SESSION['admin_csrf'], (string) ($_POST['csrf'] ?? ''));
+    if (!$hasCronKey && !$isAdminPost) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Forbidden']);
         exit;

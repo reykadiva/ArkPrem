@@ -422,7 +422,11 @@ $tabLabels = [
         <div class="flex items-center gap-2">
             <a href="index.php" target="_blank" class="btn btn-ghost"><i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i><span class="hidden md:inline">Cek Web</span></a>
             <a href="admin.php" class="btn btn-primary"><i class="fa-solid fa-gauge-high text-[11px]"></i><span>Command Center</span></a>
-            <a href="logout.php?type=admin" class="btn btn-danger"><i class="fa-solid fa-power-off text-[11px]"></i><span class="hidden md:inline">Logout</span></a>
+            <form method="post" action="logout.php" class="inline m-0">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars(ark_logout_csrf()) ?>">
+                <input type="hidden" name="type" value="admin">
+                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-power-off text-[11px]"></i><span class="hidden md:inline">Logout</span></button>
+            </form>
         </div>
     </div>
 </header>

@@ -1171,8 +1171,8 @@ if (!function_exists('ark_product_names_quick')) {
             CURLOPT_POST            => 1,
             CURLOPT_POSTFIELDS      => json_encode(['api_key' => defined('API_KEY') ? API_KEY : '']),
             CURLOPT_RETURNTRANSFER  => 1,
-            CURLOPT_SSL_VERIFYPEER  => false,
-            CURLOPT_SSL_VERIFYHOST  => 0,
+            CURLOPT_SSL_VERIFYPEER  => true,
+            CURLOPT_SSL_VERIFYHOST  => 2,
             CURLOPT_CONNECTTIMEOUT  => max(1, (int)$timeout),
             CURLOPT_TIMEOUT         => max(1, (int)$timeout),
             CURLOPT_HTTPHEADER      => ['Content-Type: application/json'],
@@ -1428,3 +1428,12 @@ if (!function_exists('ark_schema_patch')) {
 ark_migrate();
 // Tambalan kolom yang bisa tertinggal kalau versi skema sudah terlanjur sama.
 ark_schema_patch();
+
+if (!function_exists('ark_logout_csrf')) {
+    function ark_logout_csrf(): string {
+        if (empty($_SESSION['ark_logout_csrf'])) {
+            $_SESSION['ark_logout_csrf'] = bin2hex(random_bytes(16));
+        }
+        return (string)$_SESSION['ark_logout_csrf'];
+    }
+}

@@ -8,6 +8,11 @@
  * ====================================================================
  */
 
+if (!function_exists('shopee_invoice_find') || !isset($trx)) {
+    header('Location: index.php');
+    exit;
+}
+
 $shopee_inv = shopee_invoice_find($trx);
 if (!$shopee_inv) {
     header('Location: index.php');

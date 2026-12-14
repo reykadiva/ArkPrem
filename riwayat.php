@@ -197,10 +197,13 @@ $total_orders = count($history);
                     <i class="fa-solid fa-tags text-xs"></i>
                     <span class="hidden sm:inline">Pricelist</span>
                 </a>
-                <a href="logout.php" title="Keluar akun reseller"
-                   class="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 text-xs font-bold transition-colors focus:outline-none">
-                    <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                </a>
+                <form method="post" action="logout.php" class="inline m-0">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars(ark_logout_csrf()) ?>">
+                    <button type="submit" title="Keluar akun reseller"
+                            class="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 text-xs font-bold transition-colors focus:outline-none">
+                        <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+                    </button>
+                </form>
             </div>
         </div>
     </header>

@@ -22,7 +22,12 @@ if (!is_file($cronKeyFile)) {
     @chmod($cronKeyFile, 0600);
 }
 $cronKey = is_file($cronKeyFile) ? trim((string) @file_get_contents($cronKeyFile)) : '';
-if (PHP_SAPI !== 'cli' && ($cronKey === '' || !hash_equals($cronKey, (string) ($_GET['k'] ?? '')))) {
+$hasCronKey = $cronKey !== '' && hash_equals($cronKey, (string) ($_GET['k'] ?? ''));
+$isAdminPost = $_SERVER['REQUEST_METHOD'] === 'POST'
+    && !empty($_SESSION['admin_logged'])
+    && !empty($_SESSION['admin_csrf'])
+    && hash_equals((string) $_SESSION['admin_csrf'], (string) ($_POST['csrf'] ?? ''));
+if (PHP_SAPI !== 'cli' && !$hasCronKey && !$isAdminPost) {
     http_response_code(403);
     exit('forbidden');
 }
