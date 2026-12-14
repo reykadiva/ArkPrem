@@ -202,16 +202,17 @@ foreach (ark_manual_catalog() as $mp) {
     
         /* hero compact */
         .bp-hero { position: relative; overflow: hidden; min-height: 190px; max-height: 220px; border-radius: 16px;
-            border: 1px solid #323236; background: #151517; display: flex; align-items: center; margin-bottom: 18px; }
-        .bp-hero-art { position: absolute; inset: 0 0 0 auto; width: 58%; height: 100%; object-fit: cover; object-position: center; }
-        .bp-hero::after { content: ""; position: absolute; inset: 0;
-            background: linear-gradient(90deg, #151517 0%, rgba(21,21,23,.92) 42%, rgba(21,21,23,.35) 74%, rgba(21,21,23,.1) 100%); }
-        .bp-hero-copy { position: relative; z-index: 2; padding: 20px 22px; max-width: 60%; }
+            border: 1px solid #323236; background: #16181d; display: flex; align-items: center; margin-bottom: 18px; }
+        .bp-hero-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right 28%; }
+        .bp-hero::after { content: ""; position: absolute; inset: 0; z-index: 1;
+            background: linear-gradient(90deg, #16181d 0%, #16181d 42%, rgba(22,24,29,.78) 65%, rgba(22,24,29,.15) 100%); }
+        .bp-hero-copy { position: relative; z-index: 2; padding: 20px 22px; width: 100%; max-width: 520px; }
         .bp-hero-tag { position: absolute; z-index: 2; top: 16px; right: 18px; padding: 4px 10px; border-radius: 999px;
             background: rgba(14,149,148,.16); border: 1px solid rgba(14,149,148,.42); color: #5EEAD4; font-size: 10.5px; font-weight: 800; }
         @media (max-width: 640px) {
-            .bp-hero { min-height: 168px; max-height: 190px; }
-            .bp-hero-copy { max-width: 72%; padding: 16px; }
+            .bp-hero { min-height: 176px; max-height: 230px; }
+            .bp-hero::after { background: rgba(22,24,29,.85); }
+            .bp-hero-copy { max-width: 100%; padding: 16px; }
             .bp-hero-tag { display: none; }
         }
 
@@ -307,7 +308,7 @@ foreach (ark_manual_catalog() as $mp) {
         <?php $botwaArt = 'assets/services/bot-wa.webp'; ?>
         <section class="bp-hero" aria-labelledby="botwaTitle">
             <?php if (is_file(__DIR__ . '/' . $botwaArt)): ?>
-            <img class="bp-hero-art" src="<?= htmlspecialchars($botwaArt) ?>" alt="" width="520" height="693" fetchpriority="high" decoding="async">
+            <img class="bp-hero-art" data-no-media src="<?= htmlspecialchars($botwaArt) ?>" alt="" width="520" height="693" fetchpriority="high" decoding="async">
             <?php endif; ?>
             <div class="bp-hero-copy">
                 <p class="text-[10.5px] font-extrabold tracking-[.14em] uppercase text-[#5EEAD4]">Bot otomatis</p>
@@ -396,7 +397,7 @@ foreach (ark_manual_catalog() as $mp) {
                             $order_url = ark_wa_link($message);
                             ?>
                             <label class="bp-pkgcard">
-                                <input type="radio" name="pkg-<?= (int)$prod['id'] ?>" value="<?= htmlspecialchars($order_url) ?>" data-label="<?= htmlspecialchars($pkg_label . ' Â· ' . $price_fmt) ?>" <?= $pi === 0 ? 'checked' : '' ?> class="peer sr-only">
+                                <input type="radio" name="pkg-<?= (int)$prod['id'] ?>" value="<?= htmlspecialchars($order_url) ?>" data-label="<?= htmlspecialchars($pkg_label . ' · ' . $price_fmt) ?>" <?= $pi === 0 ? 'checked' : '' ?> class="peer sr-only">
                                 <span class="bp-pkgcard-in">
                                     <span class="bp-pkgcard-name"><?= htmlspecialchars($pkg_label) ?></span>
                                     <span class="bp-pkgcard-price"><?= $price_fmt ?></span>

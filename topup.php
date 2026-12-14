@@ -283,7 +283,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 <img src="<?= htmlspecialchars($cover) ?>" alt="" width="52" height="72" class="detail-cover">
                 <?php endif; ?>
                 <div>
-                    <p class="detail-kicker"><?= htmlspecialchars($detail['brand']) ?><?php if (!in_array($detailRegion, ['UMUM', 'ID'], true)): ?> Â· <?= htmlspecialchars(arb_region_label($detailRegion)) ?><?php endif; ?></p>
+                    <p class="detail-kicker"><?= htmlspecialchars($detail['brand']) ?><?php if (!in_array($detailRegion, ['UMUM', 'ID'], true)): ?> · <?= htmlspecialchars(arb_region_label($detailRegion)) ?><?php endif; ?></p>
                     <h1><?= htmlspecialchars($detail['name']) ?></h1>
                 </div>
             </div>
@@ -819,7 +819,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
     <div class="page-head">
         <div>
             <h1>Top Up Game</h1>
-            <p class="lede"><?= count($games) ?> game Â· <?= (int)$product_count ?> paket Â· diproses otomatis</p>
+            <p class="lede"><?= count($games) ?> game · <?= (int)$product_count ?> paket · diproses otomatis</p>
         </div>
     </div>
 
@@ -943,7 +943,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                     name.textContent = r.label;
                     const meta = document.createElement('span');
                     meta.className = 'region-meta';
-                    meta.textContent = r.count + ' paket' + (r.min > 0 ? ' Â· mulai Rp ' + rupiah.format(r.min) : '');
+                    meta.textContent = r.count + ' paket' + (r.min > 0 ? ' · mulai Rp ' + rupiah.format(r.min) : '');
                     text.appendChild(name);
                     text.appendChild(meta);
                     a.appendChild(code);

@@ -195,7 +195,7 @@ if (!function_exists('a2_items_html')) {
             <tr>
                 <td>
                     <div class="font-bold truncate max-w-[320px]" title="<?= htmlspecialchars($it['name']) ?>"><?= htmlspecialchars($it['name']) ?></div>
-                    <div class="text-[10.5px] text-[#8B8B93]">#<?= $iid ?> Â· <?= htmlspecialchars((string)($it['ext_id'] ?? '')) ?><?= $server !== '' ? ' Â· ' . htmlspecialchars($server) : '' ?></div>
+                    <div class="text-[10.5px] text-[#8B8B93]">#<?= $iid ?> · <?= htmlspecialchars((string)($it['ext_id'] ?? '')) ?><?= $server !== '' ? ' · ' . htmlspecialchars($server) : '' ?></div>
                 </td>
                 <td><?= a2_money($it['price_modal']) ?></td>
                 <td class="text-[#5EEAD4]"><?= a2_money($it['price_reseller']) ?></td>
@@ -244,7 +244,7 @@ if (!function_exists('a2_brand_options_html')) {
         if ($q) while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
         $html = '<option value="">Semua brand</option>';
         foreach ($rows as $r) {
-            $label = $r['source'] === 'sosmed' ? $r['brand'] . ' Â· Sosmed' : $r['brand'];
+            $label = $r['source'] === 'sosmed' ? $r['brand'] . ' · Sosmed' : $r['brand'];
             $sel = (string)$r['brand'] === $selected ? ' selected' : '';
             $html .= '<option value="' . htmlspecialchars($r['brand']) . '"' . $sel . '>' . htmlspecialchars($label) . ' (' . (int)($r['c'] ?? 0) . ')</option>';
         }
@@ -377,7 +377,7 @@ $tabLabels = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Arbakti Â· <?= htmlspecialchars(ark_setting('web_name', 'ArkPrem')) ?></title>
+    <title>Arbakti · <?= htmlspecialchars(ark_setting('web_name', 'ArkPrem')) ?></title>
     <meta name="theme-color" content="#121212">
     <meta name="robots" content="noindex, nofollow">
     <link rel="icon" href="logo_kit/web/favicon.svg" type="image/svg+xml">
@@ -456,17 +456,17 @@ $tabLabels = [
         <section class="card p-4 md:p-5">
             <div class="flex items-start justify-between gap-3 flex-wrap">
                 <div>
-                    <h2 class="text-sm font-extrabold">Lapis 1 Â· Global Default Markup &amp; Pembulatan</h2>
+                    <h2 class="text-sm font-extrabold">Lapis 1 · Global Default Markup &amp; Pembulatan</h2>
                     <p class="text-[11px] text-[#9A9AA4] mt-1">Berlaku untuk semua produk yang tidak punya aturan brand atau override item.</p>
                 </div>
             </div>
             <form method="post" class="grid grid-cols-2 lg:grid-cols-6 gap-3 mt-4">
                 <input type="hidden" name="csrf" value="<?= $csrf ?>">
                 <input type="hidden" name="action" value="price_global">
-                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Top Up Â· Reseller %</label><input class="field mt-1" type="number" step="any" name="topup_reseller" value="<?= (float)$pricing['topup']['reseller'] ?>"></div>
-                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Top Up Â· Buyer %</label><input class="field mt-1" type="number" step="any" name="topup_buyer" value="<?= (float)$pricing['topup']['buyer'] ?>"></div>
-                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Sosmed Â· Reseller %</label><input class="field mt-1" type="number" step="any" name="sosmed_reseller" value="<?= (float)$pricing['sosmed']['reseller'] ?>"></div>
-                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Sosmed Â· Buyer %</label><input class="field mt-1" type="number" step="any" name="sosmed_buyer" value="<?= (float)$pricing['sosmed']['buyer'] ?>"></div>
+                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Top Up · Reseller %</label><input class="field mt-1" type="number" step="any" name="topup_reseller" value="<?= (float)$pricing['topup']['reseller'] ?>"></div>
+                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Top Up · Buyer %</label><input class="field mt-1" type="number" step="any" name="topup_buyer" value="<?= (float)$pricing['topup']['buyer'] ?>"></div>
+                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Sosmed · Reseller %</label><input class="field mt-1" type="number" step="any" name="sosmed_reseller" value="<?= (float)$pricing['sosmed']['reseller'] ?>"></div>
+                <div><label class="text-[10px] font-bold text-[#9A9AA4]">Sosmed · Buyer %</label><input class="field mt-1" type="number" step="any" name="sosmed_buyer" value="<?= (float)$pricing['sosmed']['buyer'] ?>"></div>
                 <div class="col-span-2">
                     <label class="text-[10px] font-bold text-[#9A9AA4]">Pembulatan Top Up</label>
                     <select name="round" class="field mt-1">
@@ -480,7 +480,7 @@ $tabLabels = [
         </section>
 
         <section class="card p-4 md:p-5">
-            <h2 class="text-sm font-extrabold">Lapis 2 Â· Aturan Markup per Brand / Platform</h2>
+            <h2 class="text-sm font-extrabold">Lapis 2 · Aturan Markup per Brand / Platform</h2>
             <p class="text-[11px] text-[#9A9AA4] mt-1">Isi salah satu atau keduanya. Kosongkan keduanya lalu simpan untuk kembali ke global.</p>
             <form method="post" class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
                 <input type="hidden" name="csrf" value="<?= $csrf ?>">
@@ -507,7 +507,7 @@ $tabLabels = [
                     <input type="hidden" name="reseller" value="">
                     <input type="hidden" name="buyer" value="">
                     <span class="flex-1 text-[11.5px] font-bold truncate"><?= htmlspecialchars($brand) ?></span>
-                    <span class="text-[10.5px] text-[#9A9AA4]">R <?= $rule['reseller'] === null ? '-' : (float)$rule['reseller'] . '%' ?> Â· B <?= $rule['buyer'] === null ? '-' : (float)$rule['buyer'] . '%' ?></span>
+                    <span class="text-[10.5px] text-[#9A9AA4]">R <?= $rule['reseller'] === null ? '-' : (float)$rule['reseller'] . '%' ?> · B <?= $rule['buyer'] === null ? '-' : (float)$rule['buyer'] . '%' ?></span>
                     <button class="text-[10px] font-bold text-[#FCA5A5] hover:underline" title="Reset ke global">Reset</button>
                 </form>
                 <?php endforeach; ?>
@@ -517,7 +517,7 @@ $tabLabels = [
 
         <section class="card p-4 md:p-5">
             <div class="flex items-center justify-between gap-3 flex-wrap">
-                <h2 class="text-sm font-extrabold">Lapis 3 Â· Override Harga Manual per Item</h2>
+                <h2 class="text-sm font-extrabold">Lapis 3 · Override Harga Manual per Item</h2>
                 <span class="text-[11px] text-[#9A9AA4]" id="itemTotal"><?= number_format($totalItems, 0, ',', '.') ?> produk</span>
             </div>
             <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
