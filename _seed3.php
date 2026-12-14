@@ -3,7 +3,7 @@
  * Penyemai sekali pakai untuk API Key PG ShopeePay Merchant.
  * Dipanggil sekali, lalu berkas ini dihapus dari repo dan server.
  */
-$token = 'seed2-4b7e11d9c2';
+$token = 'seed3-91ac77e04b';
 if (($_GET['k'] ?? '') !== $token) {
     http_response_code(404);
     exit;
