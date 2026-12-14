@@ -11,6 +11,7 @@
 require 'config.php';
 require 'core.php';
 require 'ratelimit.php';
+require __DIR__ . '/includes/shopee.php';
 
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login)
@@ -58,28 +59,55 @@ if (!function_exists('ark_trx_product_name')) {
 }
 
 // ============================================================
-// Status tagihan Arbakti (dipakai polling halaman invoice)
-// ============================================================
-if (isset($_GET['ajax']) && $_GET['ajax'] === 'arb_status') {
+// Status QRIS ShopeePay (dipakai tombol cek dan polling halaman invoice)
+if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
-    $d_ajax = ark_find_trx((string)($_GET['trx'] ?? ''));
-    if (!$d_ajax) {
+    $trxAjax = (string)($_GET['trx'] ?? '');
+    $dAjax = ark_find_trx($trxAjax);
+    if (!$dAjax) {
         http_response_code(404);
         echo json_encode(['ok' => false, 'error' => 'not_found']);
         exit;
     }
-    require_once __DIR__ . '/includes/arbakti/init.php';
-    $bill = arb_payment_find($d_ajax['trx_local']);
+
+    $sync = shopee_sync_status($trxAjax);
+    $paidNow = false;
+    if ($sync['ok'] && $sync['status'] === 'paid') {
+        $fulfil = shopee_pay_invoice($trxAjax);
+        $paidNow = !empty($fulfil['ok']);
+        $dAjax = ark_find_trx($trxAjax) ?: $dAjax;
+    }
+
+    $inv = shopee_invoice_find($trxAjax);
     echo json_encode([
         'ok' => true,
-        'status' => (string)$d_ajax['status'],
-        'supplier_status' => (string)($d_ajax['supplier_status'] ?? ''),
-        'account_data' => (string)($d_ajax['account_data'] ?? ''),
-        'paid_at' => (string)($d_ajax['paid_at'] ?? ''),
-        'bill_status' => (string)($bill['status'] ?? ''),
-        'amount' => (int)($d_ajax['amount_pay'] ?? 0),
+        'status' => (string)($inv['status'] ?? ''),
+        'trx_status' => (string)($dAjax['status'] ?? ''),
+        'account_data' => (string)($dAjax['account_data'] ?? ''),
+        'amount' => (int)($inv['amount'] ?? ($dAjax['amount_pay'] ?? 0)),
+        'paid_now' => $paidNow,
+        'error' => (string)($sync['error'] ?? ''),
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Batalkan QRIS selama status masih pending
+if (isset($_POST['action']) && $_POST['action'] === 'shopee_cancel') {
+    header('Content-Type: application/json; charset=utf-8');
+    $trxCancel = (string)($_POST['trx'] ?? '');
+    $dCancel = ark_find_trx($trxCancel);
+    if (!$dCancel) {
+        echo json_encode(['ok' => false, 'error' => 'Transaksi tidak ditemukan.']);
+        exit;
+    }
+    $resCancel = shopee_cancel($trxCancel);
+    if (!empty($resCancel['ok'])) {
+        shopee_set_trx_status($trxCancel, 'FAILED', 'Dibatalkan oleh pembeli.', 'CANCELLED');
+        echo json_encode(['ok' => true]);
+    } else {
+        echo json_encode(['ok' => false, 'error' => (string)($resCancel['error'] ?? 'Gagal membatalkan.')]);
+    }
     exit;
 }
 
@@ -105,14 +133,14 @@ if(isset($_POST['action']) && $_POST['action'] == 'manual_check') {
         exit;
     }
 
-    // Tanya Pusat
-    $res_api = requestAPI('pay_status', ['invoice' => $d_now['inv_deposit']]);
-    $new_api_stat = $res_api['data']['status'] ?? 'waiting';
+    // Tanya PG ShopeePay
+    $sync = shopee_sync_status($trx_ajax);
+    $new_api_stat = $sync['status'];
 
     ob_end_clean();
-    
-    if($new_api_stat == 'success' || $new_api_stat == 'PAID') {
-        mysqli_query($conn, "UPDATE transactions SET status='PAID' WHERE trx_local='$trx_ajax'");
+
+    if($new_api_stat === 'paid') {
+        shopee_pay_invoice($trx_ajax);
         echo json_encode(['success' => true, 'status' => 'PAID', 'msg' => 'Pembayaran terdeteksi!']);
     } else {
         echo json_encode(['success' => false, 'msg' => 'Pembayaran belum terdeteksi. Silakan tunggu beberapa saat atau pastikan nominal transfer tepat.']);
@@ -137,30 +165,17 @@ if(isset($_POST['action']) && $_POST['action'] == 'order_check') {
     $qty = max(1, (int)($d['qty'] ?? 1));
 
     if($d['status'] == 'WAITING') {
-        $res = requestAPI('pay_status', ['invoice' => $d['inv_deposit']]);
-        if(isset($res['data']['status']) && $res['data']['status'] == 'success') {
-            mysqli_query($conn, "UPDATE transactions SET status='PAID' WHERE id='{$d['id']}'");
+        $sync = shopee_sync_status($trx_ajax);
+        if($sync['ok'] && $sync['status'] === 'paid') {
             $d['status'] = 'PAID';
         }
     }
 
     if($d['status'] == 'PAID') {
-        $res_ord = requestAPI('order', [
-            'product_id' => (int)$d['service_id'],
-            'qty'        => $qty,
-            'ref_id'     => $trx_ajax
-        ]);
-
-        if(isset($res_ord['success']) && $res_ord['success'] == true) {
-            $inv_ord = mysqli_real_escape_string($conn, (string)($res_ord['invoice'] ?? ''));
-            mysqli_query($conn, "UPDATE transactions SET status='PROCESSING', inv_order='$inv_ord' WHERE id='{$d['id']}'");
-            $d['inv_order'] = $inv_ord;
-            $d['status'] = 'PROCESSING';
-        } else {
-            $error_msg = $res_ord['message'] ?? 'Produk tidak tersedia di pusat.';
-            $clean_err = mysqli_real_escape_string($conn, 'GAGAL: ' . $error_msg);
-            mysqli_query($conn, "UPDATE transactions SET status='FAILED', account_data='$clean_err' WHERE id='{$d['id']}'");
-            echo json_encode(['status' => 'FAILED', 'msg' => $error_msg]);
+        $fulfil = shopee_pay_invoice($trx_ajax);
+        $d = ark_find_trx($trx_ajax) ?: $d;
+        if (($d['status'] ?? '') === 'FAILED') {
+            echo json_encode(['status' => 'FAILED', 'msg' => $d['account_data'] ?? 'Pesanan gagal diproses.']);
             exit;
         }
     }
@@ -270,9 +285,9 @@ $d['prod_name'] = ark_trx_product_name($d);
 $status = $d['status'];
 $is_buyer_order = ($d['role_type'] ?? 'reseller') === 'buyer' || empty($d['reseller_id']);
 
-// Pesanan lewat Arbakti punya halaman invoice sendiri (QRIS/VA otomatis).
-if (!empty($d['arb_source'])) {
-    require __DIR__ . '/pay-arbakti.php';
+// Semua transaksi baru memakai invoice QRIS ShopeePay Merchant.
+if (shopee_invoice_find($trx)) {
+    require __DIR__ . '/pay-shopee.php';
     exit;
 }
 

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice #TRX-ABC123-DEF456 - ArkPrem</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#121212">
+    <meta name="color-scheme" content="dark">
+    <link rel="icon" href="logo_kit/web/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="assets/css/app.css?v=1797125962" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+    .qr-wrap { display: grid; place-items: center; padding: 16px; background: #fff; border-radius: 16px; width: max-content; margin: 0 auto; }
+    .qr-wrap img, .qr-wrap canvas { display: block; width: 240px; height: 240px; image-rendering: pixelated; }
+    .inv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    .inv-actions .btn { min-height: 44px; }
+    @media (max-width: 560px) { .inv-actions { grid-template-columns: 1fr; } .qr-wrap img, .qr-wrap canvas { width: 220px; height: 220px; } }
+    .ux-count { font-variant-numeric: tabular-nums; font-weight: 800; }
+    .ux-note { font-size: 11.5px; color: #FDBA74; line-height: 1.55; margin: 10px 0 0; }
+    .ux-amount { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+    .ux-acc { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; }
+    </style>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-in">
+        <a class="brand" href="index.php" aria-label="ArkPrem">
+            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" width="112" height="36">
+        </a>
+        <nav class="nav" aria-label="Navigasi utama"><a href="topup.php">Top Up</a></nav>
+    </div>
+</header>
+
+<main class="wrap page">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="index.php">Layanan</a><em>/</em><span>Invoice</span></nav>
+
+    <div class="page-head" style="align-items:center">
+        <div>
+            <p class="eyebrow">Invoice QRIS</p>
+            <h1 class="mono" style="font-size:22px">TRX-ABC123-DEF456</h1>
+        </div>
+        <span class="pill pill-wait" id="statusPill"><span id="statusLabel">Menunggu pembayaran</span></span>
+    </div>
+
+    <div class="detail">
+        <section class="detail-main">
+            <div class="row-between">
+                <div style="min-width:0">
+                    <p class="detail-kicker">Produk</p>
+                    <p style="margin:2px 0 0;font-size:14px;font-weight:800">Free Fire 5 Diamond</p>
+                                        <p style="margin:5px 0 0;font-size:11.5px;color:var(--text-3)">Free Fire 5 Diamond - TRX-ABC123-DEF456</p>
+                                    </div>
+                <div style="text-align:right;flex:0 0 auto">
+                    <p class="detail-kicker">Wajib dibayar</p>
+                    <p class="ux-amount">Rp 1.183</p>
+                                        <p style="margin:2px 0 0;font-size:10.5px;color:var(--text-3)">Termasuk fee QRIS Rp 700 · dasar Rp 1.182</p>
+                                    </div>
+            </div>
+
+                        <div style="margin-top:16px">
+                                <div class="qr-wrap"><div id="qrTarget" aria-label="Kode QRIS ShopeePay"></div></div>
+                <p class="ux-note">
+                    Scan dengan aplikasi apa pun yang mendukung QRIS. Bayar <b>tepat Rp 1.183</b>.
+                    Nominal berbeda (kurang atau lebih) membuat pembayaran tidak terdeteksi otomatis.
+                </p>
+                                <p class="ux-note" id="countdown" data-deadline="1797219623000">Masa berlaku 15 menit sejak tagihan dibuat.</p>
+            </div>
+            
+            
+            <div class="inv-actions">
+                <button type="button" class="btn btn-primary" id="btnCheck">Cek Status Pembayaran</button>
+                                <button type="button" class="btn btn-ghost" id="btnCancel">Batalkan Pesanan</button>
+                            </div>
+            <p class="field-help" id="checkNote" role="status" aria-live="polite" style="margin-top:10px"></p>
+
+            <div class="rule-divider rule-divider--gap" role="presentation" aria-hidden="true"></div>
+            <p style="font-size:11.5px;color:var(--text-3);line-height:1.6">
+                Pembayaran diverifikasi lewat webhook resmi PG ShopeePay. Kalau status belum berubah padahal sudah bayar, tekan
+                Cek Status Pembayaran beberapa saat lagi atau hubungi admin dengan nomor invoice di atas.
+            </p>
+        </section>
+
+        <aside class="detail-side">
+            <h2>Ringkasan</h2>
+            <div class="steps" style="gap:8px">
+                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Invoice</span><b class="mono" style="font-size:11.5px">TRX-ABC123-DEF456</b></div>
+                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Metode</span><b style="font-size:11.5px">QRIS ShopeePay</b></div>
+                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Nominal</span><b style="font-size:11.5px">Rp 1.183</b></div>
+                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Status</span><b style="font-size:11.5px">Menunggu pembayaran</b></div>
+            </div>
+            <a href="cek_pesanan.php" class="btn btn-ghost btn-block" style="margin-top:16px">Cek pesanan lain</a>
+        </aside>
+    </div>
+</main>
+
+<style>
+.arkfoot { margin: 48px 0 0; padding: 24px 0 18px; border-top: 1px solid #26262A; background: #121212; }
+.arkfoot-in { max-width: 1120px; margin: 0 auto; padding: 0 20px; display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 32px; align-items: start; }
+.arkfoot-logo { height: 24px; width: auto; display: block; }
+.arkfoot-tag { margin: 8px 0 12px; font-size: 11.5px; line-height: 1.5; color: #9A9CA4; }
+.arkfoot-wa { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-top: 2px;
+    border-radius: 50%; border: 1px solid #2E3036; background: #17181B; color: #5EEAD4; }
+.arkfoot-wa:hover { border-color: #0E9594; }
+.arkfoot-wa svg { width: 17px; height: 17px; }
+.arkfoot h4 { margin: 0 0 10px; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #9A9CA4; }
+.arkfoot-links { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; }
+.arkfoot-links a { color: #B4B6BD; font-size: 11.5px; font-weight: 600; text-decoration: none; }
+.arkfoot-links a:hover { color: #F5F5F7; }
+.arkfoot-meta { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; color: #B4B6BD; font-weight: 600; }
+.arkfoot-meta + .arkfoot-meta { margin-top: 7px; }
+.arkfoot-meta svg { flex: none; width: 12px; height: 12px; margin-top: 2px; color: #5EEAD4; }
+.arkfoot-legal { max-width: 1120px; margin: 16px auto 0; padding: 10px 20px 0; border-top: 1px solid #202126;
+    display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between;
+    font-size: 10.5px; color: #8B8D95; }
+@media (max-width: 860px) {
+    .arkfoot-in { grid-template-columns: 1fr 1fr; gap: 22px; }
+    .arkfoot-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+    .arkfoot { margin-top: 36px; padding-top: 22px; }
+    .arkfoot-in { grid-template-columns: 1fr; }
+}
+</style>
+<footer class="arkfoot">
+    <div class="arkfoot-in">
+        <div class="arkfoot-brand">
+            <img class="arkfoot-logo" data-no-media src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" width="112" height="36">
+            <p class="arkfoot-tag">Layanan digital otomatis &amp; pembayaran QRIS 24 jam.</p>
+                        <a class="arkfoot-wa" href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp admin">
+                <svg viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157z"/></svg>
+            </a>
+                    </div>
+
+        <div>
+            <h4>Layanan</h4>
+            <div class="arkfoot-links">
+                                <a href="topup.php">Top Up Game</a>
+                                <a href="appspremium.php">Apps Premium</a>
+                                <a href="sosmed.php">Sosmed Booster</a>
+                                <a href="botwa.php">Bot WA &amp; Telegram</a>
+                                <a href="cek_pesanan.php">Cek Pesanan</a>
+                                <a href="join.php">Join Reseller</a>
+                            </div>
+        </div>
+
+        <div>
+            <h4>Hubungi Kami</h4>
+            <div class="arkfoot-meta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+                <span>Jawa Barat, Indonesia</span>
+            </div>
+                        <div class="arkfoot-meta">
+                <svg viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157z"/></svg>
+                <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">+62 812-3456-7890</a>
+            </div>
+                    </div>
+    </div>
+
+    <div class="arkfoot-legal">
+        <span>&copy; 2026 ArkPrem. All rights reserved.</span>
+        <span>Pembayaran QRIS otomatis 24 jam</span>
+    </div>
+</footer>
+
+<script>
+(function () {
+    var trx = "TRX-ABC123-DEF456";
+    var qr = "00020101021226SPTEST0001";
+    var deadline = parseInt(document.getElementById('countdown') ? document.getElementById('countdown').getAttribute('data-deadline') : '0', 10);
+    var note = document.getElementById('checkNote');
+    var btnCheck = document.getElementById('btnCheck');
+    var btnCancel = document.getElementById('btnCancel');
+    var polling = true;
+
+    function renderQr() {
+        var target = document.getElementById('qrTarget');
+        if (!target || !qr) return;
+        if (typeof QRCode === 'undefined') {
+            target.textContent = 'QR gagal dimuat. Muat ulang halaman.';
+            return;
+        }
+        new QRCode(target, { text: qr, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M, colorDark: '#000000', colorLight: '#FFFFFF' });
+    }
+
+    function setLabel(text, tone) {
+        var l = document.getElementById('statusLabel');
+        if (l) l.textContent = text;
+        var pill = document.getElementById('statusPill');
+        if (pill) pill.className = 'pill ' + (tone || 'pill-wait');
+    }
+
+    function tick() {
+        var el = document.getElementById('countdown');
+        if (!el || !deadline) return;
+        var left = deadline - Date.now();
+        if (left <= 0) { el.textContent = 'Masa berlaku tagihan sudah habis.'; return; }
+        var m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+        el.textContent = 'Sisa waktu bayar ' + m + ' menit ' + (s < 10 ? '0' : '') + s + ' detik.';
+    }
+
+    function check(silent) {
+        if (btnCheck) btnCheck.disabled = true;
+        if (note && !silent) note.textContent = 'Memeriksa status ke PG...';
+        fetch('pay.php?ajax=shopee_status&trx=' + encodeURIComponent(trx), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (!j || !j.ok) throw new Error('gagal');
+                if (j.status === 'paid' || j.trx_status === 'PAID' || j.trx_status === 'PROCESSING' || j.trx_status === 'COMPLETED') {
+                    setLabel('Pembayaran diterima', 'pill-ok');
+                    if (note) note.textContent = 'Pembayaran terdeteksi. Memuat ulang invoice...';
+                    polling = false;
+                    setTimeout(function () { location.reload(); }, 900);
+                    return;
+                }
+                if (j.status === 'expired' || j.status === 'cancelled') {
+                    setLabel(j.status === 'expired' ? 'Tagihan kedaluwarsa' : 'Pesanan dibatalkan', 'pill-bad');
+                    polling = false;
+                    if (note) note.textContent = 'Tagihan tidak bisa dibayar lagi.';
+                    return;
+                }
+                if (note && !silent) note.textContent = 'Pembayaran belum masuk. Kalau sudah bayar, tunggu beberapa detik lalu cek lagi.';
+            })
+            .catch(function () { if (note && !silent) note.textContent = 'Gagal memeriksa status. Coba lagi.'; })
+            .finally(function () { if (btnCheck) btnCheck.disabled = false; });
+    }
+
+    if (btnCheck) btnCheck.addEventListener('click', function () { check(false); });
+
+    if (btnCancel) {
+        btnCancel.addEventListener('click', function () {
+            if (!confirm('Batalkan pesanan ini? Kode QRIS akan tidak berlaku.')) return;
+            btnCancel.disabled = true;
+            var body = new URLSearchParams({ action: 'shopee_cancel', trx: trx });
+            fetch('pay.php', { method: 'POST', body: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+                .then(function (r) { return r.json(); })
+                .then(function (j) {
+                    if (j && j.ok) { polling = false; location.reload(); return; }
+                    if (note) note.textContent = (j && j.error) ? j.error : 'Gagal membatalkan pesanan.';
+                    btnCancel.disabled = false;
+                })
+                .catch(function () { if (note) note.textContent = 'Gagal membatalkan pesanan.'; btnCancel.disabled = false; });
+        });
+    }
+
+    renderQr();
+    tick();
+    setInterval(tick, 1000);
+
+    // Polling ringan supaya status berubah sendiri tanpa menekan tombol.
+    setInterval(function () {
+        if (!polling) return;
+        if (document.hidden) return;
+        check(true);
+    }, 12000);
+})();
+</script>
+</body>
+</html>

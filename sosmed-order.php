@@ -8,6 +8,7 @@
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
+require_once __DIR__ . '/includes/shopee.php';
 arb_migrate();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
@@ -131,9 +132,7 @@ if (!mysqli_query($conn, "INSERT INTO transactions (" . implode(',', $cols) . ")
     exit;
 }
 
-$bill = arb_create_bill($trx, $price, [
-    'name' => $is_reseller ? (string)($reseller['name'] ?? 'Reseller') : 'Customer ' . $web_name,
-], $productName);
+$bill = shopee_create_invoice($trx, $price, $productName);
 
 if (empty($bill['ok'])) {
     $msg = (string)($bill['error'] ?? 'Tagihan gagal dibuat.');

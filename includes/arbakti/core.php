@@ -26,12 +26,8 @@ if (!function_exists('arb_cfg')) {
             $cfg = [
                 'base'      => $base,
                 'api_key'   => trim((string)ark_setting('arbakti_api_key', '')),
-                'pg_key'    => trim((string)ark_setting('arbakti_pg_key', '')),
                 'secret'    => trim((string)ark_setting('arbakti_secret', '')),
                 'enabled'   => ark_setting('arbakti_enabled', '0') === '1',
-                'channel'   => strtoupper((string)ark_setting('arbakti_channel', 'QRIS')),
-                'bank'      => strtoupper((string)ark_setting('arbakti_bank', '')),
-                'expiry'    => max(1, min(720, (int)ark_setting('arbakti_expiry_hours', '24'))),
                 'markup'    => (float)ark_setting('arbakti_markup', (string)PROFIT_MARKUP),
                 'markup_reseller' => (float)ark_setting('arbakti_markup_reseller', '15'),
                 'timeout'   => max(5, min(60, (int)ark_setting('arbakti_timeout', '25'))),
@@ -97,28 +93,6 @@ if (!function_exists('arb_migrate')) {
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 UNIQUE KEY uniq_source_ext (source, ext_id, variant),
                 INDEX idx_source (source),
-                INDEX idx_status (status)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-            mysqli_query($conn, "CREATE TABLE IF NOT EXISTS arbakti_payments (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                reference_id VARCHAR(80) NOT NULL,
-                ext_id VARCHAR(64) NOT NULL DEFAULT '',
-                trx_local VARCHAR(50) NOT NULL DEFAULT '',
-                channel VARCHAR(32) NOT NULL DEFAULT '',
-                channel_code VARCHAR(32) NOT NULL DEFAULT '',
-                amount_gross INT NOT NULL DEFAULT 0,
-                fee INT NOT NULL DEFAULT 0,
-                amount_net INT NOT NULL DEFAULT 0,
-                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
-                action TEXT NULL,
-                expires_at DATETIME NULL,
-                paid_at DATETIME NULL,
-                settled_at DATETIME NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                UNIQUE KEY uniq_ref (reference_id),
-                INDEX idx_trx (trx_local),
                 INDEX idx_status (status)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
@@ -215,11 +189,11 @@ if (!function_exists('arb_request')) {
      */
     function arb_request($method, $path, $body = null, $auth = 'api', array $query = []) {
         $c = arb_cfg();
-        $key = $auth === 'pg' ? $c['pg_key'] : $c['api_key'];
+        $key = $c['api_key'];
         $out = ['ok' => false, 'status' => 0, 'data' => null, 'error' => '', 'raw' => '', 'request_id' => ''];
 
         if ($key === '') {
-            $out['error'] = ($auth === 'pg' ? 'Kunci Payment Gateway' : 'Kunci produk & order') . ' Arbakti belum diisi.';
+            $out['error'] = 'Kunci produk & order Arbakti belum diisi.';
             return $out;
         }
 
@@ -227,7 +201,7 @@ if (!function_exists('arb_request')) {
         if (!empty($query)) $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query($query);
 
         $headers = [
-            $auth === 'pg' ? 'x-api-key: ' . $key : 'x-apikey: ' . $key,
+            'x-apikey: ' . $key,
             'Accept: application/json',
             'User-Agent: ArkPrem/1.0 (+https://arkprem.web.id)',
         ];

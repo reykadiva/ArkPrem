@@ -31,12 +31,6 @@ if (!function_exists('arb_webhook_process')) {
         $event = (string)$event;
 
         switch ($event) {
-            case 'payment.succeeded':
-            case 'payment.expired':
-            case 'payment.settled':
-            case 'payment.failed':
-                return arb_handle_payment($event, $data, $ref);
-
             case 'order.success':
             case 'order.failed':
                 return arb_handle_topup($event, $data, $ref);
@@ -103,55 +97,6 @@ if (!function_exists('arb_fulfil')) {
         $sn = trim((string)($data['sn'] ?? ''));
         arb_trx_set_status($localRef, 'PROCESSING', $sn !== '' ? $sn : null, $status !== '' ? $status : 'PENDING');
         return ['ok' => true, 'note' => 'pesanan diproses supplier'];
-    }
-}
-
-if (!function_exists('arb_handle_payment')) {
-    function arb_handle_payment($event, array $data, $ref) {
-        $referenceId = (string)($data['reference_id'] ?? $ref);
-        if ($referenceId === '') return ['ok' => false, 'note' => 'reference_id kosong'];
-
-        $bill = arb_payment_find($referenceId);
-        $statusMap = [
-            'payment.succeeded' => 'SUCCEEDED',
-            'payment.expired' => 'EXPIRED',
-            'payment.settled' => 'SETTLED',
-            'payment.failed' => 'FAILED',
-        ];
-        $billStatus = $statusMap[$event] ?? 'UNKNOWN';
-
-        $payload = [
-            'id' => (string)($data['id'] ?? ($bill['ext_id'] ?? '')),
-            'reference_id' => $referenceId,
-            'status' => $billStatus,
-            'amount_gross' => (int)($data['amount_gross'] ?? ($bill['amount_gross'] ?? 0)),
-            'fee' => (int)($data['fee'] ?? ($bill['fee'] ?? 0)),
-            'amount_net' => (int)($data['amount_net'] ?? ($bill['amount_net'] ?? 0)),
-            'channel' => (string)($data['channel'] ?? ($bill['channel'] ?? '')),
-            'channel_code' => (string)($data['channel_code'] ?? ($bill['channel_code'] ?? '')),
-            'expires_at' => $bill['expires_at'] ?? null,
-            'paid_at' => $event === 'payment.succeeded' ? ($data['paid_at'] ?? date('c')) : ($bill['paid_at'] ?? null),
-            'settled_at' => $event === 'payment.settled' ? ($data['settled_at'] ?? date('c')) : ($bill['settled_at'] ?? null),
-            'action' => $bill['action'] ?? [],
-        ];
-        arb_payment_save($payload, (string)($bill['trx_local'] ?? ''));
-
-        $trx = arb_find_trx($referenceId, $data);
-        if (!$trx) return ['ok' => true, 'note' => 'tagihan tanpa transaksi lokal'];
-
-        if ($event === 'payment.succeeded') {
-            return arb_mark_paid((string)$trx['trx_local'], $data);
-        }
-
-        $localRef = (string)$trx['trx_local'];
-        if ($event === 'payment.expired' || $event === 'payment.failed') {
-            if ($trx['status'] === 'WAITING') {
-                arb_trx_set_status($localRef, 'FAILED', 'Tagihan ' . strtolower($billStatus) . ' sebelum dibayar.', $billStatus);
-            }
-            return ['ok' => true, 'note' => 'tagihan ' . strtolower($billStatus)];
-        }
-
-        return ['ok' => true, 'note' => 'dana cair dicatat'];
     }
 }
 

@@ -5,13 +5,12 @@
  * ====================================================================
  * Endpoint publik: https://arkprem.web.id/webhook.php
  *
- * Sumber callback:
- *   1. Payment Gateway mandiri, /webhook.php?source=pg
- *      X-Signature: sha256=HMAC_SHA256(webhook_secret, timestamp + "." + raw)
- *      atau header X-Callback-Token berisi webhook secret apa adanya.
- *   2. Arbakti, /webhook.php
- *      X-Arbakti-Signature = "sha256=" + HMAC_SHA256(secret, timestamp + "." + raw_body)
- *      Tanpa signing secret, status diverifikasi lewat md5(ref_id + status + api_key).
+ * 1. QRIS ShopeePay Merchant, /webhook.php?source=shopee
+ *    Event: shopee.success | shopee.expired | shopee.cancelled
+ *    Verifikasi: sign = md5(transactionId . status . apikey)
+ *
+ * 2. Status pesanan supplier Arbakti (Top Up & Sosmed), /webhook.php
+ *    Verifikasi: X-Arbakti-Signature = "sha256=" + HMAC_SHA256(secret, timestamp . "." . raw)
  *
  * Balasan 2xx dikirim lebih dulu, pemrosesan berjalan setelah flush.
  * ====================================================================
@@ -19,6 +18,7 @@
 
 require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
+require __DIR__ . '/includes/shopee.php';
 require __DIR__ . '/includes/arbakti/init.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -33,93 +33,121 @@ if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 
 $raw = file_get_contents('php://input', false, null, 0, 262144);
 if (!is_string($raw)) $raw = '';
-
 $body = json_decode($raw, true);
 if (!is_array($body)) $body = [];
 
 $source = strtolower(trim((string)($_GET['source'] ?? ($body['source'] ?? ''))));
-$cfg = arb_cfg();
-$verified = false;
-$reason = '';
-$event = '';
-$ref = '';
-$data = [];
+$event = trim((string)($body['event'] ?? ($body['type'] ?? '')));
+if ($event === '') $event = trim((string)($_SERVER['HTTP_X_EVENT'] ?? ''));
 
-if ($source === 'pg') {
-    $event = trim((string)($_SERVER['HTTP_X_PG_EVENT'] ?? ($body['event'] ?? '')));
-    $timestamp = trim((string)($_SERVER['HTTP_X_PG_TIMESTAMP'] ?? ($_SERVER['HTTP_X_TIMESTAMP'] ?? '')));
-    $signature = trim((string)($_SERVER['HTTP_X_PG_SIGNATURE'] ?? ($_SERVER['HTTP_X_SIGNATURE'] ?? '')));
-    $token = trim((string)($_SERVER['HTTP_X_CALLBACK_TOKEN'] ?? ($_SERVER['HTTP_X_PG_TOKEN'] ?? '')));
+$isShopee = $source === 'shopee' || strpos($event, 'shopee.') === 0;
 
-    $verified = arb_pg_verify_webhook($raw, $timestamp, $signature, $token);
-    if (!$verified) $reason = 'pg_signature_invalid';
-
-    $mapped = arb_pg_webhook_event($body);
-    $ref = (string)$mapped['ref'];
-    $data = (array)$mapped['data'];
-    if ($mapped['event'] !== '') $event = (string)$mapped['event'];
-    if ($event === '' && $verified) $reason = 'pg_status_tidak_dikenal';
-} else {
-    $event = trim((string)($_SERVER['HTTP_X_ARBAKTI_EVENT'] ?? ''));
-    $timestamp = trim((string)($_SERVER['HTTP_X_ARBAKTI_TIMESTAMP'] ?? ''));
-    $signature = trim((string)($_SERVER['HTTP_X_ARBAKTI_SIGNATURE'] ?? ''));
-    if ($event === '') $event = trim((string)($body['event'] ?? ''));
-
-    if ($cfg['secret'] !== '') {
-        if (arb_verify_signature($raw, $timestamp, $signature, $cfg['secret'])) {
-            $verified = true;
-        } else {
-            $reason = 'signature_invalid';
-        }
-    } else {
-        $legacyRef = (string)($body['ref_id'] ?? '');
-        $legacyStatus = (string)($body['status'] ?? '');
-        $legacySign = (string)($body['sign'] ?? '');
-        if ($legacyRef !== '' && $legacySign !== '' && hash_equals(arb_legacy_sign($legacyRef, $legacyStatus), $legacySign)) {
-            $verified = true;
-        } else {
-            $reason = 'signature_missing';
-        }
-    }
-
-    $refCandidates = [
-        $body['ref_id'] ?? '',
-        $body['reference_id'] ?? '',
-        $body['data']['ref_id'] ?? '',
-        $body['data']['reference_id'] ?? '',
-        $body['data']['id'] ?? '',
-    ];
-    foreach ($refCandidates as $candidate) {
-        if (is_scalar($candidate) && trim((string)$candidate) !== '') {
-            $ref = trim((string)$candidate);
-            break;
-        }
-    }
+if ($isShopee) {
     $data = is_array($body['data'] ?? null) ? $body['data'] : $body;
+    $tid = trim((string)($data['transactionId'] ?? ($data['transaction_id'] ?? '')));
+    $status = strtolower(trim((string)($data['status'] ?? '')));
+    $sign = trim((string)($data['sign'] ?? ($body['sign'] ?? ($_SERVER['HTTP_X_SIGNATURE'] ?? ''))));
+    $amount = (int)round((float)($data['amount'] ?? 0));
+
+    $inv = $tid !== '' ? shopee_invoice_by_tid($tid) : null;
+    if (!$inv) {
+        arb_log('webhook', 'shopee: transaksi tidak dikenal', ['tid' => $tid, 'body' => substr($raw, 0, 250)]);
+        http_response_code(404);
+        echo json_encode(['ok' => false, 'error' => 'transaction_not_found']);
+        exit;
+    }
+
+    if (!shopee_verify_sign($tid, $status, $sign)) {
+        arb_log('webhook', 'shopee: sign salah', ['trx' => $inv['trx_local'], 'tid' => $tid, 'status' => $status]);
+        http_response_code(401);
+        echo json_encode(['ok' => false, 'error' => 'invalid_signature']);
+        exit;
+    }
+
+    if ($amount > 0 && (int)$inv['amount'] !== $amount) {
+        arb_log('webhook', 'shopee: nominal tidak cocok', ['trx' => $inv['trx_local'], 'kirim' => $amount, 'tagihan' => (int)$inv['amount']]);
+        http_response_code(409);
+        echo json_encode(['ok' => false, 'error' => 'amount_mismatch']);
+        exit;
+    }
+
+    $fingerprint = arb_event_fingerprint('shopee.' . $status, $tid, (string)$amount);
+    $claimed = arb_event_claim($fingerprint, 'shopee.' . $status, (string)$inv['trx_local'], 1, $raw, 'diterima');
+    if (!$claimed) {
+        echo json_encode(['ok' => true, 'duplicate' => true]);
+        exit;
+    }
+
+    echo json_encode(['ok' => true]);
+    if (function_exists('fastcgi_finish_request')) {
+        @fastcgi_finish_request();
+    } else {
+        @ob_end_flush();
+        @flush();
+    }
+    @ignore_user_abort(true);
+    @set_time_limit(90);
+
+    $trx = (string)$inv['trx_local'];
+    $result = ['ok' => true, 'note' => 'diabaikan'];
+
+    if ($status === 'paid' || $status === 'success' || $status === 'settled') {
+        if ((int)$inv['amount'] !== $amount && $amount === 0) {
+            $result = ['ok' => false, 'note' => 'nominal kosong'];
+        } else {
+            // Tetap diproses walau invoice lokal sempat expired.
+            $result = shopee_pay_invoice($trx, $data);
+        }
+    } elseif ($status === 'expired' || $status === 'cancelled' || $status === 'canceled') {
+        if ((string)$inv['status'] !== 'paid') {
+            shopee_invoice_update($trx, [
+                'status' => $status === 'expired' ? 'expired' : 'cancelled',
+                $status === 'expired' ? 'expired_at' : 'cancelled_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+        $row = null;
+        $q = mysqli_query($conn, "SELECT status FROM transactions WHERE trx_local='" . mysqli_real_escape_string($conn, $trx) . "' LIMIT 1");
+        if ($q) $row = mysqli_fetch_assoc($q);
+        if ($row && !in_array((string)$row['status'], ['PAID', 'PROCESSING', 'COMPLETED'], true)) {
+            shopee_set_trx_status($trx, 'FAILED', $status === 'expired' ? 'Tagihan QRIS kedaluwarsa.' : 'Pesanan dibatalkan.', strtoupper($status));
+        }
+        $result = ['ok' => true, 'note' => 'tagihan ' . $status];
+    }
+
+    arb_event_mark($fingerprint, !empty($result['ok']), (string)($result['note'] ?? ''));
+    arb_log('webhook', 'shopee.' . $status . ' ' . (!empty($result['ok']) ? 'ok' : 'gagal') . ' trx=' . $trx, [
+        'note' => $result['note'] ?? '',
+    ]);
+    exit;
 }
 
-if (!$verified) {
+// ------------------------------------------------------------
+// Status pesanan supplier Arbakti (keep: order/sosmed/manual)
+// ------------------------------------------------------------
+$cfg = arb_cfg();
+$timestamp = trim((string)($_SERVER['HTTP_X_ARBAKTI_TIMESTAMP'] ?? ''));
+$signature = trim((string)($_SERVER['HTTP_X_ARBAKTI_SIGNATURE'] ?? ''));
+
+if ($cfg['secret'] === '' || !arb_verify_signature($raw, $timestamp, $signature, $cfg['secret'])) {
     arb_log('webhook', 'tolak ' . ($event !== '' ? $event : 'tanpa-event'), [
-        'source' => $source !== '' ? $source : 'arbakti',
-        'reason' => $reason,
+        'reason' => 'signature_invalid',
         'ip' => $_SERVER['REMOTE_ADDR'] ?? '',
         'body' => substr($raw, 0, 300),
     ]);
     http_response_code(401);
-    echo json_encode(['ok' => false, 'error' => $reason !== '' ? $reason : 'signature_invalid']);
+    echo json_encode(['ok' => false, 'error' => 'signature_invalid']);
     exit;
 }
 
-if ($event === '') {
-    echo json_encode(['ok' => true, 'note' => 'tanpa-event']);
-    exit;
+$data = is_array($body['data'] ?? null) ? $body['data'] : $body;
+$ref = '';
+foreach ([$body['ref_id'] ?? '', $body['reference_id'] ?? '', $data['ref_id'] ?? '', $data['reference_id'] ?? '', $data['id'] ?? ''] as $candidate) {
+    if (is_scalar($candidate) && trim((string)$candidate) !== '') { $ref = trim((string)$candidate); break; }
 }
 
-$otpCode = (string)($body['data']['otp_code'] ?? ($body['otp_code'] ?? ''));
-$fingerprint = arb_event_fingerprint($event . '|' . ($source !== '' ? $source : 'arbakti'), $ref, $otpCode . '|' . (string)($data['status'] ?? ''));
-
-$isNew = arb_event_claim($fingerprint, $event, $ref, 1, $raw, 'diterima');
-if (!$isNew) {
+$fingerprint = arb_event_fingerprint($event, $ref, (string)($data['otp_code'] ?? ''));
+$claimed = arb_event_claim($fingerprint, $event, $ref, 1, $raw, 'diterima');
+if (!$claimed) {
     echo json_encode(['ok' => true, 'duplicate' => true]);
     exit;
 }
@@ -137,6 +165,5 @@ if (function_exists('fastcgi_finish_request')) {
 $result = arb_webhook_process($event, ['data' => $data], $ref);
 arb_event_mark($fingerprint, !empty($result['ok']), (string)($result['note'] ?? ''));
 arb_log('webhook', $event . ' ' . (!empty($result['ok']) ? 'ok' : 'gagal') . ' ref=' . $ref, [
-    'source' => $source !== '' ? $source : 'arbakti',
     'note' => $result['note'] ?? '',
 ]);

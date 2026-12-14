@@ -534,6 +534,32 @@ if (!function_exists('ark_migrate')) {
         ark_add_column('resellers', 'remember_expires', "DATETIME NULL DEFAULT NULL");
         ark_add_column('resellers', 'last_login_at', "DATETIME NULL DEFAULT NULL");
 
+        try {
+            mysqli_query($conn, "CREATE TABLE IF NOT EXISTS shopee_invoices (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                trx_local VARCHAR(50) NOT NULL,
+                transaction_id VARCHAR(96) NOT NULL DEFAULT '',
+                description VARCHAR(200) NOT NULL DEFAULT '',
+                base_amount INT NOT NULL DEFAULT 0,
+                amount INT NOT NULL DEFAULT 0,
+                fee INT NOT NULL DEFAULT 0,
+                status VARCHAR(16) NOT NULL DEFAULT 'pending',
+                qr_string TEXT NULL,
+                expired_at DATETIME NULL DEFAULT NULL,
+                paid_at DATETIME NULL DEFAULT NULL,
+                cancelled_at DATETIME NULL DEFAULT NULL,
+                callback_url VARCHAR(255) NOT NULL DEFAULT '',
+                raw_payload MEDIUMTEXT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uniq_trx (trx_local),
+                UNIQUE KEY uniq_tid (transaction_id),
+                INDEX idx_status (status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        } catch (Throwable $e) {
+            error_log('ark_schema_patch shopee_invoices: ' . $e->getMessage());
+        }
+
         // Harga manual lama adalah harga reseller. Pertahankan nilainya.
         try {
             mysqli_query($conn, "UPDATE services SET price_reseller = price_jual
@@ -1292,7 +1318,7 @@ if (!function_exists('ark_schema_patch')) {
     function ark_schema_patch() {
         global $conn;
         if (!$conn) return;
-        $mark = '2026-12-manual-placement';
+        $mark = '2026-12-shopee';
         if ((string)ark_setting('ark_schema_patch', '') === $mark) return;
 
         ark_add_column('services', 'order_type', "VARCHAR(20) NOT NULL DEFAULT 'automatic'");

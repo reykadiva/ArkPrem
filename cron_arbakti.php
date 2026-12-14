@@ -47,55 +47,33 @@ $synced = 0;
 $failed = 0;
 
 // ------------------------------------------------------------
-// 1. Tagihan PENDING: cek ulang ke Arbakti
+// 1. Invoice QRIS ShopeePay yang masih pending: sinkron status
 // ------------------------------------------------------------
-$q = mysqli_query($conn, "SELECT * FROM arbakti_payments
-                          WHERE status='PENDING'
+$checked = 0;
+$q = mysqli_query($conn, "SELECT trx_local FROM shopee_invoices
+                          WHERE status='pending'
                             AND created_at >= (NOW() - INTERVAL 3 DAY)
                           ORDER BY id ASC LIMIT 40");
 $pending = [];
 if ($q) while ($r = mysqli_fetch_assoc($q)) $pending[] = $r;
 
-foreach ($pending as $bill) {
-    $ref = (string)$bill['reference_id'];
-    $res = arb_bill_status($ref);
+foreach ($pending as $inv) {
+    $trx = (string)$inv['trx_local'];
+    $sync = shopee_sync_status($trx);
     $checked++;
-    if (empty($res['ok'])) {
-        arb_cron_line('cek gagal ' . $ref . ' -> ' . $res['error']);
+    if (empty($sync['ok'])) {
+        arb_cron_line('cek gagal ' . $trx . ' -> ' . $sync['error']);
         continue;
     }
-
-    $remote = $res['bill'];
-    $status = strtoupper((string)($remote['status'] ?? 'PENDING'));
-    if ($status === 'PENDING') continue;
-
-    $payload = [
-        'id' => (string)($remote['id'] ?? $bill['ext_id']),
-        'reference_id' => $ref,
-        'status' => $status,
-        'amount_gross' => (int)($remote['amount_gross'] ?? $bill['amount_gross']),
-        'fee' => (int)($remote['fee'] ?? $bill['fee']),
-        'amount_net' => (int)($remote['amount_net'] ?? $bill['amount_net']),
-        'channel' => (string)($remote['channel'] ?? $bill['channel']),
-        'channel_code' => (string)($remote['channel_code'] ?? $bill['channel_code']),
-        'expires_at' => $remote['expires_at'] ?? $bill['expires_at'],
-        'paid_at' => $remote['paid_at'] ?? null,
-        'settled_at' => $remote['settled_at'] ?? null,
-        'action' => $bill['action'],
-    ];
-    arb_payment_save($payload, (string)$bill['trx_local']);
-
-    $trx = arb_trx_by_ref($ref);
-    if (!$trx) continue;
-
-    if (in_array($status, ['PAID', 'SUCCEEDED', 'SETTLED'], true)) {
-        $fulfil = arb_mark_paid($ref, $remote);
-        arb_cron_line('bayar terdeteksi ' . $ref . ' -> ' . $fulfil['note']);
+    if ($sync['status'] === 'paid') {
+        $fulfil = shopee_pay_invoice($trx);
+        arb_cron_line('bayar terdeteksi ' . $trx . ' -> ' . ($fulfil['note'] ?? ''));
         if (empty($fulfil['ok'])) $failed++;
-    } elseif (in_array($status, ['EXPIRED', 'FAILED'], true)) {
-        if ($trx['status'] === 'WAITING') {
-            arb_trx_set_status($ref, 'FAILED', 'Tagihan ' . strtolower($status) . ' sebelum dibayar.', $status);
-            arb_cron_line('tagihan ' . strtolower($status) . ' ' . $ref);
+    } elseif (in_array($sync['status'], ['expired', 'cancelled'], true)) {
+        $row = arb_trx_by_ref($trx);
+        if ($row && $row['status'] === 'WAITING') {
+            shopee_set_trx_status($trx, 'FAILED', 'Tagihan QRIS ' . $sync['status'] . ' sebelum dibayar.', strtoupper($sync['status']));
+            arb_cron_line('tagihan ' . $sync['status'] . ' ' . $trx);
         }
     }
 }

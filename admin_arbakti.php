@@ -72,7 +72,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             ark_save_setting('arbakti_enabled', isset($_POST['enabled']) ? '1' : '0');
             $base = trim((string)($_POST['base'] ?? ''));
             ark_save_setting('arbakti_base', $base !== '' ? rtrim($base, '/') : ARB_DEFAULT_BASE);
-            ark_save_setting('arbakti_expiry_hours', (string)max(1, min(720, (int)($_POST['expiry'] ?? 24))));
             ark_save_setting('arbakti_timeout', (string)max(5, min(60, (int)($_POST['timeout'] ?? 25))));
             ark_save_setting('arbakti_idgame', isset($_POST['idgame']) ? '1' : '0');
             foreach (['arbakti_api_key' => 'api', 'arbakti_secret' => 'secret'] as $key => $field) {
@@ -82,35 +81,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!empty($_POST['clear_api'])) ark_save_setting('arbakti_api_key', '');
             if (!empty($_POST['clear_secret'])) ark_save_setting('arbakti_secret', '');
 
-            // Payment Gateway mandiri milik admin.
-            ark_save_setting('pg_enabled', isset($_POST['pg_enabled']) ? '1' : '0');
-            $prov = strtolower(trim((string)($_POST['pg_provider'] ?? 'generic')));
-            ark_save_setting('pg_provider', in_array($prov, ['generic', 'shopee'], true) ? $prov : 'generic');
-            $pgAuth = (string)($_POST['pg_auth_mode'] ?? 'bearer');
-            ark_save_setting('pg_auth_mode', in_array($pgAuth, ['bearer', 'x-api-key', 'none'], true) ? $pgAuth : 'bearer');
-            ark_save_setting('pg_sign_mode', (string)($_POST['pg_sign_mode'] ?? 'hmac') === 'none' ? 'none' : 'hmac');
-            $pgChannel = strtoupper(trim((string)($_POST['pg_channel'] ?? 'QRIS')));
-            ark_save_setting('pg_channel', in_array($pgChannel, ['QRIS', 'VIRTUAL_ACCOUNT', 'EWALLET', 'RETAIL_OUTLET'], true) ? $pgChannel : 'QRIS');
-            ark_save_setting('pg_expiry_hours', (string)max(1, min(720, (int)($_POST['pg_expiry'] ?? 24))));
-            ark_save_setting('pg_timeout', (string)max(5, min(60, (int)($_POST['pg_timeout'] ?? 25))));
-            $pgFields = [
-                'pg_base' => 'base',
-                'pg_create_path' => 'path',
-                'pg_status_path' => 'path',
-                'pg_partner_id' => 'plain',
-                'pg_api_key' => 'plain',
-                'pg_secret' => 'plain',
-                'pg_webhook_secret' => 'plain',
-            ];
-            foreach ($pgFields as $field => $kind) {
-                $value = trim((string)($_POST[$field] ?? ''));
-                if ($value === '') continue;
-                if ($kind === 'base') $value = rtrim($value, '/');
-                if ($kind === 'path') $value = '/' . trim($value, '/');
-                ark_save_setting($field, $value);
-            }
+            // QRIS ShopeePay Merchant (satu-satunya PG).
+            $shopeeKey = trim((string)($_POST['shopee_pg_key'] ?? ''));
+            if ($shopeeKey !== '') ark_save_setting('shopee_pg_key', $shopeeKey);
+            $shopeeBase = trim((string)($_POST['shopee_pg_base'] ?? ''));
+            if ($shopeeBase !== '') ark_save_setting('shopee_pg_base', rtrim($shopeeBase, '/'));
+            if (!empty($_POST['clear_shopee'])) ark_save_setting('shopee_pg_key', '');
             arb_cfg(true);
-            arb_pg_cfg(true);
             $flash[] = ['ok', 'Pengaturan API dan Payment Gateway disimpan.'];
         }
 
@@ -174,16 +151,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $flash[] = ['err', 'Kunci produk gagal: ' . $who['error']];
             }
 
-            $pg = arb_pg_cfg(true);
-            $kurang = [];
-            if (!$pg['enabled']) $kurang[] = 'sakelar belum aktif';
-            if ($pg['base'] === '') $kurang[] = 'base URL';
-            if ($pg['api_key'] === '' && $pg['partner'] === '') $kurang[] = 'API key / Partner ID';
-            if ($pg['webhook_secret'] === '' && $pg['secret'] === '') $kurang[] = 'webhook secret';
-            if (empty($kurang)) {
-                $flash[] = ['ok', 'Payment Gateway mandiri siap: ' . $pg['base'] . $pg['create_path']];
+            $skey = function_exists('shopee_key') ? shopee_key() : '';
+            if ($skey !== '') {
+                $flash[] = ['ok', 'API Key ShopeePay Merchant tersimpan (' . strlen($skey) . ' karakter).'];
             } else {
-                $flash[] = ['err', 'Payment Gateway mandiri belum lengkap: ' . implode(', ', $kurang) . '.'];
+                $flash[] = ['err', 'API Key ShopeePay Merchant belum diisi.'];
             }
         }
 
@@ -206,27 +178,12 @@ $allowedTabs = ['katalog', 'webhook', 'api'];
 if (!in_array($tab, $allowedTabs, true)) $tab = 'katalog';
 
 $cfg = arb_cfg(true);
-$pg = arb_pg_cfg(true);
-$pgCallback = arb_pg_callback_url();
+$shopeeKeyVal = function_exists('shopee_key') ? shopee_key() : '';
+$shopeeCallback = function_exists('shopee_callback_url') ? shopee_callback_url() : '';
+$shopeeBaseVal = trim((string)ark_setting('shopee_pg_base', 'https://arbakti.id'));
 // Sesi admin sudah selesai membaca data, kunci dilepas supaya AJAX tidak antre.
 if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 $pricing = ark_arbakti_pricing();
-
-if (!function_exists('a2_balance_cache')) {
-    /** Saldo terakhir disimpan di settings agar halaman terbuka instan. */
-    function a2_balance_cache() {
-        $raw = (string)ark_setting('arbakti_balance_cache', '');
-        $d = $raw !== '' ? json_decode($raw, true) : null;
-        $d = is_array($d) ? $d : [];
-        return [
-            'ok' => !empty($d),
-            'available' => (int)($d['available'] ?? 0),
-            'on_hold' => (int)($d['on_hold'] ?? 0),
-            'pending' => (int)($d['pending'] ?? 0),
-            'at' => (string)($d['at'] ?? ''),
-        ];
-    }
-}
 
 if (!function_exists('a2_items_html')) {
     function a2_items_html(array $items, $csrf) {
@@ -315,7 +272,6 @@ if (!function_exists('a2_catalog_query')) {
     }
 }
 
-$bal = a2_balance_cache();
 
 // ------------------------------------------------------------
 // AJAX: saldo live dan daftar item katalog
@@ -324,21 +280,6 @@ $ajax = (string)($_GET['ajax'] ?? '');
 if ($ajax !== '') {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
-    if ($ajax === 'balance') {
-        $live = arb_balance();
-        if (!empty($live['ok'])) {
-            ark_save_setting('arbakti_balance_cache', json_encode([
-                'available' => (int)$live['available'],
-                'on_hold' => (int)$live['on_hold'],
-                'pending' => (int)$live['pending'],
-                'at' => date('Y-m-d H:i:s'),
-            ], JSON_UNESCAPED_SLASHES));
-            echo json_encode(['ok' => true, 'available' => (int)$live['available'], 'on_hold' => (int)$live['on_hold'], 'pending' => (int)$live['pending'], 'at' => date('Y-m-d H:i:s')]);
-        } else {
-            echo json_encode(['ok' => false, 'error' => $live['error'] ?: 'Gagal membaca saldo.']);
-        }
-        exit;
-    }
     if ($ajax === 'items') {
         $source = (string)($_GET['source'] ?? 'all');
         $brand = trim((string)($_GET['brand'] ?? ''));
@@ -360,9 +301,19 @@ if ($ajax !== '') {
 }
 
 // KPI ringan
-$unpaid = 0;
-$q = mysqli_query($conn, "SELECT COALESCE(SUM(amount_gross),0) s FROM arbakti_payments WHERE status='PENDING'");
-if ($q) $unpaid = (float)(mysqli_fetch_assoc($q)['s'] ?? 0);
+$qrisPendingCount = 0;
+$qrisPendingSum = 0;
+$qrisPaidCount = 0;
+$qrisPaidSum = 0;
+try {
+    $q = mysqli_query($conn, "SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM shopee_invoices WHERE status='pending'");
+    if ($q) { $r = mysqli_fetch_assoc($q); $qrisPendingCount = (int)$r['c']; $qrisPendingSum = (int)$r['s']; }
+    $q = mysqli_query($conn, "SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM shopee_invoices WHERE status='paid' AND DATE(paid_at)=CURDATE()");
+    if ($q) { $r = mysqli_fetch_assoc($q); $qrisPaidCount = (int)$r['c']; $qrisPaidSum = (int)$r['s']; }
+} catch (Throwable $e) {
+    error_log('admin_arbakti qris stats: ' . $e->getMessage());
+}
+
 $tabLazy = $tab;
 
 // Katalog lapis 3 hanya dimuat saat tab katalog dibuka.
@@ -409,9 +360,9 @@ if ($tabLazy === 'webhook') {
     if ($q) while ($r = mysqli_fetch_assoc($q)) $events[] = $r;
 
     $billWhere = ["1=1"];
-    if ($billStatus !== 'all') $billWhere[] = "status='" . a2_esc(strtoupper($billStatus)) . "'";
-    if ($billQ !== '') $billWhere[] = "(reference_id LIKE '%" . a2_esc($billQ) . "%' OR trx_local LIKE '%" . a2_esc($billQ) . "%')";
-    $q = mysqli_query($conn, "SELECT * FROM arbakti_payments WHERE " . implode(' AND ', $billWhere) . " ORDER BY id DESC LIMIT 20");
+    if ($billStatus !== 'all') $billWhere[] = "status='" . a2_esc(strtolower($billStatus)) . "'";
+    if ($billQ !== '') $billWhere[] = "(transaction_id LIKE '%" . a2_esc($billQ) . "%' OR trx_local LIKE '%" . a2_esc($billQ) . "%')";
+    $q = mysqli_query($conn, "SELECT * FROM shopee_invoices WHERE " . implode(' AND ', $billWhere) . " ORDER BY id DESC LIMIT 20");
     if ($q) while ($r = mysqli_fetch_assoc($q)) $bills[] = $r;
 }
 
@@ -483,19 +434,18 @@ $tabLabels = [
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <div class="card p-4">
-            <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">Saldo Arbakti (cache)</p>
-            <h2 class="text-xl font-extrabold mt-1" id="balanceValue"><?= a2_money($bal['available']) ?></h2>
-            <button type="button" id="refreshBalance" class="text-[10.5px] font-bold text-[#5EEAD4] hover:underline mt-1.5"><i class="fa-solid fa-rotate text-[9px]"></i> Muat Ulang Saldo</button>
-            <p class="text-[10px] text-[#6E707A]" id="balanceAt"><?= $bal['at'] !== '' ? 'Cache ' . htmlspecialchars($bal['at']) : 'Belum ada cache saldo' ?></p>
+            <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">QRIS Menunggu Dibayar</p>
+            <h2 class="text-xl font-extrabold mt-1"><?= a2_money($qrisPendingSum) ?></h2>
+            <p class="text-[10.5px] text-[#9A9AA4] mt-1"><?= (int)$qrisPendingCount ?> tagihan pending</p>
         </div>
         <div class="card p-4">
-            <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">Tagihan Belum Dibayar</p>
-            <h2 class="text-xl font-extrabold mt-1"><?= a2_money($unpaid) ?></h2>
-            <p class="text-[10.5px] text-[#9A9AA4] mt-1">Status PENDING</p>
+            <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">QRIS Lunas Hari Ini</p>
+            <h2 class="text-xl font-extrabold mt-1"><?= a2_money($qrisPaidSum) ?></h2>
+            <p class="text-[10.5px] text-[#9A9AA4] mt-1"><?= (int)$qrisPaidCount ?> tagihan paid</p>
         </div>
     </div>
 
-<div class="card px-4 py-3 mb-4 flex flex-wrap gap-2">
+    <div class="card px-4 py-3 mb-4 flex flex-wrap gap-2">
         <?php foreach ($tabLabels as $key => $label): ?>
         <a href="?tab=<?= $key ?>" class="tab-btn" role="tab" aria-selected="<?= $tab === $key ? 'true' : 'false' ?>"><?= htmlspecialchars($label) ?></a>
         <?php endforeach; ?>
@@ -640,24 +590,25 @@ $tabLabels = [
                 <input type="hidden" name="tab" value="webhook">
                 <select name="bill_status" class="field">
                     <option value="all">Semua status</option>
-                    <option value="PAID"<?= $billStatus === 'PAID' ? ' selected' : '' ?>>PAID</option>
-                    <option value="PENDING"<?= $billStatus === 'PENDING' ? ' selected' : '' ?>>PENDING</option>
-                    <option value="EXPIRED"<?= $billStatus === 'EXPIRED' ? ' selected' : '' ?>>EXPIRED</option>
+                    <option value="paid"<?= $billStatus === 'paid' ? ' selected' : '' ?>>paid</option>
+                    <option value="pending"<?= $billStatus === 'pending' ? ' selected' : '' ?>>pending</option>
+                    <option value="expired"<?= $billStatus === 'expired' ? ' selected' : '' ?>>expired</option>
+                    <option value="cancelled"<?= $billStatus === 'cancelled' ? ' selected' : '' ?>>cancelled</option>
                 </select>
                 <input class="field" name="bill_q" value="<?= htmlspecialchars($billQ) ?>" placeholder="Cari invoice">
                 <button class="btn btn-ghost">Filter</button>
             </form>
             <div class="overflow-x-auto mt-3">
                 <table class="tbl">
-                    <thead><tr><th>Referensi</th><th>Invoice Lokal</th><th>Channel</th><th>Nominal</th><th>Status</th><th>Dibuat</th></tr></thead>
+                    <thead><tr><th>Transaction ID</th><th>Invoice Lokal</th><th>Metode</th><th>Nominal</th><th>Status</th><th>Dibuat</th></tr></thead>
                     <tbody>
                     <?php foreach ($bills as $bl): ?>
                     <tr>
-                        <td class="font-bold"><?= htmlspecialchars((string)$bl['reference_id']) ?></td>
+                        <td class="font-bold mono text-[11px]"><?= htmlspecialchars((string)$bl['transaction_id']) ?></td>
                         <td><?= htmlspecialchars((string)$bl['trx_local']) ?></td>
-                        <td><?= htmlspecialchars((string)$bl['channel']) ?></td>
-                        <td><?= a2_money($bl['amount_gross'] ?? 0) ?></td>
-                        <td><span class="pill <?= strtoupper((string)$bl['status']) === 'PAID' ? 'pill-ok' : (strtoupper((string)$bl['status']) === 'PENDING' ? 'pill-warn' : 'pill-bad') ?>"><?= htmlspecialchars((string)$bl['status']) ?></span></td>
+                        <td>QRIS ShopeePay</td>
+                        <td><?= a2_money($bl['amount'] ?? 0) ?></td>
+                        <td><span class="pill <?= (string)$bl['status'] === 'paid' ? 'pill-ok' : ((string)$bl['status'] === 'pending' ? 'pill-warn' : 'pill-bad') ?>"><?= htmlspecialchars((string)$bl['status']) ?></span></td>
                         <td><?= htmlspecialchars((string)$bl['created_at']) ?></td>
                     </tr>
                     <?php endforeach; ?>
@@ -676,22 +627,22 @@ $tabLabels = [
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <section class="card p-4 md:p-5">
                 <h2 class="text-sm font-extrabold">Integrasi Arbakti</h2>
-                <p class="text-[11px] text-[#9A9AA4] mt-1">Kunci produk &amp; order dipakai saat pesanan dikirim ke Arbakti. Saldo modal Arbakti yang terpakai, bukan saldo PG.</p>
+                <p class="text-[11px] text-[#9A9AA4] mt-1">Kunci produk &amp; order dipakai saat pesanan Top Up dan Sosmed dikirim ke Arbakti. Saldo modal Arbakti yang terpakai.</p>
                 <label class="flex items-center justify-between gap-3 bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2 mt-3">
                     <span class="text-[12px] font-bold">Aktifkan Integrasi Arbakti</span>
                     <span class="switch"><input type="checkbox" name="enabled" <?= $cfg['enabled'] ? 'checked' : '' ?>><span></span></span>
                 </label>
                 <div class="mt-3"><label class="text-[10px] font-bold text-[#9A9AA4]">Base URL API</label><input class="field mt-1" name="base" value="<?= htmlspecialchars($cfg['base']) ?>"></div>
                 <?php foreach ([
-                    'api' => ['API Key Produk & Order', $cfg['api_key']],
-                    'secret' => ['Webhook Secret Arbakti', $cfg['secret']],
+                    'api' => ['API Key Produk &amp; Order', $cfg['api_key']],
+                    'secret' => ['Webhook Secret Status Pesanan', $cfg['secret']],
                 ] as $field => $info): ?>
                 <div class="mt-3">
-                    <label class="text-[10px] font-bold text-[#9A9AA4]"><?= htmlspecialchars($info[0]) ?></label>
+                    <label class="text-[10px] font-bold text-[#9A9AA4]"><?= $info[0] ?></label>
                     <div class="flex gap-2 mt-1">
                         <input class="field cred-input" type="password" name="<?= $field ?>" data-field="<?= $field ?>"
                                value="<?= htmlspecialchars($info[1]) ?>" placeholder="Belum diisi" autocomplete="new-password">
-                        <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="<?= $field ?>" aria-label="Tampilkan <?= htmlspecialchars($info[0]) ?>">
+                        <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="<?= $field ?>" aria-label="Tampilkan <?= strip_tags($info[0]) ?>">
                             <i class="fa-solid fa-eye text-[11px]"></i>
                         </button>
                     </div>
@@ -699,7 +650,6 @@ $tabLabels = [
                 <?php endforeach; ?>
                 <div class="grid grid-cols-2 gap-2 mt-3">
                     <div><label class="text-[10px] font-bold text-[#9A9AA4]">Timeout API (detik)</label><input class="field mt-1" type="number" name="timeout" value="<?= (int)$cfg['timeout'] ?>"></div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Kedaluwarsa tagihan (jam)</label><input class="field mt-1" type="number" name="expiry" value="<?= (int)$cfg['expiry'] ?>"></div>
                     <label class="col-span-2 flex items-center justify-between gap-2 bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2">
                         <span class="text-[11px] font-bold">Wajib Cek ID Game</span>
                         <span class="switch"><input type="checkbox" name="idgame" <?= ark_setting('arbakti_idgame', '0') === '1' ? 'checked' : '' ?>><span></span></span>
@@ -708,75 +658,35 @@ $tabLabels = [
             </section>
 
             <section class="card p-4 md:p-5">
-                <h2 class="text-sm font-extrabold">Payment Gateway Mandiri</h2>
-                <p class="text-[11px] text-[#9A9AA4] mt-1">Kredensial PG milik admin sendiri (QRIS gateway, Shopee, atau agregator lain). Tagihan checkout memakai kredensial ini.</p>
-                <label class="flex items-center justify-between gap-3 bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2 mt-3">
-                    <span class="text-[12px] font-bold">Pakai Payment Gateway Mandiri</span>
-                    <span class="switch"><input type="checkbox" name="pg_enabled" <?= $pg['enabled'] ? 'checked' : '' ?>><span></span></span>
-                </label>
-                <div class="grid grid-cols-2 gap-2 mt-3">
-                    <div class="col-span-2"><label class="text-[10px] font-bold text-[#9A9AA4]">Base URL PG</label>
-                        <input class="field mt-1" name="pg_base" value="<?= htmlspecialchars($pg['base']) ?>" placeholder="https://api.pg-anda.com">
-                    </div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Partner / Merchant ID</label>
-                        <input class="field mt-1" name="pg_partner_id" value="<?= htmlspecialchars($pg['partner']) ?>" placeholder="opsional">
-                    </div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Nama PG</label>
-                        <select class="field mt-1" name="pg_provider">
-                            <option value="generic"<?= $pg['provider'] === 'generic' ? ' selected' : '' ?>>Generik (JSON API)</option>
-                            <option value="shopee"<?= $pg['provider'] === 'shopee' ? ' selected' : '' ?>>Shopee / QRIS gateway</option>
-                        </select>
-                    </div>
-                </div>
-                <?php foreach ([
-                    'pg_api_key' => ['API Key', $pg['api_key']],
-                    'pg_secret' => ['Secret Key (penanda tangan request)', $pg['secret']],
-                    'pg_webhook_secret' => ['Webhook Secret (verifikasi callback)', $pg['webhook_secret']],
-                ] as $field => $info): ?>
+                <h2 class="text-sm font-extrabold">QRIS ShopeePay Merchant</h2>
+                <p class="text-[11px] text-[#9A9AA4] mt-1">Satu-satunya jalur pembayaran. Semua invoice memakai QRIS ini, tanpa pilihan channel.</p>
                 <div class="mt-3">
-                    <label class="text-[10px] font-bold text-[#9A9AA4]"><?= htmlspecialchars($info[0]) ?></label>
+                    <label class="text-[10px] font-bold text-[#9A9AA4]">API Key PG ShopeePay Merchant</label>
                     <div class="flex gap-2 mt-1">
-                        <input class="field cred-input" type="password" name="<?= $field ?>" data-field="<?= $field ?>"
-                               value="<?= htmlspecialchars($info[1]) ?>" placeholder="Belum diisi" autocomplete="new-password">
-                        <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="<?= $field ?>" aria-label="Tampilkan <?= htmlspecialchars($info[0]) ?>">
+                        <input class="field cred-input" type="password" name="shopee_pg_key" data-field="shopee_pg_key"
+                               value="<?= htmlspecialchars($shopeeKeyVal) ?>" placeholder="ARB-..." autocomplete="new-password">
+                        <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="shopee_pg_key" aria-label="Tampilkan API Key ShopeePay">
                             <i class="fa-solid fa-eye text-[11px]"></i>
                         </button>
                     </div>
+                    <label class="flex items-center gap-2 mt-2 text-[10.5px] text-[#9A9AA4]"><input type="checkbox" name="clear_shopee" value="1"> Kosongkan key tersimpan</label>
                 </div>
-                <?php endforeach; ?>
-                <div class="grid grid-cols-2 gap-2 mt-3">
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Path buat tagihan</label><input class="field mt-1" name="pg_create_path" value="<?= htmlspecialchars($pg['create_path']) ?>"></div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Path cek status</label><input class="field mt-1" name="pg_status_path" value="<?= htmlspecialchars($pg['status_path']) ?>"></div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Mode auth</label>
-                        <select class="field mt-1" name="pg_auth_mode">
-                            <option value="bearer"<?= $pg['auth'] === 'bearer' ? ' selected' : '' ?>>Authorization: Bearer</option>
-                            <option value="x-api-key"<?= $pg['auth'] === 'x-api-key' ? ' selected' : '' ?>>X-Api-Key</option>
-                            <option value="none"<?= $pg['auth'] === 'none' ? ' selected' : '' ?>>Tanpa header kunci</option>
-                        </select>
-                    </div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Tanda tangan request</label>
-                        <select class="field mt-1" name="pg_sign_mode">
-                            <option value="hmac"<?= $pg['sign'] === 'hmac' ? ' selected' : '' ?>>HMAC SHA256 (X-Signature)</option>
-                            <option value="none"<?= $pg['sign'] === 'none' ? ' selected' : '' ?>>Tanpa tanda tangan</option>
-                        </select>
-                    </div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Channel</label>
-                        <select class="field mt-1" name="pg_channel">
-                            <?php foreach (['QRIS' => 'QRIS', 'VIRTUAL_ACCOUNT' => 'Virtual Account', 'EWALLET' => 'E-Wallet', 'RETAIL_OUTLET' => 'Gerai retail'] as $k => $v): ?>
-                            <option value="<?= $k ?>"<?= $pg['channel'] === $k ? ' selected' : '' ?>><?= $v ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Timeout PG (detik)</label><input class="field mt-1" type="number" name="pg_timeout" value="<?= (int)$pg['timeout'] ?>"></div>
-                    <div><label class="text-[10px] font-bold text-[#9A9AA4]">Kedaluwarsa PG (jam)</label><input class="field mt-1" type="number" name="pg_expiry" value="<?= (int)$pg['expiry'] ?>"></div>
+                <div class="mt-3"><label class="text-[10px] font-bold text-[#9A9AA4]">Base URL PG</label>
+                    <input class="field mt-1" name="shopee_pg_base" value="<?= htmlspecialchars($shopeeBaseVal) ?>" placeholder="https://arbakti.id">
                 </div>
                 <div class="mt-3">
                     <label class="text-[10px] font-bold text-[#9A9AA4]">URL Webhook Callback</label>
                     <div class="flex gap-2 mt-1">
-                        <input class="field" value="<?= htmlspecialchars($pgCallback) ?>" readonly id="pgWhUrl">
+                        <input class="field" value="<?= htmlspecialchars($shopeeCallback) ?>" readonly id="pgWhUrl">
                         <button type="button" class="btn btn-ghost" onclick="copyFrom('pgWhUrl', this)">Salin</button>
                     </div>
-                    <p class="text-[10.5px] text-[#6E707A] mt-1.5 leading-relaxed">Daftarkan URL ini di dashboard PG. Callback dikirim ke endpoint yang memverifikasi X-Signature memakai webhook secret lalu menjalankan pesanan otomatis.</p>
+                    <p class="text-[10.5px] text-[#6E707A] mt-1.5 leading-relaxed">Daftarkan URL ini di dashboard Arbakti. Callback memakai tanda tangan md5(transactionId + status + apikey).</p>
+                </div>
+                <div class="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                    <div class="bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2"><b class="block text-[10px] text-[#9A9AA4] uppercase">Create</b>POST /api/v1/payment/shopee/create</div>
+                    <div class="bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2"><b class="block text-[10px] text-[#9A9AA4] uppercase">Status</b>POST /api/v1/payment/shopee/status</div>
+                    <div class="bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2"><b class="block text-[10px] text-[#9A9AA4] uppercase">Cancel</b>POST /api/v1/payment/shopee/cancel</div>
+                    <div class="bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2"><b class="block text-[10px] text-[#9A9AA4] uppercase">Event</b>shopee.success / expired / cancelled</div>
                 </div>
             </section>
         </div>
@@ -784,12 +694,12 @@ $tabLabels = [
         <section class="card p-4 md:p-5">
             <h2 class="text-sm font-extrabold">Status Integrasi</h2>
             <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
-                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Kunci produk &amp; order</span><span class="pill <?= $cfg['api_key'] !== '' ? 'pill-ok' : 'pill-bad' ?>"><?= $cfg['api_key'] !== '' ? 'Terpasang' : 'Kosong' ?></span></div>
-                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Payment Gateway mandiri</span><span class="pill <?= arb_own_pg_ready() ? 'pill-ok' : 'pill-warn' ?>"><?= arb_own_pg_ready() ? 'Aktif' : 'Belum siap' ?></span></div>
-                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Webhook secret Arbakti</span><span class="pill <?= $cfg['secret'] !== '' ? 'pill-ok' : 'pill-warn' ?>"><?= $cfg['secret'] !== '' ? 'Terpasang' : 'Belum' ?></span></div>
-                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Webhook secret PG</span><span class="pill <?= ($pg['webhook_secret'] !== '' || $pg['secret'] !== '') ? 'pill-ok' : 'pill-warn' ?>"><?= ($pg['webhook_secret'] !== '' || $pg['secret'] !== '') ? 'Terpasang' : 'Belum' ?></span></div>
+                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Kunci produk &amp; order Arbakti</span><span class="pill <?= $cfg['api_key'] !== '' ? 'pill-ok' : 'pill-bad' ?>"><?= $cfg['api_key'] !== '' ? 'Terpasang' : 'Kosong' ?></span></div>
+                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">API Key ShopeePay</span><span class="pill <?= $shopeeKeyVal !== '' ? 'pill-ok' : 'pill-bad' ?>"><?= $shopeeKeyVal !== '' ? 'Terpasang' : 'Kosong' ?></span></div>
+                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Webhook secret status pesanan</span><span class="pill <?= $cfg['secret'] !== '' ? 'pill-ok' : 'pill-warn' ?>"><?= $cfg['secret'] !== '' ? 'Terpasang' : 'Belum' ?></span></div>
+                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Metode pembayaran</span><span class="pill pill-ok">QRIS ShopeePay</span></div>
                 <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Cek ID wajib</span><span class="pill <?= ark_setting('arbakti_idgame', '0') === '1' ? 'pill-ok' : 'pill-warn' ?>"><?= ark_setting('arbakti_idgame', '0') === '1' ? 'Aktif' : 'Nonaktif' ?></span></div>
-                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Sumber tagihan aktif</span><span class="pill <?= arb_own_pg_ready() ? 'pill-ok' : 'pill-warn' ?>"><?= arb_own_pg_ready() ? 'PG mandiri' : 'PG internal Arbakti' ?></span></div>
+                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Base URL PG</span><span class="text-[11px] mono"><?= htmlspecialchars($shopeeBaseVal) ?></span></div>
             </div>
             <p class="text-[11px] text-[#9A9AA4] mt-4 leading-relaxed">Kunci disimpan di tabel settings dan hanya ditampilkan tersamarkan. Kosongkan isian kalau tidak ingin mengubah nilai lama.</p>
             <div class="flex flex-wrap gap-2 mt-4">
@@ -870,26 +780,6 @@ function copyFrom(id, btn) {
     if (q) q.addEventListener('input', function () {
         clearTimeout(timer);
         timer = setTimeout(function () { load(1); }, 300);
-    });
-
-    // ---------- Saldo: cache + muat ulang via AJAX ----------
-    function refreshBalance(btn) {
-        if (btn) btn.disabled = true;
-        fetch('admin_arbakti.php?ajax=balance', { headers: { 'X-Requested-With': 'fetch' } })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                var val = document.getElementById('balanceValue');
-                var at = document.getElementById('balanceAt');
-                if (!j || !j.ok) return;
-                if (val) val.textContent = 'Rp ' + Number(j.available).toLocaleString('id-ID');
-                if (at) at.textContent = 'Cache ' + j.at;
-            })
-            .finally(function () { if (btn) btn.disabled = false; });
-    }
-    var rb = document.getElementById('refreshBalance');
-    if (rb) rb.addEventListener('click', function () { refreshBalance(rb); });
-    document.querySelectorAll('[data-refresh-balance]').forEach(function (b) {
-        b.addEventListener('click', function () { refreshBalance(b); });
     });
 
     // ---------- Kredensial: tombol intip ----------
