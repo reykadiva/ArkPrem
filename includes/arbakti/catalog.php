@@ -86,6 +86,12 @@ if (!function_exists('arb_sync_products')) {
             if ($source === 'topup') {
                 $r = arb_get('/api/v1/products');
                 $list = $r['ok'] ? arb_rows_from($r['data'], ['data', 'products', 'items', 'result']) : [];
+                if (!$list) {
+                    // Sebagian instalasi Arbakti memakai endpoint topup khusus.
+                    $rTopup = arb_get('/api/v1/topup/products');
+                    $listTopup = $rTopup['ok'] ? arb_rows_from($rTopup['data'], ['data', 'products', 'items', 'result']) : [];
+                    if ($listTopup) { $r = $rTopup; $list = $listTopup; }
+                }
                 if ($list) {
                     foreach ($list as $p) {
                         if (!is_array($p)) continue;
@@ -93,7 +99,7 @@ if (!function_exists('arb_sync_products')) {
                             'ext_id' => (string)($p['sku'] ?? $p['id'] ?? ''),
                             'variant' => '',
                             'name' => (string)($p['product_name'] ?? $p['name'] ?? ''),
-                            'category' => (string)($p['category'] ?? ''),
+                            'category' => (string)($p['category'] ?? ($p['sub_category'] ?? ($p['type'] ?? ($p['product_type'] ?? '')))),
                             'brand' => (string)($p['brand'] ?? ''),
                             'image' => '',
                             'price' => (float)($p['price'] ?? $p['price_seller'] ?? 0),

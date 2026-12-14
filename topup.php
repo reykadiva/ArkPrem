@@ -12,6 +12,8 @@ require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
 require_once __DIR__ . '/includes/manual_products.php';
+require_once __DIR__ . '/includes/arbakti/groups.php';
+require_once __DIR__ . '/includes/topup_panel.php';
 
 arb_migrate();
 
@@ -138,14 +140,24 @@ if (!$detail && $brand === '' && $ready) {
     foreach ($rows_by_brand as $gb => $rows) {
         $rows = arb_sell_rows($rows);
         if (empty($rows)) continue;
-        $game_regions = arb_region_list($rows, $price_col);
+        $grouped = arb_group_items($rows, $price_col);
+        $game_regions = [];
+        foreach ($grouped['regions'] as $r) {
+            $game_regions[(string)$r['key']] = ['code' => $r['key'], 'label' => $r['label'], 'count' => 0, 'min' => 0.0];
+        }
         $min = 0.0;
-        foreach ($rows as $r) {
-            $pr = arb_row_price($r, $price_col);
+        foreach ($grouped['items'] as $it) {
+            $pr = (float)$it['price'];
             if ($pr > 0 && ($min <= 0 || $pr < $min)) $min = $pr;
+            $rk = (string)$it['region'];
+            if ($rk !== '' && isset($game_regions[$rk])) {
+                $game_regions[$rk]['count']++;
+                if ($pr > 0 && ($game_regions[$rk]['min'] <= 0 || $pr < $game_regions[$rk]['min'])) $game_regions[$rk]['min'] = $pr;
+            }
         }
         $picker = null;
-        if (count($game_regions) > 1) {            $list = [];
+        if (count($game_regions) > 1) {
+            $list = [];
             foreach ($game_regions as $code => $info) {
                 $list[] = [
                     'code'  => $code,
@@ -160,12 +172,12 @@ if (!$detail && $brand === '' && $ready) {
         }
         $games[] = [
             'brand'   => $gb,
-            'jumlah'  => count($rows),
+            'jumlah'  => count($grouped['items']),
             'min'     => $min,
             'regions' => $game_regions,
             'picker'  => $picker,
         ];
-        $product_count += count($rows);
+        $product_count += count($grouped['items']);
     }
 }
 
@@ -790,139 +802,16 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 
 <?php elseif ($brand !== ''): ?>
     <?php
-        $brandBack = 'topup.php?brand=' . urlencode($brand)
-            . (count($regions) > 1 && $region_active !== '' ? '&region=' . urlencode($region_active) : '');
-        // Angka di hero mengikuti region yang sedang aktif, bukan total semua region.
-        $hero_count = (int)$brand_all_count;
-        $hero_min = (float)$brand_min;
-        if ($region_active !== '' && isset($regions[$region_active])) {
-            $hero_count = (int)($regions[$region_active]['count'] ?? $hero_count);
-            $activeMin = (float)($regions[$region_active]['min'] ?? 0);
-            if ($activeMin > 0) $hero_min = $activeMin;
-        }
+        $tuGroups = arb_group_items($brand_rows, $price_col);
     ?>
     <nav class="crumb" aria-label="Breadcrumb">
         <a href="index.php">Layanan</a><em>/</em>
         <a href="topup.php">Top Up Game</a><em>/</em>
-        <span><?= htmlspecialchars($brand) ?><?= $region_active !== '' ? ' Â· ' . htmlspecialchars($region_label_active) : '' ?></span>
+        <span><?= htmlspecialchars($brand) ?></span>
     </nav>
 
-    <section class="brand-hero" aria-labelledby="brandHeroTitle">
-        <?php if ($cover !== ''): ?>
-        <div class="brand-hero-ambient" style="background-image:url('<?= htmlspecialchars($cover) ?>')" aria-hidden="true"></div>
-        <?php endif; ?>
-        <div class="brand-hero-in">
-            <?php if ($cover !== ''): ?>
-            <div class="brand-hero-poster" data-no-media>
-                <img src="<?= htmlspecialchars($cover) ?>" alt="Poster <?= htmlspecialchars($brand) ?>" width="110" height="145" fetchpriority="high" decoding="async">
-            </div>
-            <?php endif; ?>
-            <div class="brand-hero-copy">
-                <p class="eyebrow">Top up game</p>
-                <h1 id="brandHeroTitle">Top Up <?= htmlspecialchars($brand) ?></h1>
-                <p class="lead"><b><?= $hero_count ?></b> paket Â· mulai Rp <?= number_format($hero_min, 0, ',', '.') ?><?= $region_active !== '' ? ' Â· ' . htmlspecialchars(arb_region_label($region_active)) : '' ?>. Isi ID akun, bayar QRIS, pesanan diproses otomatis.</p>
-                <div class="svc-hero-actions">
-                    <a href="#paket" class="btn btn-primary btn-sm">Lihat paket</a>
-                    <a href="topup.php" class="btn btn-ghost btn-sm">Ganti game</a>
-                </div>
-            </div>
-        </div>
-    </section>
+    <?php ark_topup_panel($brand, $tuGroups, 'topup.php'); ?>
 
-    <section id="paket" aria-labelledby="paketTitle">
-        <?php if (count($regions) > 1): ?>
-        <div class="region-pills" id="regionPills" role="tablist" aria-label="Pilih region paket">
-            <?php foreach ($regions as $rcode => $rinfo): ?>
-            <button type="button" class="region-pill<?= $rcode === $region_active ? ' is-active' : '' ?>"
-                    role="tab" aria-selected="<?= $rcode === $region_active ? 'true' : 'false' ?>"
-                    data-region="<?= htmlspecialchars((string)$rcode) ?>">
-                <img class="region-pill-flag" src="<?= htmlspecialchars(arb_region_flag((string)$rcode)) ?>" alt="" width="18" height="18" loading="eager" decoding="async">
-                <?= htmlspecialchars(arb_region_label((string)$rcode)) ?>
-                <span class="region-pill-count"><?= (int)($rinfo['count'] ?? 0) ?></span>
-            </button>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-        <div class="toolbar">
-            <label class="search">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-                <input id="q" type="search" placeholder="Cari paket, misal 86 diamond" aria-label="Cari paket" autocomplete="off">
-            </label>
-            <p class="count" id="count" aria-live="polite"><?= ($region_active !== '' && isset($regions[$region_active]) ? (int)$regions[$region_active]['count'] : (int)$brand_total) ?> paket</p>
-        </div>
-
-        <?php if ($brand_total === 0): ?>
-        <p class="empty">Belum ada paket untuk region ini.</p>
-        <a href="<?= htmlspecialchars($brandBack) ?>" class="btn btn-ghost" style="margin-top:14px">Lihat game ini</a>
-        <?php else: ?>
-        <h2 id="paketTitle" class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Daftar paket</h2>
-        <div class="grid-pack" id="packs">
-            <?php foreach ($brand_rows as $p): ?>
-            <?php
-                $pr = arb_row_price($p, $price_col);
-                $pRegion = arb_region_effective(arb_region_from_name((string)$p['name'], (string)$p['brand']), $regions);
-                $pNote = arb_note_text($p['note'], $p['name']);
-                $skuUrl = $brandBack . '&sku=' . urlencode((string)$p['ext_id']);
-            ?>
-            <article class="pack" data-name="<?= htmlspecialchars(mb_strtolower((string)$p['name'])) ?>" data-region="<?= htmlspecialchars($pRegion) ?>">
-                <div>
-                    <div class="pack-top">
-                        <h3 class="pack-name"><?= htmlspecialchars((string)$p['name']) ?></h3>
-                        <?php if ($pRegion !== 'UMUM'): ?>
-                        <span class="tag"><?= htmlspecialchars(arb_region_label($pRegion)) ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <?php if ($pNote !== ''): ?><p class="pack-note"><?= htmlspecialchars($pNote) ?></p><?php endif; ?>
-                </div>
-                <div class="pack-foot">
-                    <div class="price">Rp <?= number_format($pr, 0, ',', '.') ?><span><?= (int)$p['stock'] > 0 ? 'Stok ' . (int)$p['stock'] : 'Siap diproses' ?></span></div>
-                    <a href="<?= htmlspecialchars($skuUrl) ?>" class="btn btn-primary btn-sm" aria-label="Beli <?= htmlspecialchars((string)$p['name']) ?>">Beli</a>
-                </div>
-            </article>
-            <?php endforeach; ?>
-        </div>
-        <p class="empty" id="empty" hidden>Tidak ada paket yang cocok. Coba kata lain.</p>
-        <?php endif; ?>
-    </section>
-
-    <script>
-    (function () {
-        const input = document.getElementById('q');
-        const packs = Array.prototype.slice.call(document.querySelectorAll('#packs .pack'));
-        const count = document.getElementById('count');
-        const empty = document.getElementById('empty');
-        const pills = Array.prototype.slice.call(document.querySelectorAll('.region-pill'));
-        let activeRegion = pills.length ? (pills.find(p => p.classList.contains('is-active')) || pills[0]).getAttribute('data-region') : '';
-
-        function apply() {
-            const q = input ? input.value.trim().toLowerCase() : '';
-            let shown = 0;
-            packs.forEach(function (el) {
-                const inRegion = !activeRegion || el.getAttribute('data-region') === activeRegion;
-                const hit = !q || el.getAttribute('data-name').indexOf(q) !== -1;
-                const show = inRegion && hit;
-                el.hidden = !show;
-                if (show) shown++;
-            });
-            if (count) count.textContent = shown + ' paket' + (q ? ' cocok' : '');
-            if (empty) empty.hidden = shown !== 0;
-        }
-
-        pills.forEach(function (pill) {
-            pill.addEventListener('click', function () {
-                activeRegion = pill.getAttribute('data-region');
-                pills.forEach(function (p) {
-                    const on = p === pill;
-                    p.classList.toggle('is-active', on);
-                    p.setAttribute('aria-selected', on ? 'true' : 'false');
-                });
-                apply();
-            });
-        });
-        if (input) input.addEventListener('input', apply);
-        apply();
-    })();
-    </script>
 
 <?php else: ?>
     <nav class="crumb" aria-label="Breadcrumb"><a href="index.php">Layanan</a><em>/</em><span>Top Up Game</span></nav>
