@@ -1434,6 +1434,14 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             </div>
 
             <div class="bg-[#1E1E20] border border-[#323236] overflow-x-auto">
+                <div class="p-3 sm:p-4 border-b border-[#323236] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                    <div class="relative flex-1">
+                        <label for="productFilterInput" class="sr-only">Cari layanan atau ID produk</label>
+                        <input id="productFilterInput" type="search" placeholder="Cari nama layanan atau ID produk..." autocomplete="off"
+                               class="w-full bg-[#121212] border border-[#323236] px-3 py-2 text-xs font-bold text-white placeholder-[#71717A] focus:outline-none focus:border-[#0E9594]">
+                    </div>
+                    <span id="productFilterCount" class="text-[11px] font-bold text-[#A1A1AA] shrink-0"><?= count($api_products) ?> produk</span>
+                </div>
                 <table class="rtable w-full text-left font-bold min-w-[980px]">
                     <caption class="sr-only">Pengaturan harga reseller dan buyer tiap produk Premku</caption>
                     <thead class="bg-[#27272A] text-[#E4E4E7] text-[10px] tracking-wide border-b border-[#323236]">
@@ -1459,7 +1467,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             $auto_buy = ark_markup_on($auto_res, 'buyer');
                             $badge = ($p['status'] == 'available' && $p['stock'] > 0) ? 'bg-[#10312A] text-[#5EEAD4] border-[#115E59]' : 'bg-[#3A1B1B] text-[#FF9B86] border-[#7F2C22]';
                         ?>
-                        <tr class="hover:bg-[#27272A]">
+                        <tr class="hover:bg-[#27272A] prod-price-row" data-search="<?= htmlspecialchars(strtolower($p['name'] . ' ' . $id)) ?>">
                             <td class="px-5 py-4">
                                 <div class="font-bold text-xs leading-snug"><?= htmlspecialchars($p['name']) ?></div>
                                 <div class="text-[10px] text-[#A1A1AA]">ID: <?= $id ?> | <?= htmlspecialchars(ucfirst((string)$p['status'])) ?></div>
@@ -1470,21 +1478,21 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             <td class="px-5 py-4 font-bold text-xs">Rp <?= number_format($modal, 0, ',', '.') ?></td>
                             <td class="px-5 py-4 font-bold text-xs text-[#93C5FD]">Rp <?= number_format($auto_res, 0, ',', '.') ?></td>
                             <td class="px-5 py-4 font-bold text-xs text-[#FF9B86]">Rp <?= number_format($auto_buy, 0, ',', '.') ?></td>
-                            <td colspan="2" class="px-5 py-4">
-                                <form method="post" action="?tab=products" class="flex flex-wrap items-center gap-2">
+                            <td class="px-5 py-4">
+                                <label for="pr-<?= $id ?>" class="sr-only">Harga reseller produk <?= $id ?></label>
+                                <input id="pr-<?= $id ?>" form="prod-price-<?= $id ?>" type="number" name="price_reseller" value="<?= $custom_res ?>" placeholder="<?= number_format($auto_res, 0, ',', '.') ?>" title="Kosongkan untuk ikut Auto Reseller" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
+                            </td>
+                            <td class="px-5 py-4">
+                                <label for="pb-<?= $id ?>" class="sr-only">Harga buyer produk <?= $id ?></label>
+                                <input id="pb-<?= $id ?>" form="prod-price-<?= $id ?>" type="number" name="price_buyer" value="<?= $custom_buy ?>" placeholder="<?= number_format($auto_buy, 0, ',', '.') ?>" title="Kosongkan untuk ikut Auto Buyer" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
+                            </td>
+                            <td class="px-5 py-4 text-center">
+                                <form id="prod-price-<?= $id ?>" method="post" action="?tab=products" class="inline-flex flex-col items-center gap-1">
                                     <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                     <input type="hidden" name="id" value="<?= $id ?>">
-                                    <div>
-                                        <label for="pr-<?= $id ?>" class="sr-only">Harga reseller produk <?= $id ?></label>
-                                        <input id="pr-<?= $id ?>" type="number" name="price_reseller" value="<?= $custom_res ?>" placeholder="<?= number_format($auto_res, 0, ',', '.') ?>" title="Kosongkan untuk ikut Auto Reseller" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
-                                    </div>
-                                    <div>
-                                        <label for="pb-<?= $id ?>" class="sr-only">Harga buyer produk <?= $id ?></label>
-                                        <input id="pb-<?= $id ?>" type="number" name="price_buyer" value="<?= $custom_buy ?>" placeholder="<?= number_format($auto_buy, 0, ',', '.') ?>" title="Kosongkan untuk ikut Auto Buyer" class="w-28 border border-[#323236] px-2 py-1.5 text-xs font-bold">
-                                    </div>
                                     <button name="save_prices" class="bg-[#0B7B7A] text-[#FFFFFF] px-3 py-1.5 font-bold text-[10px] hover:bg-[#096A69] transition-colors">Simpan</button>
                                     <?php if ($custom_res !== '' || $custom_buy !== ''): ?>
-                                    <span class="text-[9px] font-bold text-[#FF9B86] w-full">Harga manual aktif</span>
+                                    <span class="text-[9px] font-bold text-[#FF9B86]">Manual aktif</span>
                                     <?php endif; ?>
                                 </form>
                             </td>
@@ -1890,11 +1898,24 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 const body = new FormData();
                 body.append('csrf', '<?= htmlspecialchars($_SESSION['admin_csrf']) ?>');
                 const response = await fetch(url, { method: 'POST', body });
-                if (response.ok) {
-                    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Perintah dieksekusi.', confirmButtonColor: '#0B7B7A' }).then(() => window.location.reload());
-                } else {
-                    throw new Error('Error');
+                const text = await response.text();
+                let json = null;
+                try { json = JSON.parse(text); } catch (e) {}
+                if (!response.ok || (json && json.success === false)) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: (json && json.message) ? json.message : 'Perintah cron gagal dijalankan.',
+                        confirmButtonColor: '#0B7B7A'
+                    });
+                    return;
                 }
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: (json && json.message) ? json.message : 'Perintah dieksekusi.',
+                    confirmButtonColor: '#0B7B7A'
+                }).then(() => window.location.reload());
             } catch (error) {
                 Swal.fire({ icon: 'error', title: 'Gagal', text: 'File cron tidak merespons.', confirmButtonColor: '#0B7B7A' });
             }
@@ -1937,6 +1958,23 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
 
         // Nomor WA reseller wajib 628: input 08 ditolak sebelum form terkirim.
         (function () {
+            const prodInput = document.getElementById('productFilterInput');
+            const prodCount = document.getElementById('productFilterCount');
+            if (prodInput) {
+                const prodRows = Array.prototype.slice.call(document.querySelectorAll('.prod-price-row'));
+                prodInput.addEventListener('input', function () {
+                    const term = prodInput.value.trim().toLowerCase();
+                    let shown = 0;
+                    prodRows.forEach(function (row) {
+                        const hay = row.getAttribute('data-search') || '';
+                        const match = term === '' || hay.indexOf(term) !== -1;
+                        row.style.display = match ? '' : 'none';
+                        if (match) shown++;
+                    });
+                    if (prodCount) prodCount.textContent = shown + ' produk';
+                });
+            }
+
             const input = document.getElementById('res-wa');
             const form = input ? input.closest('form') : null;
             const error = document.getElementById('res-wa-error');
