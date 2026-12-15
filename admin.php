@@ -159,56 +159,6 @@ if (!isset($_SESSION['admin_logged'])) {
     exit;
 }
 
-// AJAX detail reseller. Admin session only.
-if (isset($_GET['ajax_reseller_detail']) && !empty($_SESSION['admin_logged'])) {
-    @ini_set('display_errors', '0');
-    while (ob_get_level()) ob_end_clean();
-    header('Content-Type: application/json; charset=utf-8');
-    try {
-        $resellerId = (int)$_GET['ajax_reseller_detail'];
-        if ($resellerId < 1) throw new RuntimeException('ID reseller tidak valid.');
-        $rq = mysqli_query($conn, "SELECT id, name, username, whatsapp, status, created_at, last_login FROM resellers WHERE id=$resellerId LIMIT 1");
-        $reseller = $rq ? mysqli_fetch_assoc($rq) : null;
-        if (!$reseller) throw new RuntimeException('Reseller tidak ditemukan.');
-
-        $tz = new DateTimeZone('Asia/Jakarta');
-        $now = new DateTimeImmutable('now', $tz);
-        $monday = $now->modify('monday this week')->setTime(0, 0, 0);
-        $nextMonday = $monday->modify('+7 days');
-        $from = mysqli_real_escape_string($conn, $monday->format('Y-m-d H:i:s'));
-        $until = mysqli_real_escape_string($conn, $nextMonday->format('Y-m-d H:i:s'));
-        $weekQ = mysqli_query($conn, "SELECT COUNT(*) AS total FROM transactions WHERE reseller_id=$resellerId AND status='COMPLETED' AND created_at >= '$from' AND created_at < '$until'");
-        $weekSuccess = $weekQ ? (int)(mysqli_fetch_assoc($weekQ)['total'] ?? 0) : 0;
-
-        $history = [];
-        $hq = mysqli_query($conn, "SELECT t.trx_local, t.product_name, t.amount_pay, t.status, t.created_at, t.arb_source, s.name AS service_name FROM transactions t LEFT JOIN services s ON t.service_id=s.id WHERE t.reseller_id=$resellerId ORDER BY t.id DESC LIMIT 100");
-        if ($hq) while ($row = mysqli_fetch_assoc($hq)) $history[] = $row;
-
-        $premkuTotal = 0.0;
-        $arbaktiTotal = 0.0;
-        $sumQ = mysqli_query($conn, "SELECT
-            COALESCE(SUM(CASE WHEN (arb_source IS NULL OR arb_source='') THEN amount_pay ELSE 0 END), 0) AS premku_total,
-            COALESCE(SUM(CASE WHEN arb_source IN ('topup','sosmed') THEN amount_pay ELSE 0 END), 0) AS arbakti_total
-            FROM transactions WHERE reseller_id=$resellerId AND status='COMPLETED'");
-        if ($sumQ) {
-            $sum = mysqli_fetch_assoc($sumQ);
-            $premkuTotal = (float)($sum['premku_total'] ?? 0);
-            $arbaktiTotal = (float)($sum['arbakti_total'] ?? 0);
-        }
-        foreach ($history as &$row) {
-            $row['is_arbakti'] = in_array((string)($row['arb_source'] ?? ''), ['topup', 'sosmed'], true);
-        }
-        unset($row);
-
-        echo json_encode(['ok' => true, 'reseller' => $reseller, 'week_success' => $weekSuccess,
-            'week_range' => $monday->format('d M Y') . ' – ' . $nextMonday->modify('-1 day')->format('d M Y'),
-            'premku_total' => $premkuTotal, 'arbakti_total' => $arbaktiTotal, 'history' => $history], JSON_UNESCAPED_UNICODE);
-    } catch (Throwable $e) {
-        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
-    }
-    exit;
-}
-
     if (!isset($_SESSION['admin_logged'])) {
         $q_logo = mysqli_fetch_assoc(mysqli_query($conn, "SELECT setting_value FROM settings WHERE setting_key='web_logo'"))['setting_value'] ?? '';
         $fav = $q_logo ? $q_logo : 'https://cdn-icons-png.flaticon.com/512/3003/3003149.png';
@@ -279,6 +229,59 @@ if (isset($_GET['ajax_reseller_detail']) && !empty($_SESSION['admin_logged'])) {
 </body>
 </html>
 <?php exit; } }
+
+// AJAX detail reseller. Admin session only. Placed after login barrier.
+if (isset($_GET['ajax_reseller_detail']) && !empty($_SESSION['admin_logged'])) {
+    while (ob_get_level() > 0) ob_end_clean();
+    header('Content-Type: application/json; charset=utf-8');
+    try {
+        $resellerId = (int)$_GET['ajax_reseller_detail'];
+        if ($resellerId < 1) throw new RuntimeException('ID reseller tidak valid.');
+        $rq = mysqli_query($conn, "SELECT id, name, username, whatsapp, status, created_at, last_login FROM resellers WHERE id=$resellerId LIMIT 1");
+        if (!$rq) throw new RuntimeException('Query reseller gagal: ' . mysqli_error($conn));
+        $reseller = mysqli_fetch_assoc($rq);
+        if (!$reseller) throw new RuntimeException('Reseller tidak ditemukan.');
+
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $now = new DateTimeImmutable('now', $tz);
+        $monday = $now->modify('monday this week')->setTime(0, 0, 0);
+        $nextMonday = $monday->modify('+7 days');
+        $from = mysqli_real_escape_string($conn, $monday->format('Y-m-d H:i:s'));
+        $until = mysqli_real_escape_string($conn, $nextMonday->format('Y-m-d H:i:s'));
+        $weekQ = mysqli_query($conn, "SELECT COUNT(*) AS total FROM transactions WHERE reseller_id=$resellerId AND status='COMPLETED' AND created_at >= '$from' AND created_at < '$until'");
+        if (!$weekQ) throw new RuntimeException('Query week gagal: ' . mysqli_error($conn));
+        $weekSuccess = (int)(mysqli_fetch_assoc($weekQ)['total'] ?? 0);
+
+        $history = [];
+        $hq = mysqli_query($conn, "SELECT t.trx_local, t.product_name, t.amount_pay, t.status, t.created_at, t.arb_source, s.name AS service_name FROM transactions t LEFT JOIN services s ON t.service_id=s.id WHERE t.reseller_id=$resellerId ORDER BY t.id DESC LIMIT 100");
+        if (!$hq) throw new RuntimeException('Query history gagal: ' . mysqli_error($conn));
+        while ($row = mysqli_fetch_assoc($hq)) $history[] = $row;
+
+        $premkuTotal = 0.0;
+        $arbaktiTotal = 0.0;
+        $sumQ = mysqli_query($conn, "SELECT
+            COALESCE(SUM(CASE WHEN (arb_source IS NULL OR arb_source='') THEN amount_pay ELSE 0 END), 0) AS premku_total,
+            COALESCE(SUM(CASE WHEN arb_source IN ('topup','sosmed') THEN amount_pay ELSE 0 END), 0) AS arbakti_total
+            FROM transactions WHERE reseller_id=$resellerId AND status='COMPLETED'");
+        if (!$sumQ) throw new RuntimeException('Query sum gagal: ' . mysqli_error($conn));
+        $sum = mysqli_fetch_assoc($sumQ);
+        $premkuTotal = (float)($sum['premku_total'] ?? 0);
+        $arbaktiTotal = (float)($sum['arbakti_total'] ?? 0);
+
+        foreach ($history as &$row) {
+            $row['is_arbakti'] = in_array((string)($row['arb_source'] ?? ''), ['topup', 'sosmed'], true);
+        }
+        unset($row);
+
+        echo json_encode(['ok' => true, 'reseller' => $reseller, 'week_success' => $weekSuccess,
+            'week_range' => $monday->format('d M Y') . ' – ' . $nextMonday->modify('-1 day')->format('d M Y'),
+            'premku_total' => $premkuTotal, 'arbakti_total' => $arbaktiTotal, 'history' => $history], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
 
 // ============================================================
 // HELPER PRODUK MANUAL: PAKET & GALERI FOTO
@@ -1891,7 +1894,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 resellerDetailModal.id = 'resellerDetailModal';
                 resellerDetailModal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px;';
                 resellerDetailModal.innerHTML = '<div id="resellerDetailPanel" style="background:#1E1E20;border:1px solid #323236;border-radius:14px;width:min(960px,100%);max-height:90vh;overflow:auto;color:#E4E4E7;"></div>';
-                resellerDetailModal.addEventListener('click', function (e) { if (e.target === resellerDetailModal) resellerDetailModal.remove(); });
+                resellerDetailModal.addEventListener('click', function (e) { if (e.target === resellerDetailModal) window.closeResellerDetail(); });
                 document.body.appendChild(resellerDetailModal);
             }
             resellerDetailModal.style.display = 'flex';
