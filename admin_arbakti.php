@@ -1056,13 +1056,34 @@ function startBatchSync() {
             document.getElementById('syncSummary').innerHTML = '<div style="color:#FCA5A5;"><strong>Error:</strong> ' + (data.error || 'Gagal mempersiapkan data') + '</div>';
             return;
         }
+
+        var hasErrors = data.errors && data.errors.length > 0;
+        var hasSosmedIssue = data.sosmed === 0 || (hasErrors && data.errors.some(function(e) { return e.indexOf('Sosmed:') === 0; }));
+
         document.getElementById('syncSummary').innerHTML =
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">' +
             '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Data</div><div style="font-size:16px;font-weight:800;color:#5EEAD4;margin-top:2px;">' + data.total.toLocaleString('id-ID') + '</div></div>' +
             '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Top Up</div><div style="font-size:16px;font-weight:800;color:#FCD34D;margin-top:2px;">' + data.topup.toLocaleString('id-ID') + '</div></div>' +
-            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Sosmed</div><div style="font-size:16px;font-weight:800;color:#FCD34D;margin-top:2px;">' + data.sosmed.toLocaleString('id-ID') + '</div></div>' +
+            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Sosmed</div><div style="font-size:16px;font-weight:800;color:' + (data.sosmed > 0 ? '#FCD34D' : '#FCA5A5') + ';margin-top:2px;">' + data.sosmed.toLocaleString('id-ID') + '</div></div>' +
             '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Kloter</div><div style="font-size:16px;font-weight:800;color:#E4E4E7;margin-top:2px;">' + data.batches + ' × 2.000</div></div>' +
             '</div>';
+
+        if (hasSosmedIssue) {
+            var errorHtml = '<div style="background:#3a1414;border:1px solid #7f1d1d;border-radius:12px;padding:12px;margin-top:16px;"><div style="font-size:12px;font-weight:800;color:#FCA5A5;margin-bottom:8px;"><i class="fa-solid fa-triangle-exclamation"></i> Peringatan: Data Sosmed Gagal Dimuat</div>';
+            if (hasErrors) {
+                errorHtml += '<div style="font-size:11px;color:#FCA5A5;line-height:1.5;">';
+                data.errors.forEach(function(err) {
+                    if (err.indexOf('Sosmed:') === 0) {
+                        errorHtml += '<div style="margin-top:4px;">' + err + '</div>';
+                    }
+                });
+                errorHtml += '</div>';
+            } else {
+                errorHtml += '<div style="font-size:11px;color:#FCA5A5;">Tidak ada layanan Sosmed yang berhasil dibaca dari API Arbakti.</div>';
+            }
+            errorHtml += '<div style="font-size:10px;color:#FDBA74;margin-top:8px;">Proses sinkronisasi akan dilanjutkan hanya dengan data Top Up yang berhasil dimuat.</div></div>';
+            document.getElementById('syncSummary').insertAdjacentHTML('beforeend', errorHtml);
+        }
 
         var tbody = document.getElementById('syncTableBody');
         for (var i = 0; i < data.batches; i++) {

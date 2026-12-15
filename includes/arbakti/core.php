@@ -273,11 +273,13 @@ if (!function_exists('arb_request')) {
             if (isset($json['error']) && is_array($json['error'])) {
                 $out['error'] = (string)($json['error']['message'] ?? $json['error']['code'] ?? 'Kesalahan Arbakti.');
             } elseif (isset($json['status']) && $json['status'] === false) {
-                $msg = $json['msg'] ?? ($json['message'] ?? null);
+                $msg = $json['msg'] ?? ($json['message'] ?? ($json['detail'] ?? null));
                 if ($msg === null && isset($json['error']) && is_scalar($json['error'])) $msg = $json['error'];
                 $out['error'] = is_scalar($msg) && trim((string)$msg) !== '' ? (string)$msg : 'Permintaan ditolak.';
             } elseif (isset($json['success']) && $json['success'] === false) {
-                $out['error'] = (string)($json['message'] ?? $json['msg'] ?? 'Permintaan ditolak.');
+                $out['error'] = (string)($json['message'] ?? $json['msg'] ?? $json['detail'] ?? 'Permintaan ditolak.');
+            } elseif (isset($json['error']) && is_scalar($json['error']) && trim((string)$json['error']) !== '') {
+                $out['error'] = (string)$json['error'];
             }
         } else {
             $out['error'] = 'Balasan bukan JSON (HTTP ' . $status . ').';

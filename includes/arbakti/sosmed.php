@@ -18,15 +18,29 @@ if (!function_exists('arb_sosmed_services')) {
         @ini_set('memory_limit', '512M');
         $r = arb_get('/api/v1/sosmed/services', [], 'api', 120);
         if (!$r['ok']) {
-            return ['ok' => false, 'error' => $r['error'] ?: 'Layanan sosmed tidak terbaca.', 'items' => []];
+            $errDetail = 'HTTP ' . ($r['status'] ?? 0) . ': ' . ($r['error'] ?: 'Layanan sosmed tidak terbaca.');
+            if (!empty($r['raw'])) {
+                $errDetail .= ' | Raw preview: ' . mb_substr($r['raw'], 0, 300);
+            }
+            arb_log('sosmed', 'arb_get failed', [
+                'status' => $r['status'] ?? 0,
+                'error' => $r['error'],
+                'raw_size' => isset($r['raw']) ? strlen($r['raw']) : 0,
+                'raw_preview' => isset($r['raw']) ? substr($r['raw'], 0, 500) : ''
+            ]);
+            return ['ok' => false, 'error' => $errDetail, 'items' => []];
         }
         $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result', 'payload', 'list', 'response']);
 
         // Log struktur saat rows kosong tetapi HTTP sukses
         if (empty($rows) && is_array($r['data'])) {
             $hint = function_exists('arb_shape_hint') ? arb_shape_hint($r['data']) : json_encode(array_keys($r['data']));
-            arb_log('sosmed', 'arb_rows_from return kosong, struktur tidak match', ['shape_hint' => $hint]);
-            return ['ok' => false, 'error' => 'Struktur JSON tidak dikenali: ' . $hint, 'items' => []];
+            arb_log('sosmed', 'arb_rows_from return kosong, struktur tidak match', [
+                'shape_hint' => $hint,
+                'data_keys' => array_keys($r['data']),
+                'raw_size' => isset($r['raw']) ? strlen($r['raw']) : 0
+            ]);
+            return ['ok' => false, 'error' => 'Struktur JSON tidak dikenali: ' . $hint . ' | HTTP ' . ($r['status'] ?? 200), 'items' => []];
         }
 
         $items = [];
