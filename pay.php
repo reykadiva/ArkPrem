@@ -16,7 +16,8 @@ require __DIR__ . '/includes/shopee.php';
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login)
 // ============================================================
-$current_reseller = ark_reseller();
+$is_admin = !empty($_SESSION['admin_logged']);
+$current_reseller = $is_admin ? null : ark_reseller();
 $role = $current_reseller ? 'reseller' : 'buyer';
 $reseller_id = $current_reseller ? (int)$current_reseller['id'] : 0;
 $is_ajax = isset($_POST['action']);
@@ -41,9 +42,10 @@ if (!ark_rl_hit($rl_budget[0], $rl_budget[1], 60)) {
 
 if (!function_exists('ark_find_trx')) {
     function ark_find_trx($trx) {
-        global $conn, $scope_sql;
+        global $conn, $scope_sql, $is_admin;
         $trx_esc = mysqli_real_escape_string($conn, $trx);
-        $q = mysqli_query($conn, "SELECT t.*, s.name AS service_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx_esc' AND $scope_sql LIMIT 1");
+        $scope = $is_admin ? '1=1' : $scope_sql;
+        $q = mysqli_query($conn, "SELECT t.*, s.name AS service_name FROM transactions t LEFT JOIN services s ON t.service_id = s.id WHERE t.trx_local='$trx_esc' AND $scope LIMIT 1");
         return $q ? mysqli_fetch_assoc($q) : null;
     }
 }

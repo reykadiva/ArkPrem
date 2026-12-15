@@ -60,8 +60,9 @@ $is_topup = $arb_source === 'topup';
 $is_sosmed = $arb_source === 'sosmed';
 
 // Reseller ownership check: hanya pemilik yang lihat data sensitif
-$current_reseller = function_exists('ark_reseller') ? ark_reseller() : null;
-$is_owner = !$current_reseller || (int)($d['reseller_id'] ?? 0) === (int)($current_reseller['id'] ?? 0);
+$is_admin = !empty($_SESSION['admin_logged']);
+$current_reseller = (!$is_admin && function_exists('ark_reseller')) ? ark_reseller() : null;
+$is_owner = $is_admin || !$current_reseller || (int)($d['reseller_id'] ?? 0) === (int)($current_reseller['id'] ?? 0);
 
 $expired_ts = $sp_expired !== '' ? strtotime($sp_expired) : 0;
 $deadline_ms = $expired_ts > 0 ? $expired_ts * 1000 : 0;
