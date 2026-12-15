@@ -11,6 +11,7 @@
 require 'config.php';
 require 'core.php';
 require 'ratelimit.php';
+require 'includes/ui_helpers.php';
 require __DIR__ . '/includes/shopee.php';
 
 // ============================================================

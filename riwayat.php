@@ -10,13 +10,28 @@
  */
 require 'config.php';
 require 'core.php';
+require 'includes/ui_helpers.php';
 
 // ============================================================
-// RESELLER ONLY. Data akun hanya milik akun yang login.
+// RESELLER ONLY atau ADMIN PREVIEW MODE
 // ============================================================
-$current_reseller = ark_require_reseller();
-$reseller_id = (int)$current_reseller['id'];
-$reseller_username = (string)($current_reseller['username'] ?? '');
+$is_admin = !empty($_SESSION['admin_logged']);
+$admin_view_reseller_id = $is_admin ? (int)($_GET['admin_view_reseller'] ?? 0) : 0;
+
+if ($admin_view_reseller_id > 0) {
+    $rq = mysqli_query($conn, "SELECT id, username, name FROM resellers WHERE id=$admin_view_reseller_id LIMIT 1");
+    $current_reseller = $rq ? mysqli_fetch_assoc($rq) : null;
+    if (!$current_reseller) {
+        header('Location: admin.php?tab=resellers');
+        exit;
+    }
+    $reseller_id = (int)$current_reseller['id'];
+    $reseller_username = (string)($current_reseller['username'] ?? '');
+} else {
+    $current_reseller = ark_require_reseller();
+    $reseller_id = (int)$current_reseller['id'];
+    $reseller_username = (string)($current_reseller['username'] ?? '');
+}
 
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
@@ -55,9 +70,15 @@ if ($q) {
 
         $rawAcc = trim((string)($row['account_data'] ?? ''));
         $arbSrc = (string)($row['arb_source'] ?? '');
+        $supCode = strtoupper(trim((string)($row['supplier_status'] ?? '')));
+        $cleanMessage = ark_customer_account_message($row['status'], $supCode, $rawAcc, $arbSrc);
         $accounts = [];
         if ($rawAcc !== '') {
-            $accounts = $arbSrc === '' ? ark_parse_accounts($rawAcc) : [['username' => '', 'password' => '', 'raw' => $rawAcc]];
+            if ($row['status'] === 'COMPLETED') {
+                $accounts = $arbSrc === '' ? ark_parse_accounts($rawAcc) : [['username' => '', 'password' => '', 'raw' => $cleanMessage]];
+            } else {
+                $accounts = [['username' => '', 'password' => '', 'raw' => $cleanMessage]];
+            }
         }
         $stCode = strtoupper(trim((string)($row['status'] ?? 'WAITING')));
         $supCode = strtoupper(trim((string)($row['supplier_status'] ?? '')));
@@ -213,6 +234,12 @@ $total_orders = count($history);
     </style>
 </head>
 <body class="bg-[#121212] text-white font-sans min-h-screen flex flex-col">
+    <?php if ($admin_view_reseller_id > 0): ?>
+    <div style="background:#7f1d1d;border-bottom:2px solid #991b1b;padding:12px 20px;text-align:center;font-weight:800;font-size:13px">
+        <i class="fa-solid fa-eye"></i> MODE PRATINJAU ADMIN: Riwayat Reseller @<?= htmlspecialchars($reseller_username) ?> (<?= htmlspecialchars($current_reseller['name'] ?? '') ?>)
+        <a href="admin.php?tab=resellers" style="margin-left:16px;color:#fca5a5;text-decoration:underline">Kembali ke Admin</a>
+    </div>
+    <?php endif; ?>
 
     <!-- Navigation Header -->
     <header class="sticky top-0 z-40 bg-[#121212]/95 backdrop-blur-md border-b border-[#323236]">
