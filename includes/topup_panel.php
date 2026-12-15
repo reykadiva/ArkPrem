@@ -176,19 +176,12 @@ if (!function_exists('ark_topup_panel')) {
 
     function fmt(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
 
-    function visibleCards() {
-        return cards.filter(function (c) {
-            var okR = !activeRegion || c.getAttribute('data-region') === activeRegion;
-            var okC = !activeCat || c.getAttribute('data-cat') === activeCat;
-            return okR && okC;
-        });
-    }
-
     function selectCard(card) {
         if (!card) return;
-        cards.forEach(function (c) { c.classList.toggle('is-selected', c === card); });
+        if (activeCard && activeCard !== card) activeCard.classList.remove('is-selected');
+        card.classList.add('is-selected');
         var radio = card.querySelector('input[type=radio]');
-        if (radio) radio.checked = true;
+        if (radio && !radio.checked) radio.checked = true;
         activeCard = card;
         if (nameEl) {
             var titleEl = card.querySelector('.tu-item-top b');
@@ -199,17 +192,41 @@ if (!function_exists('ark_topup_panel')) {
         if (buyBtn) buyBtn.disabled = false;
     }
 
+    function syncCatCounts() {
+        var counts = {};
+        for (var i = 0; i < cards.length; i++) {
+            var c = cards[i];
+            if (!activeRegion || c.getAttribute('data-region') === activeRegion) {
+                var cat = c.getAttribute('data-cat') || '';
+                counts[cat] = (counts[cat] || 0) + 1;
+            }
+        }
+        for (var j = 0; j < catPills.length; j++) {
+            var p = catPills[j];
+            var catName = p.getAttribute('data-cat') || '';
+            var n = counts[catName] || 0;
+            var badge = p.querySelector('.tu-pill-count');
+            if (badge) badge.textContent = String(n);
+            p.hidden = n === 0;
+        }
+    }
+
     function paint() {
-        var vis = visibleCards();
-        cards.forEach(function (c) {
-            var show = vis.indexOf(c) !== -1;
-            c.hidden = !show;
-        });
+        var vis = [];
+        for (var i = 0; i < cards.length; i++) {
+            var c = cards[i];
+            var show = (!activeRegion || c.getAttribute('data-region') === activeRegion)
+                && (!activeCat || c.getAttribute('data-cat') === activeCat);
+            if (c.hidden === show) c.hidden = !show;
+            if (show) vis.push(c);
+        }
         emptyEl.hidden = vis.length !== 0;
         if (buyBtn) buyBtn.disabled = vis.length === 0;
 
-        var keep = vis.indexOf(activeCard) !== -1 ? activeCard : vis[0] || null;
+        var prev = activeCard;
+        var keep = (prev && !prev.hidden) ? prev : (vis[0] || null);
         activeCard = null;
+        if (prev && prev !== keep) prev.classList.remove('is-selected');
         if (keep) selectCard(keep);
         else {
             if (nameEl) { nameEl.textContent = ''; nameEl.hidden = true; }
@@ -248,6 +265,7 @@ if (!function_exists('ark_topup_panel')) {
             activeRegion = pill.getAttribute('data-region');
             setActive(regionPills, pill, 'data-region');
             if (regionInput) regionInput.value = activeRegion;
+            syncCatCounts();
             ensureCategory();
             paint();
         });
@@ -274,6 +292,8 @@ if (!function_exists('ark_topup_panel')) {
         });
     }
 
+    syncCatCounts();
+    ensureCategory();
     paint();
 })();
 </script>
