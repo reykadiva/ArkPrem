@@ -923,10 +923,10 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 if ($prod_label === '') $prod_label = 'Produk #' . (int)$r['service_id'];
                                 $package_label = trim((string)($r['package_name'] ?? ''));
                         ?>
-                        <tr class="hover:bg-[#27272A]">
+                        <tr class="hover:bg-[#27272A] cursor-pointer transition-colors" onclick="openAdminInvoice('<?= htmlspecialchars((string)$r['trx_local'], ENT_QUOTES) ?>', <?= !empty($r['arb_source']) ? 'true' : 'false' ?>, event)">
                             <td class="px-5 py-4">
                                 <div class="mb-1 text-[11px] text-[#A1A1AA]"><?= date('d M Y, H:i', strtotime($r['created_at'])) ?></div>
-                                <div class="text-[11px] font-bold">#<?= htmlspecialchars($r['trx_local']) ?></div>
+                                <div class="text-[11px] font-bold text-[#5EEAD4] hover:underline">#<?= htmlspecialchars($r['trx_local']) ?></div>
                                 <?php if(!empty($r['inv_order'])): ?><div class="text-[10px] text-[#93C5FD] font-bold mt-0.5">Provider: <?= htmlspecialchars($r['inv_order']) ?></div><?php endif; ?>
                             </td>
                             <td class="px-5 py-4">
@@ -939,7 +939,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                     <div class="text-[10px] text-[#A1A1AA] font-bold"><?= htmlspecialchars((string)$r['reseller_name']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-5 py-4 font-bold text-xs"><i class="fa-brands fa-whatsapp text-[#5EEAD4]"></i> <?= htmlspecialchars($r['target_wa']) ?></td>
+                            <td class="px-5 py-4 font-bold text-xs" onclick="event.stopPropagation()"><a href="https://wa.me/<?= htmlspecialchars(ark_wa_digits($r['target_wa'])) ?>" target="_blank" rel="noopener" class="text-[#5EEAD4] hover:underline"><i class="fa-brands fa-whatsapp"></i> <?= htmlspecialchars($r['target_wa']) ?></a></td>
                             <td class="px-5 py-4">
                                 <div class="text-xs font-bold leading-snug"><?= htmlspecialchars($prod_label) ?> (x<?= (int)($r['qty'] ?? 1) ?>)</div>
                                 <div class="text-[10px] text-[#A1A1AA] font-bold mt-1 flex items-center gap-2">
@@ -952,7 +952,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                             </td>
                             <td class="px-5 py-4 text-base font-bold">Rp <?= number_format((float)$r['amount_pay'], 0, ',', '.') ?></td>
                             <td class="px-5 py-4">
-                                <form method="post" action="?tab=orders" class="m-0">
+                                <form method="post" action="?tab=orders" class="m-0" onclick="event.stopPropagation()">
                                     <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                     <input type="hidden" name="update_trx_status" value="1">
                                     <input type="hidden" name="trx_id" value="<?= (int)$r['id'] ?>">
@@ -1997,6 +1997,13 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     input.focus();
                 }
             });
+        window.openAdminInvoice = function (trxId, isArbakti, event) {
+            if (event) event.stopPropagation();
+            if (!trxId) return;
+            // pay.php menerima trx lalu meneruskan transaksi Arbakti ke pay-arbakti.php dengan konteks lengkap.
+            window.open('pay.php?trx=' + encodeURIComponent(trxId), '_blank', 'noopener');
+        };
+
         })();
     </script>
 </body>
