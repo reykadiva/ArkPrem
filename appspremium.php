@@ -1289,7 +1289,7 @@ uasort($library, function($a, $b) {
         }
 
         function selectVariant(radio) {
-            selectedPrice = parseInt(radio.getAttribute('data-price')) || 0;
+            selectedPrice = parseFloat(radio.getAttribute('data-price')) || 0;
             maxStock = parseInt(radio.getAttribute('data-stock')) || 0;
             qtyInput.value = 1; 
             stockLabel.innerText = 'Stok Tersedia: ' + maxStock;
@@ -1347,7 +1347,8 @@ uasort($library, function($a, $b) {
             });
 
             try {
-                const res = await fetch('index.php', { method: 'POST', body: fd });
+                const res = await fetch('appspremium.php', { method: 'POST', body: fd });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
                 
                 if(data.success) {
@@ -1376,7 +1377,17 @@ uasort($library, function($a, $b) {
                     });
                 }
             } catch(e) {
-                Swal.close();
+                activeCoupon = null;
+                calculateTotal();
+                Swal.fire({
+                    icon:'error',
+                    title:'Gagal Mengecek Kupon',
+                    text:'Respons kupon tidak valid. Silakan coba lagi.',
+                    toast:true,
+                    position:'top-end',
+                    showConfirmButton:false,
+                    timer:3000
+                });
             }
         }
 
@@ -1403,7 +1414,7 @@ uasort($library, function($a, $b) {
                 }
             }
             
-            let finalTotal = subtotal - discount;
+            let finalTotal = subtotal > 0 ? Math.max(1, Math.round(subtotal - discount)) : 0;
             let html = `Rp ${new Intl.NumberFormat('id-ID').format(finalTotal)}`;
             
             if(discount > 0) {
