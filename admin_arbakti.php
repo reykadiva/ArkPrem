@@ -94,17 +94,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $action = (string)($_POST['action'] ?? '');
 
         if ($action === 'sync_prepare') {
+            @ini_set('display_errors', '0');
+            while (ob_get_level()) ob_end_clean();
             header('Content-Type: application/json; charset=utf-8');
-            $result = arb_sync_prepare();
-            echo json_encode($result, JSON_UNESCAPED_UNICODE);
+            try {
+                $result = arb_sync_prepare();
+                echo json_encode($result, JSON_UNESCAPED_UNICODE);
+            } catch (Throwable $e) {
+                echo json_encode([
+                    'ok' => false,
+                    'error' => 'PHP Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
+                ], JSON_UNESCAPED_UNICODE);
+            }
             exit;
         }
 
         if ($action === 'sync_batch') {
+            @ini_set('display_errors', '0');
+            while (ob_get_level()) ob_end_clean();
             header('Content-Type: application/json; charset=utf-8');
-            $batchIndex = (int)($_POST['batch'] ?? 0);
-            $result = arb_sync_batch($batchIndex);
-            echo json_encode($result, JSON_UNESCAPED_UNICODE);
+            try {
+                $batchIndex = (int)($_POST['batch'] ?? 0);
+                $result = arb_sync_batch($batchIndex);
+                echo json_encode($result, JSON_UNESCAPED_UNICODE);
+            } catch (Throwable $e) {
+                echo json_encode([
+                    'ok' => false,
+                    'error' => 'PHP Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
+                ], JSON_UNESCAPED_UNICODE);
+            }
             exit;
         }
 
@@ -1051,7 +1069,20 @@ function startBatchSync() {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'csrf=<?= htmlspecialchars($csrf, ENT_QUOTES) ?>&action=sync_prepare'
     })
-    .then(r => r.json())
+    .then(r => {
+        if (!r.ok) {
+            return r.text().then(text => {
+                throw new Error('HTTP ' + r.status + ': ' + text.substring(0, 200));
+            });
+        }
+        return r.text().then(text => {
+            try {
+                return JSON.parse(text);
+            } catch (e) {
+                throw new Error('Invalid JSON response: ' + text.substring(0, 200));
+            }
+        });
+    })
     .then(data => {
         if (!data.ok) {
             document.getElementById('syncSummary').innerHTML = '<div style="color:#FCA5A5;"><strong>Error:</strong> ' + (data.error || 'Gagal mempersiapkan data') + '</div>';
@@ -1160,7 +1191,20 @@ function processBatch(index, total) {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'csrf=<?= htmlspecialchars($csrf, ENT_QUOTES) ?>&action=sync_batch&batch=' + index
     })
-    .then(r => r.json())
+    .then(r => {
+        if (!r.ok) {
+            return r.text().then(text => {
+                throw new Error('HTTP ' + r.status + ': ' + text.substring(0, 200));
+            });
+        }
+        return r.text().then(text => {
+            try {
+                return JSON.parse(text);
+            } catch (e) {
+                throw new Error('Invalid JSON response: ' + text.substring(0, 200));
+            }
+        });
+    })
     .then(data => {
         var duration = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
         durationCell.textContent = duration;
