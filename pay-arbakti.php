@@ -20,20 +20,18 @@ if (!$shopee_inv) {
 }
 
 // Parse metadata Arbakti dari account_data
-if (!function_exists('arb_parse_meta')) {
-    function arb_parse_meta($accountData) {
-        $text = trim((string)$accountData);
-        if ($text === '') return ['meta' => null, 'text' => ''];
-        if (strpos($text, 'ARB_META:') === 0) {
-            $end = strpos($text, "\n");
-            if ($end === false) $end = strlen($text);
-            $jsonStr = substr($text, 9, $end - 9);
-            $meta = json_decode($jsonStr, true);
-            $remaining = $end < strlen($text) ? trim(substr($text, $end + 1)) : '';
-            return ['meta' => is_array($meta) ? $meta : null, 'text' => $remaining];
-        }
-        return ['meta' => null, 'text' => $text];
+function arb_parse_meta($accountData) {
+    $text = trim((string)$accountData);
+    if ($text === '') return ['meta' => null, 'text' => ''];
+    if (strpos($text, 'ARB_META:') === 0) {
+        $end = strpos($text, "\n");
+        if ($end === false) $end = strlen($text);
+        $jsonStr = substr($text, 9, $end - 9);
+        $meta = json_decode($jsonStr, true);
+        $remaining = $end < strlen($text) ? trim(substr($text, $end + 1)) : '';
+        return ['meta' => is_array($meta) ? $meta : null, 'text' => $remaining];
     }
+    return ['meta' => null, 'text' => $text];
 }
 
 $sp_status = (string)$shopee_inv['status'];
@@ -180,14 +178,6 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
                 <div>
                     <b><?= $sp_status === 'cancelled' ? 'Pesanan dibatalkan' : ($failed ? 'Pesanan gagal' : 'Tagihan kedaluwarsa') ?></b>
                     <span><?= $failed && $textData !== '' ? htmlspecialchars($textData) : 'Silakan buat pesanan baru dari halaman layanan.' ?></span>
-                </div>
-            </div>
-            <?php elseif ($processing): ?>
-            <div class="pay" style="margin-top:16px;border-color:rgba(14,149,148,.3);background:rgba(14,149,148,.08)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                <div>
-                    <b>Pesanan sedang diproses</b>
-                    <span>Pesanan sedang diproses oleh sistem ArkPrem. Detail pesanan atau data akun akan muncul otomatis setelah selesai.</span>
                 </div>
             </div>
             <?php else: ?>
