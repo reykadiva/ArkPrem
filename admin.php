@@ -1884,7 +1884,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 }
             });
         let resellerDetailModal = null;
-        function openResellerDetail(id, event) {
+        window.openResellerDetail = function (id, event) {
             if (event) event.stopPropagation();
             if (!resellerDetailModal) {
                 resellerDetailModal = document.createElement('div');
@@ -1901,7 +1901,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 .then(r => r.text().then(text => ({ ok: r.ok, text: text })))
                 .then(resp => {
                     let data;
-                    try { data = JSON.parse(resp.text); } catch (e) { throw new Error('Respons tidak valid.'); }
+                    try { data = JSON.parse(resp.text); } catch (e) { throw new Error('HTTP ' + (resp.ok ? 200 : 'error') + ': ' + resp.text.substring(0, 240)); }
                     if (!resp.ok || !data.ok) throw new Error(data.error || 'Gagal memuat reseller.');
                     const r = data.reseller;
                     const money = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -1921,7 +1921,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                         '<h4 style="margin:20px 0 8px;font-size:14px">Riwayat Pesanan</h4><div style="overflow:auto;max-height:320px;border:1px solid #323236;border-radius:9px"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead style="background:#27272A"><tr><th style="padding:9px;text-align:left">ID</th><th style="padding:9px;text-align:left">Produk</th><th style="padding:9px;text-align:right">Nominal</th><th style="padding:9px;text-align:left">Waktu</th><th style="padding:9px">Status</th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" style="padding:20px;text-align:center;color:#9A9AA4">Belum ada pesanan.</td></tr>') + '</tbody></table></div></div>';
                 }).catch(err => { panel.innerHTML = '<div style="padding:24px;color:#FCA5A5">Gagal memuat detail: ' + err.message + '</div>'; });
         }
-        function closeResellerDetail() { if (resellerDetailModal) resellerDetailModal.style.display = 'none'; }
+        window.closeResellerDetail = function () { if (resellerDetailModal) resellerDetailModal.style.display = 'none'; };
 
         window.openAdminInvoice = function (trxId, isArbakti, event) {
             if (event) event.stopPropagation();
