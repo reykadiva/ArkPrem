@@ -54,7 +54,7 @@ if (!function_exists('ark_page_head')) {
 <header class="sticky top-0 z-40 bg-[#121212]/95 backdrop-blur-md border-b border-[#323236]">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
         <a href="index.php" class="flex items-center gap-2 shrink-0" aria-label="<?= htmlspecialchars($web_name) ?> Home">
-            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36" class="h-7 sm:h-8 w-auto object-contain">
+            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36" class="h-7 sm:h-8 w-auto object-contain" data-no-media>
         </a>
         <div class="flex items-center gap-2">
             <a href="index.php" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1E1E20] hover:bg-[#27272A] border border-[#323236] text-white text-xs font-semibold">

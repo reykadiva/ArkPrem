@@ -150,7 +150,7 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
 <header class="topbar">
     <div class="wrap topbar-in">
         <a class="brand" href="index.php" aria-label="<?= htmlspecialchars($web_name) ?>">
-            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
+            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36" data-no-media>
         </a>
         <?php if ($is_reseller): ?>
         <div class="top-actions">

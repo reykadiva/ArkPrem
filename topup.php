@@ -220,7 +220,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 <header class="topbar">
     <div class="wrap topbar-in">
         <a class="brand" href="index.php" aria-label="<?= htmlspecialchars($web_name) ?>">
-            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
+            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36" data-no-media>
         </a>
         <nav class="nav" aria-label="Navigasi utama">
             <a href="index.php">Layanan</a>

@@ -312,7 +312,7 @@ uasort($library, function($a, $b) {
             
             <!-- Brand Logo -->
             <a href="index.php" class="flex items-center gap-2 shrink-0 focus:outline-none" aria-label="ArkPrem Home">
-                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" width="112" height="36" class="h-7 sm:h-8 md:h-9 w-auto object-contain">
+                <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="ArkPrem" width="112" height="36" class="h-7 sm:h-8 md:h-9 w-auto object-contain" data-no-media>
             </a>
 
             <div class="flex items-center gap-2 sm:gap-3">
@@ -389,12 +389,12 @@ uasort($library, function($a, $b) {
                             <span class="absolute left-3.5 text-gray-400 text-xs sm:text-sm pointer-events-none">
                                 <i class="fa-solid fa-magnifying-glass"></i>
                             </span>
-                            <input type="text" id="liveSearchInput" oninput="handleLiveSearch(this.value)" 
-                                   placeholder="Cari layanan (cth: Spotify)..." 
+                            <input type="text" id="liveSearchInput" oninput="handleLiveSearch(this.value)"
+                                   placeholder="Cari layanan (cth: Spotify)..."
                                    autocomplete="off"
-                                   class="w-full h-11 bg-transparent border-0 pl-10 pr-9 text-xs sm:text-sm font-medium placeholder-gray-500 text-white focus:outline-none">
-                            <button type="button" id="clearSearchBtn" onclick="clearLiveSearch()" 
-                                    class="hidden absolute right-2.5 w-6 h-6 rounded-md bg-[#27272A] hover:bg-[#323236] text-gray-400 hover:text-white transition-colors flex items-center justify-center text-xs" 
+                                   class="w-full h-11 bg-transparent border-0 pl-10 pr-12 text-xs sm:text-sm font-medium placeholder-gray-500 text-white focus:outline-none">
+                            <button type="button" id="clearSearchBtn" onclick="clearLiveSearch()"
+                                    class="hidden absolute right-0 w-11 h-11 rounded-xl bg-[#27272A] hover:bg-[#323236] text-gray-400 hover:text-white transition-colors flex items-center justify-center text-xs"
                                     title="Reset pencarian">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>

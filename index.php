@@ -248,7 +248,7 @@ foreach (ark_manual_catalog() as $mp) {
 <header class="topbar">
     <div class="wrap topbar-in">
         <a class="brand" href="index.php" aria-label="<?= htmlspecialchars($web_name) ?>">
-            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">
+            <img src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36" data-no-media>
         </a>
 
         <div class="nav-search" id="navSearch">
@@ -403,7 +403,7 @@ foreach (ark_manual_catalog() as $mp) {
             <div class="slide-track" id="slideTrack">
                 <?php foreach ($slides as $i => $slide): ?>
                 <div class="slide<?= $i === 0 ? ' is-active' : '' ?>" data-i="<?= $i ?>">
-                    <img src="<?= htmlspecialchars($slide['file']) ?>" alt="Sorotan ArkPrem <?= $i + 1 ?>" width="<?= (int)$slide['w'] ?>" height="<?= (int)$slide['h'] ?>" <?= $i === 0 ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"' ?>>
+                    <img src="<?= htmlspecialchars($slide['file']) ?>" alt="Sorotan ArkPrem <?= $i + 1 ?>" width="<?= (int)$slide['w'] ?>" height="<?= (int)$slide['h'] ?>" <?= $i === 0 ? 'fetchpriority="high" ' : '' ?>decoding="async">
                 </div>
                 <?php endforeach; ?>
             </div>

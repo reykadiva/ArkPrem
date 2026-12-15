@@ -40,6 +40,9 @@
     function prepare(img) {
         // Gambar dekoratif yang sudah punya lapisan sendiri tidak perlu skeleton.
         if (img.closest('[data-no-media]')) return;
+        if (img.closest('.brand')) return;
+        var srcPath = (img.getAttribute('src') || '').split('?')[0].toLowerCase();
+        if (srcPath.slice(-4) === '.svg') return;
         if (img.dataset.mediaReady === '1') return;
         img.dataset.mediaReady = '1';
         var host = img.parentElement;
