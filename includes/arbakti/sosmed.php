@@ -20,7 +20,15 @@ if (!function_exists('arb_sosmed_services')) {
         if (!$r['ok']) {
             return ['ok' => false, 'error' => $r['error'] ?: 'Layanan sosmed tidak terbaca.', 'items' => []];
         }
-        $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result']);
+        $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result', 'payload', 'list', 'response']);
+
+        // Log struktur saat rows kosong tetapi HTTP sukses
+        if (empty($rows) && is_array($r['data'])) {
+            $hint = function_exists('arb_shape_hint') ? arb_shape_hint($r['data']) : json_encode(array_keys($r['data']));
+            arb_log('sosmed', 'arb_rows_from return kosong, struktur tidak match', ['shape_hint' => $hint]);
+            return ['ok' => false, 'error' => 'Struktur JSON tidak dikenali: ' . $hint, 'items' => []];
+        }
+
         $items = [];
         foreach ($rows as $row) {
             if (!is_array($row)) continue;

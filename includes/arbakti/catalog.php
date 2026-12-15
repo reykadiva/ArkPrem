@@ -12,11 +12,12 @@ if (!function_exists('arb_rows_from')) {
     /**
      * Ambil daftar baris dari balasan JSON apa pun bentuk pembungkusnya.
      * Menerima {data:[...]}, {data:{data:[...]}}, {products:[...]}, atau larik langsung.
+     * Mendukung wrapper hingga 5 level dan array asosiatif berisi objek layanan.
      */
-    function arb_rows_from($data, array $keys = ['data', 'products', 'items', 'result']) {
+    function arb_rows_from($data, array $keys = ['data', 'services', 'products', 'items', 'result', 'payload', 'list', 'response']) {
         $node = $data;
         $list = null;
-        for ($depth = 0; $depth < 3; $depth++) {
+        for ($depth = 0; $depth < 5; $depth++) {
             if (!is_array($node)) return [];
             if (isset($node[0]) && is_array($node[0])) { $list = $node; break; }
             $next = null;
