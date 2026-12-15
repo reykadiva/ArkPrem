@@ -139,15 +139,21 @@ if (!function_exists('arb_place_order')) {
                 'target' => $target,
                 'ref_id' => $ref,
             ]);
-            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null];
+            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
             $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
-            return ['ok' => true, 'error' => '', 'ref' => (string)($data['ref_id'] ?? $ref), 'data' => $data];
+            $sRef = (string)($data['ref_id'] ?? ($data['order_id'] ?? ($data['id'] ?? $ref)));
+            return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data];
         }
 
         if ($source === 'sosmed') {
             $meta = json_decode((string)($trx['arb_variant'] ?? ''), true);
+            $serviceId = (int)($meta['service'] ?? 0);
+            if ($serviceId <= 0) $serviceId = (int)($trx['arb_ext_id'] ?? 0);
+            if ($serviceId <= 0) {
+                return ['ok' => false, 'error' => 'Service ID sosmed tidak valid.', 'ref' => '', 'data' => null, 'raw' => ''];
+            }
             $body = [
-                'service' => (int)($meta['service'] ?? 0),
+                'service' => $serviceId,
                 'target' => $target,
                 'quantity' => $qty,
                 'ref_id' => $ref,
@@ -157,9 +163,10 @@ if (!function_exists('arb_place_order')) {
             $additional = (string)($meta['additional'] ?? ($meta['comments'] ?? ($trx['arb_note'] ?? '')));
             if (trim($additional) !== '') $body['additional'] = $additional;
             $r = arb_post('/api/v1/sosmed/order', $body);
-            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null];
+            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
             $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
-            return ['ok' => true, 'error' => '', 'ref' => (string)($data['ref_id'] ?? $ref), 'data' => $data];
+            $sRef = (string)($data['ref_id'] ?? ($data['order_id'] ?? ($data['id'] ?? $ref)));
+            return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data];
         }
 
         return ['ok' => false, 'error' => 'Sumber produk tidak dikenal: ' . $source, 'ref' => '', 'data' => null];

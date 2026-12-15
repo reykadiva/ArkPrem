@@ -72,9 +72,23 @@ if (!function_exists('arb_fulfil')) {
 
         $res = arb_place_order($trx);
         if (empty($res['ok'])) {
+            $errMsg = trim((string)($res['error'] ?? 'Pesanan gagal dikirim ke Arbakti.'));
             arb_trx_set_status($localRef, 'PROCESSING', null, 'ERROR');
-            arb_log('fulfil', 'gagal kirim pesanan ' . $localRef, ['error' => $res['error'] ?? '']);
-            return ['ok' => false, 'note' => 'pesanan gagal dikirim: ' . ($res['error'] ?? '')];
+            arb_log('fulfil', 'gagal kirim pesanan ' . $localRef, ['error' => $errMsg]);
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Arbakti - Order', $errMsg, [
+                    'provider' => 'Arbakti',
+                    'event' => 'order.create',
+                    'product' => (string)($trx['product_name'] ?? ''),
+                    'wa' => (string)($trx['target_wa'] ?? ''),
+                    'extra' => [
+                        'trx' => $localRef,
+                        'source' => (string)($trx['arb_source'] ?? ''),
+                        'raw' => substr((string)($res['raw'] ?? ''), 0, 500),
+                    ],
+                ]);
+            }
+            return ['ok' => false, 'note' => 'pesanan gagal dikirim: ' . $errMsg];
         }
 
         $data = is_array($res['data'] ?? null) ? $res['data'] : [];

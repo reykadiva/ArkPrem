@@ -79,26 +79,78 @@ foreach ($pending as $inv) {
 }
 
 // ------------------------------------------------------------
-// 2. Transaksi PROCESSING yang menggantung: minta status ke supplier
+// 2A. Retry aman transaksi BARU pasca-deploy yang gagal terkirim ke supplier
+// ------------------------------------------------------------
+$retryCutoff = trim((string)ark_setting('arbakti_retry_cutoff', ''));
+if ($retryCutoff === '') {
+    // Inisialisasi cutoff saat pertama kali versi ini berjalan: transaksi lama tidak pernah di-retry.
+    ark_save_setting('arbakti_retry_cutoff', date('Y-m-d H:i:s'));
+} else {
+    $cutoffEsc = mysqli_real_escape_string($conn, $retryCutoff);
+    $qRetry = mysqli_query($conn, "SELECT * FROM transactions
+                                   WHERE arb_source IN ('topup','sosmed')
+                                     AND status IN ('PAID','PROCESSING')
+                                     AND (inv_order IS NULL OR inv_order='')
+                                     AND supplier_status IN ('PAID','ERROR')
+                                     AND created_at >= '$cutoffEsc'
+                                   ORDER BY id ASC LIMIT 10");
+    $toRetry = [];
+    if ($qRetry) while ($r = mysqli_fetch_assoc($qRetry)) $toRetry[] = $r;
+
+    foreach ($toRetry as $rTrx) {
+        $rRef = (string)$rTrx['trx_local'];
+        $rRefEsc = mysqli_real_escape_string($conn, $rRef);
+        mysqli_query(
+            $conn,
+            "UPDATE transactions
+             SET status='PROCESSING', supplier_status='RETRYING'
+             WHERE trx_local='$rRefEsc'
+               AND status IN ('PAID','PROCESSING')
+               AND (inv_order IS NULL OR inv_order='')
+               AND supplier_status IN ('PAID','ERROR')
+             LIMIT 1"
+        );
+        if (mysqli_affected_rows($conn) !== 1) continue;
+        $rTrx['status'] = 'PROCESSING';
+        $ret = arb_fulfil($rTrx);
+        arb_cron_line('retry supplier ' . $rRef . ' -> ' . ($ret['note'] ?? ''));
+    }
+}
+
+// ------------------------------------------------------------
+// 2B. Transaksi PROCESSING (Top Up & Sosmed): sinkron status ke supplier
 // ------------------------------------------------------------
 $q = mysqli_query($conn, "SELECT * FROM transactions
-                          WHERE arb_source='topup' AND status='PROCESSING'
+                          WHERE arb_source IN ('topup','sosmed') AND status='PROCESSING'
+                            AND COALESCE(supplier_status,'') <> 'RETRYING'
                             AND created_at >= (NOW() - INTERVAL 3 DAY)
-                          ORDER BY id ASC LIMIT 20");
+                          ORDER BY id ASC LIMIT 30");
 $processing = [];
 if ($q) while ($r = mysqli_fetch_assoc($q)) $processing[] = $r;
 
 foreach ($processing as $trx) {
     $ref = (string)$trx['trx_local'];
-    $res = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
-    if (empty($res['ok']) || !is_array($res['data']['data'] ?? null)) continue;
-    $remote = $res['data']['data'];
+    $src = (string)($trx['arb_source'] ?? '');
+    if ($src === 'sosmed') {
+        $res = arb_get('/api/v1/sosmed/status', ['ref_id' => $ref]);
+        if (empty($res['ok']) && (int)($res['status'] ?? 0) === 404) {
+            $res = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+        }
+    } else {
+        $res = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+    }
+    if (empty($res['ok'])) continue;
+    $remote = is_array($res['data']['data'] ?? null) ? $res['data']['data'] : (is_array($res['data']) ? $res['data'] : null);
+    if (!is_array($remote)) continue;
     $status = (string)($remote['status'] ?? '');
     $map = arb_status_map($status);
+    if ($src === 'sosmed' && in_array(strtolower(trim($status)), ['error', 'refunded'], true)) {
+        $map = 'FAILED';
+    }
     if ($map === 'PROCESSING') continue;
     if ($map === 'COMPLETED') {
         $sn = trim((string)($remote['sn'] ?? ''));
-        $msg = trim((string)($remote['message'] ?? 'Transaksi sukses.'));
+        $msg = trim((string)($remote['message'] ?? ($src === 'sosmed' ? 'Pesanan sosmed terkirim penuh.' : 'Transaksi sukses.')));
         $text = $msg !== '' ? $msg : 'Transaksi sukses.';
         if ($sn !== '') $text .= "\nSN: " . $sn;
         arb_trx_set_status($ref, 'COMPLETED', $text, $status !== '' ? $status : 'Sukses');
