@@ -32,8 +32,8 @@ $flash = [];
 function a2_mask($value) {
     $value = (string)$value;
     if ($value === '') return '';
-    if (strlen($value) <= 8) return str_repeat('â€¢', strlen($value));
-    return substr($value, 0, 4) . str_repeat('â€¢', max(4, strlen($value) - 8)) . substr($value, -4);
+    if (strlen($value) <= 8) return str_repeat('*', strlen($value));
+    return substr($value, 0, 4) . str_repeat('*', max(4, strlen($value) - 8)) . substr($value, -4);
 }
 function a2_ok() {
     return isset($_POST['csrf']) && hash_equals((string)$_SESSION['admin_csrf'], (string)$_POST['csrf']);
@@ -220,27 +220,27 @@ if (!function_exists('a2_items_html')) {
             $server = (string)($it['sosmed_server'] ?? '');
             ?>
             <tr>
-                <td>
+                <td data-label="ID &amp; Layanan">
                     <div class="font-bold truncate max-w-[320px]" title="<?= htmlspecialchars($it['name']) ?>"><?= htmlspecialchars($it['name']) ?></div>
                     <div class="text-[10.5px] text-[#8B8B93]">#<?= $iid ?> · <?= htmlspecialchars((string)($it['ext_id'] ?? '')) ?><?= $server !== '' ? ' · ' . htmlspecialchars($server) : '' ?></div>
                 </td>
-                <td><?= a2_money($it['price_modal']) ?></td>
-                <td class="text-[#5EEAD4]"><?= a2_money($it['price_reseller']) ?></td>
-                <td class="text-[#5EEAD4]"><?= a2_money($it['price_buyer']) ?></td>
-                <td colspan="2">
-                    <div class="flex items-center gap-1.5">
-                        <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_reseller" type="number" step="any" value="<?= ($it['price_manual_reseller'] ?? null) !== null ? (float)$it['price_manual_reseller'] : '' ?>" placeholder="auto">
-                        <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px]" style="width:90px" name="manual_buyer" type="number" step="any" value="<?= ($it['price_manual_buyer'] ?? null) !== null ? (float)$it['price_manual_buyer'] : '' ?>" placeholder="auto">
-                    </div>
+                <td data-label="Modal"><?= a2_money($it['price_modal']) ?></td>
+                <td data-label="Auto Reseller" class="text-[#5EEAD4]"><?= a2_money($it['price_reseller']) ?></td>
+                <td data-label="Auto Buyer" class="text-[#5EEAD4]"><?= a2_money($it['price_buyer']) ?></td>
+                <td data-label="Manual Reseller (%)">
+                    <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px] rtable-input" style="width:90px" name="manual_reseller" type="number" step="any" value="<?= ($it['price_manual_reseller'] ?? null) !== null ? (float)$it['price_manual_reseller'] : '' ?>" placeholder="auto">
                 </td>
-                <td>
-                    <form id="it-<?= $iid ?>" method="post" class="inline">
+                <td data-label="Manual Buyer (%)">
+                    <input form="it-<?= $iid ?>" class="field !py-1 !text-[11px] rtable-input" style="width:90px" name="manual_buyer" type="number" step="any" value="<?= ($it['price_manual_buyer'] ?? null) !== null ? (float)$it['price_manual_buyer'] : '' ?>" placeholder="auto">
+                </td>
+                <td data-label="Aksi">
+                    <form id="it-<?= $iid ?>" method="post" class="inline item-action-form">
                         <input type="hidden" name="csrf" value="<?= $csrf ?>">
                         <input type="hidden" name="action" value="price_item">
                         <input type="hidden" name="item_id" value="<?= $iid ?>">
                         <button class="btn btn-primary !py-1.5 !px-2.5 !text-[11px]">Simpan</button>
                     </form>
-                    <form method="post" class="inline">
+                    <form method="post" class="inline item-action-form">
                         <input type="hidden" name="csrf" value="<?= $csrf ?>">
                         <input type="hidden" name="action" value="price_item_reset">
                         <input type="hidden" name="item_id" value="<?= $iid ?>">
@@ -427,6 +427,17 @@ $tabLabels = [
         table.tbl { width:100%; border-collapse:collapse; font-size:12px; }
         table.tbl th { text-align:left; padding:9px 10px; font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; color:#9A9AA4; border-bottom:1px solid #323236; }
         table.tbl td { padding:9px 10px; border-bottom:1px solid #26262A; vertical-align:middle; }
+        @media (max-width: 767px) {
+            table.rtable thead { display:none; }
+            table.rtable, table.rtable tbody, table.rtable tr, table.rtable td { display:block; width:100%; }
+            table.rtable tr { background:#18181B; border:1px solid #323236; border-radius:12px; padding:10px 12px; margin-bottom:10px; }
+            table.rtable td { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid #27272A; text-align:right; }
+            table.rtable td:last-child { border-bottom:none; padding-top:10px; }
+            table.rtable td::before { content:attr(data-label); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#9A9AA4; text-align:left; flex-shrink:0; }
+            table.rtable td[data-label="ID & Layanan"] { display:block; text-align:left; }
+            table.rtable td[data-label="ID & Layanan"]::before { display:none; }
+            table.rtable .rtable-input { width:120px !important; }
+        }
         .pill { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:800; }
         .pill-ok { background:rgba(14,149,148,.14); color:#5EEAD4; border:1px solid rgba(14,149,148,.4); }
         .pill-warn { background:rgba(245,158,11,.12); color:#FCD34D; border:1px solid rgba(245,158,11,.35); }
@@ -561,7 +572,7 @@ $tabLabels = [
                 <input id="fQ" class="field" value="<?= htmlspecialchars($fSearch) ?>" placeholder="Cari nama atau ID" autocomplete="off">
             </div>
             <div class="overflow-x-auto mt-3">
-                <table class="tbl">
+                <table class="tbl rtable">
                     <thead><tr>
                         <th>ID &amp; Layanan</th><th>Modal</th><th>Auto Reseller</th><th>Auto Buyer</th><th>Manual Reseller</th><th>Manual Buyer</th><th>Aksi</th>
                     </tr></thead>
@@ -764,7 +775,14 @@ function copyFrom(id, btn) {
     var total = document.getElementById('itemTotal');
     var wrap = document.querySelector('.card:has(#itemRows)');
     var timer = null;
-    var page = 1;
+    var page = <?= (int)$page ?>;
+
+    function currentFilterQuery(p) {
+        return 'tab=katalog&f_source=' + encodeURIComponent(src ? src.value : 'all')
+            + '&f_brand=' + encodeURIComponent(brand ? brand.value : '')
+            + '&f_q=' + encodeURIComponent(q ? q.value : '')
+            + '&page=' + (p || page || 1);
+    }
 
     function renderPager(pages, cur) {
         if (!pager) return;
@@ -791,6 +809,9 @@ function copyFrom(id, btn) {
             + '&brand=' + encodeURIComponent(brand ? brand.value : '')
             + '&q=' + encodeURIComponent(q ? q.value : '')
             + '&page=' + page;
+        if (window.history && history.replaceState) {
+            history.replaceState(null, '', 'admin_arbakti.php?' + currentFilterQuery(page));
+        }
         rows.style.opacity = '.55';
         fetch(url, { headers: { 'X-Requested-With': 'fetch' } })
             .then(function (r) { return r.json(); })
@@ -811,6 +832,11 @@ function copyFrom(id, btn) {
     if (q) q.addEventListener('input', function () {
         clearTimeout(timer);
         timer = setTimeout(function () { load(1); }, 300);
+    });
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || !form.classList || !form.classList.contains('item-action-form')) return;
+        form.action = 'admin_arbakti.php?' + currentFilterQuery(page);
     });
 
     // ---------- Kredensial: tombol intip ----------
