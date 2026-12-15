@@ -175,30 +175,74 @@ foreach ($processing as $trx) {
 }
 
 // ------------------------------------------------------------
-// 3. Sinkron katalog maksimal tiap 6 jam
+// 3. Sinkron katalog per sumber maksimal tiap 5 menit
 // ------------------------------------------------------------
-$lastSync = null;
-$q = mysqli_query($conn, "SELECT created_at FROM arbakti_syncs WHERE ok=1 ORDER BY id DESC LIMIT 1");
-if ($q) $lastSync = mysqli_fetch_assoc($q)['created_at'] ?? null;
-$needSync = true;
-if ($lastSync) {
-    $needSync = (time() - strtotime($lastSync)) > 6 * 3600;
-}
+foreach (['topup', 'sosmed'] as $source) {
+    $q = mysqli_query($conn, "SELECT created_at FROM arbakti_syncs WHERE source='" . mysqli_real_escape_string($conn, $source) . "' AND ok=1 ORDER BY id DESC LIMIT 1");
+    $lastSync = $q ? (mysqli_fetch_assoc($q)['created_at'] ?? null) : null;
+    $needSync = !$lastSync || (time() - strtotime($lastSync)) >= 300;
+    if (!$needSync) continue;
 
-if ($needSync) {
-    $sync = arb_sync_products(['topup']);
-    $sync['sosmed'] = arb_sosmed_sync();
-    foreach ($sync as $source => $row) {
-        if (!empty($row['ok'])) {
-            $synced += (int)$row['total'];
-            arb_cron_line('sinkron ' . $source . ': ' . (int)$row['total'] . ' baris');
-        } else {
-            arb_cron_line('sinkron ' . $source . ' gagal: ' . $row['error']);
-        }
+    $row = $source === 'topup' ? (arb_sync_products(['topup'])['topup'] ?? []) : arb_sosmed_sync();
+    if (!empty($row['ok'])) {
+        $synced += (int)($row['total'] ?? 0);
+        arb_cron_line('sinkron ' . $source . ': ' . (int)($row['total'] ?? 0) . ' baris');
+    } else {
+        arb_cron_line('sinkron ' . $source . ' gagal: ' . (string)($row['error'] ?? 'balasan tidak dikenal'));
     }
 }
 
-arb_cron_line('selesai. tagihan dicek=' . $checked . ' produk=' . $synced . ' gagal=' . $failed);
+// ------------------------------------------------------------
+// 4. Pembersihan manual override yang salah (harga < modal)
+// ------------------------------------------------------------
+$clearInvalid = mysqli_query($conn, "
+    UPDATE arbakti_products
+    SET price_manual_reseller = NULL, price_manual_buyer = NULL
+    WHERE price_manual_reseller < price_modal OR price_manual_buyer < price_modal
+");
+$cleared = mysqli_affected_rows($conn);
+if ($cleared > 0) {
+    arb_cron_line('dibersihkan ' . $cleared . ' manual override yang di bawah modal');
+}
+
+// ------------------------------------------------------------
+// 5. Recalculate harga produk yang masih di bawah modal
+// ------------------------------------------------------------
+$fixCount = 0;
+$qFix = mysqli_query($conn, "SELECT * FROM arbakti_products 
+                             WHERE price_reseller < price_modal OR price_buyer < price_modal
+                             LIMIT 100");
+if ($qFix) {
+    while ($row = mysqli_fetch_assoc($qFix)) {
+        $modal = (float)$row['price_modal'];
+        if ($modal <= 0) continue;
+        
+        $over = [
+            'reseller' => $row['price_manual_reseller'] !== null ? (float)$row['price_manual_reseller'] : null,
+            'buyer' => $row['price_manual_buyer'] !== null ? (float)$row['price_manual_buyer'] : null
+        ];
+        
+        $prices = ark_arbakti_prices($row['source'], (string)$row['brand'], $modal, $over);
+        $reseller = round((float)$prices['reseller']);
+        $buyer = round((float)$prices['buyer']);
+        
+        // Apply safeguard
+        if ($reseller < $modal) $reseller = ceil($modal * 1.05);
+        if ($buyer < $modal) $buyer = ceil($modal * 1.10);
+        if ($buyer < $reseller) $buyer = ceil($reseller * 1.05);
+        
+        $id = (int)$row['id'];
+        mysqli_query($conn, "UPDATE arbakti_products 
+                            SET price_reseller=$reseller, price_buyer=$buyer 
+                            WHERE id=$id LIMIT 1");
+        $fixCount++;
+    }
+}
+if ($fixCount > 0) {
+    arb_cron_line('diperbaiki ' . $fixCount . ' produk dengan harga di bawah modal');
+}
+
+arb_cron_line('selesai. tagihan dicek=' . $checked . ' produk=' . $synced . ' gagal=' . $failed . ' dibersihkan=' . $cleared . ' diperbaiki=' . $fixCount);
 
 flock($lock, LOCK_UN);
 fclose($lock);

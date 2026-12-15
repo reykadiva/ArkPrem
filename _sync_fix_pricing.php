@@ -1,16 +1,25 @@
 <?php
 /**
  * Script darurat untuk fix pricing anomali.
- * Jalankan: php _sync_fix_pricing.php
+ * PROTECTED: Hanya bisa diakses oleh admin login atau via CLI.
  */
 
+// Blokir akses publik
 if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
-    http_response_code(403);
-    exit('CLI only');
+    require __DIR__ . '/config.php';
+    require __DIR__ . '/core.php';
+    
+    if (!ark_admin()) {
+        http_response_code(403);
+        exit('Access denied');
+    }
 }
 
-require __DIR__ . '/config.php';
-require __DIR__ . '/core.php';
+if (PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg') {
+    require __DIR__ . '/config.php';
+    require __DIR__ . '/core.php';
+}
+
 require __DIR__ . '/includes/arbakti/init.php';
 
 echo "=== ArkPrem Pricing Fix & Sync ===\n\n";
