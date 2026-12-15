@@ -58,6 +58,31 @@ function a2_recalc_item($id) {
     $res = round((float)$prices['reseller']);
     mysqli_query($conn, "UPDATE arbakti_products SET price_buyer=$buy, price_reseller=$res WHERE id=$id LIMIT 1");
 }
+function a2_recalc_catalog($brand = '') {
+    global $conn;
+    $where = $brand !== '' ? "WHERE UPPER(TRIM(brand))='" . a2_esc(strtoupper(trim($brand))) . "'" : '';
+    $q = mysqli_query($conn, "SELECT id, source, brand, price_modal, price_buyer, price_reseller, price_manual_reseller, price_manual_buyer FROM arbakti_products $where");
+    if (!$q) return 0;
+    $stmt = mysqli_prepare($conn, "UPDATE arbakti_products SET price_buyer=?, price_reseller=? WHERE id=? LIMIT 1");
+    if (!$stmt) return 0;
+    $updated = 0;
+    while ($row = mysqli_fetch_assoc($q)) {
+        $prices = ark_arbakti_prices((string)$row['source'], (string)$row['brand'], (float)$row['price_modal'], [
+            'reseller' => $row['price_manual_reseller'] !== null ? (float)$row['price_manual_reseller'] : null,
+            'buyer' => $row['price_manual_buyer'] !== null ? (float)$row['price_manual_buyer'] : null,
+        ]);
+        $buy = (float)round((float)$prices['buyer']);
+        $res = (float)round((float)$prices['reseller']);
+        if ($buy !== (float)$row['price_buyer'] || $res !== (float)$row['price_reseller']) {
+            $id = (int)$row['id'];
+            mysqli_stmt_bind_param($stmt, 'ddi', $buy, $res, $id);
+            mysqli_stmt_execute($stmt);
+            $updated++;
+        }
+    }
+    mysqli_stmt_close($stmt);
+    return $updated;
+}
 
 // ============================================================
 // AKSI
@@ -98,7 +123,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             ark_save_setting('arbakti_markup_sosmed_buyer', (string)max(0, min(500, (float)($_POST['sosmed_buyer'] ?? 20))));
             $round = (string)($_POST['round'] ?? 'none');
             ark_save_setting('arbakti_round_topup', in_array($round, ['none', '100', '500'], true) ? $round : 'none');
-            $flash[] = ['ok', 'Markup global disimpan. Jalankan Sinkron Produk agar harga katalog ikut berubah.'];
+            $recalcCount = a2_recalc_catalog();
+            $flash[] = ['ok', 'Markup global disimpan dan ' . number_format($recalcCount) . ' harga produk katalog otomatis diperbarui (override manual tetap aman).'];
         }
 
         if ($action === 'price_brand') {
@@ -117,7 +143,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     ];
                 }
                 ark_save_setting('arbakti_brand_rules', json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-                $flash[] = ['ok', 'Aturan markup untuk ' . $brand . ' disimpan.'];
+                $recalcCount = a2_recalc_catalog($brand);
+                $flash[] = ['ok', 'Aturan markup untuk ' . $brand . ' disimpan dan ' . number_format($recalcCount) . ' harga produk katalog otomatis diperbarui.'];
             }
         }
 

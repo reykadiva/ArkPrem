@@ -227,6 +227,17 @@ if (!function_exists('arb_sosmed_sync')) {
         }
 
         $c = arb_cfg();
+        $existing = [];
+        $q = mysqli_query($conn, "SELECT ext_id, price_manual_reseller, price_manual_buyer FROM arbakti_products WHERE source='sosmed'");
+        if ($q) {
+            while ($r = mysqli_fetch_assoc($q)) {
+                $existing[(string)$r['ext_id']] = [
+                    'reseller' => $r['price_manual_reseller'] !== null ? (float)$r['price_manual_reseller'] : null,
+                    'buyer' => $r['price_manual_buyer'] !== null ? (float)$r['price_manual_buyer'] : null,
+                ];
+            }
+        }
+
         $rows = [];
         $allowed = 0;
         foreach ($res['items'] as $item) {
@@ -239,13 +250,15 @@ if (!function_exists('arb_sosmed_sync')) {
             if (!empty($item['refill'])) $bits[] = 'garansi refill';
             if (($item['note'] ?? '') !== '') $bits[] = $item['note'];
             $modal = (float)($item['price'] ?? 0);
+            $over = $existing[(string)$item['id']] ?? ['reseller' => null, 'buyer' => null];
+            $prices = ark_arbakti_prices('sosmed', $platform, $modal, $over);
             $rows[] = [
                 'ext_id' => (string)$item['id'],
                 'name' => mb_substr((string)($item['name'] ?? ''), 0, 190),
                 'brand' => $platform,
                 'price_modal' => $modal,
-                'price_buyer' => round((float)ark_arbakti_prices('sosmed', $platform, $modal)['buyer']),
-                'price_reseller' => round((float)ark_arbakti_prices('sosmed', $platform, $modal)['reseller']),
+                'price_buyer' => round((float)$prices['buyer']),
+                'price_reseller' => round((float)$prices['reseller']),
                 'min' => max(1, (int)($item['min'] ?? 1)),
                 'max' => arb_sosmed_max($item['max'] ?? 0),
                 'note' => mb_substr(implode(' · ', $bits), 0, 255),
@@ -258,10 +271,6 @@ if (!function_exists('arb_sosmed_sync')) {
             arb_sync_log('sosmed', 0, 0, 0, false, 'Tidak ada layanan yang cocok dengan daftar platform.');
             return ['ok' => false, 'error' => 'Tidak ada layanan yang cocok dengan daftar platform.', 'total' => 0, 'inserted' => 0, 'updated' => 0];
         }
-
-        $existing = [];
-        $q = mysqli_query($conn, "SELECT ext_id FROM arbakti_products WHERE source='sosmed'");
-        if ($q) while ($r = mysqli_fetch_assoc($q)) $existing[(string)$r['ext_id']] = true;
 
         $ins = 0;
         $upd = 0;

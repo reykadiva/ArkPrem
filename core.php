@@ -321,9 +321,9 @@ if (!function_exists('ark_arbakti_prices')) {
         if ($res === null) { $res = (float)$p[$src]['reseller']; $from = 'global'; }
         if ($buy === null) { $buy = (float)$p[$src]['buyer']; $from = 'global'; }
 
-        // Markup berupa persen. Nilai di atas 1 dianggap persen, 0-1 dianggap rasio.
+        // Markup selalu berupa persen (contoh: 1 berarti 1%, 15 berarti 15%).
         $apply = static function ($base, $markup) {
-            $rate = $markup > 1 ? ($markup / 100) : $markup;
+            $rate = ((float)$markup) / 100;
             return $base * (1 + $rate);
         };
         $resVal = $apply($modal, $res);
