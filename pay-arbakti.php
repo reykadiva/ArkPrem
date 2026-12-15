@@ -290,7 +290,7 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
                 <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Nominal</span><b style="font-size:11.5px">Rp <?= number_format($amount, 0, ',', '.') ?></b></div>
                 <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Status</span><b style="font-size:11.5px"><?= htmlspecialchars($trx_label) ?></b></div>
                 <?php if ($arb_target !== '' && $is_owner): ?>
-                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Target</span><b style="font-size:11.5px;word-break:break-all"><?= htmlspecialchars(mb_substr($arb_target, 0, 20)) ?><?= mb_strlen($arb_target) > 20 ? '…' : '' ?></b></div>
+                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Target</span><b style="font-size:11.5px;word-break:break-all"><?= htmlspecialchars(substr($arb_target, 0, 20)) ?><?= strlen($arb_target) > 20 ? '…' : '' ?></b></div>
                 <?php endif; ?>
             </div>
             <a href="cek_pesanan.php" class="btn btn-ghost btn-block" style="margin-top:16px">Cek pesanan lain</a>
