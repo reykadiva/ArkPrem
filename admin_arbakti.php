@@ -189,6 +189,61 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'renew') {
             $flash[] = ['ok', 'Saldo Arbakti dimuat ulang.'];
         }
+
+        if ($action === 'sync_manual') {
+            set_time_limit(120);
+
+            // Step 1: Sync katalog fresh dari Arbakti API
+            $syncResult = arb_sync_products(['topup', 'sosmed']);
+            $totalSynced = 0;
+            foreach ($syncResult as $src => $res) {
+                if (!empty($res['ok'])) {
+                    $totalSynced += (int)($res['total'] ?? 0);
+                }
+            }
+
+            // Step 2: Clear invalid manual overrides (harga < modal)
+            mysqli_query($conn, "UPDATE arbakti_products
+                                SET price_manual_reseller = NULL, price_manual_buyer = NULL
+                                WHERE price_manual_reseller < price_modal OR price_manual_buyer < price_modal");
+            $cleared = mysqli_affected_rows($conn);
+
+            // Step 3: Recalculate semua produk dengan harga di bawah modal
+            $fixed = 0;
+            $qFix = mysqli_query($conn, "SELECT * FROM arbakti_products
+                                        WHERE price_reseller < price_modal OR price_buyer < price_modal
+                                        LIMIT 500");
+            if ($qFix) {
+                while ($row = mysqli_fetch_assoc($qFix)) {
+                    $modal = (float)$row['price_modal'];
+                    if ($modal <= 0) continue;
+
+                    $over = [
+                        'reseller' => $row['price_manual_reseller'] !== null ? (float)$row['price_manual_reseller'] : null,
+                        'buyer' => $row['price_manual_buyer'] !== null ? (float)$row['price_manual_buyer'] : null
+                    ];
+
+                    $prices = ark_arbakti_prices($row['source'], (string)$row['brand'], $modal, $over);
+                    $reseller = round((float)$prices['reseller']);
+                    $buyer = round((float)$prices['buyer']);
+
+                    // Apply safeguard
+                    if ($reseller < $modal) $reseller = ceil($modal * 1.05);
+                    if ($buyer < $modal) $buyer = ceil($modal * 1.10);
+                    if ($buyer < $reseller) $buyer = ceil($reseller * 1.05);
+
+                    $id = (int)$row['id'];
+                    mysqli_query($conn, "UPDATE arbakti_products
+                                        SET price_reseller=$reseller, price_buyer=$buyer
+                                        WHERE id=$id LIMIT 1");
+                    $fixed++;
+                }
+            }
+
+            $flash[] = ['ok', 'Sinkronisasi selesai: ' . number_format($totalSynced) . ' produk dari API, ' .
+                        number_format($cleared) . ' override invalid dibersihkan, ' .
+                        number_format($fixed) . ' produk diperbaiki. Semua harga sekarang >= modal.'];
+        }
     }
 }
 
@@ -495,6 +550,24 @@ $tabLabels = [
 
 <?php if ($tab === 'katalog'): ?>
     <div class="space-y-4">
+        <section class="card p-4 md:p-5">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                    <h2 class="text-sm font-extrabold">Sinkronisasi Katalog Manual</h2>
+                    <p class="text-[11px] text-[#9A9AA4] mt-1">Tarik katalog terbaru dari Arbakti API, bersihkan override invalid, dan perbaiki semua harga yang di bawah modal.</p>
+                </div>
+            </div>
+            <form method="post" class="mt-3">
+                <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                <input type="hidden" name="action" value="sync_manual">
+                <button type="submit" class="btn btn-primary" onclick="this.disabled=true;this.textContent='Sedang sinkronisasi...';this.form.submit();">
+                    <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Sinkronkan Katalog Sekarang
+                </button>
+                <p class="text-[10.5px] text-[#FDBA74] mt-2">Proses ini membutuhkan waktu hingga 2 menit. Jangan tutup halaman sampai selesai.</p>
+            </form>
+        </section>
+
         <section class="card p-4 md:p-5">
             <div class="flex items-start justify-between gap-3 flex-wrap">
                 <div>
