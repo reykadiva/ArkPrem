@@ -87,6 +87,11 @@ if ($price <= 0) {
     exit;
 }
 
+// Biaya layanan QRIS 1.5% + Rp 100 ditanggung pembeli
+$basePrice = (int)$price;
+$totalPayment = (int)ceil(($basePrice + 100) / 0.985);
+$serviceFee = $totalPayment - $basePrice;
+
 $trx = 'TRX-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
 $product_name = (string)$product['name'];
 $target_wa = $wa;
@@ -97,7 +102,7 @@ $vals = [
     '0',
     (string)$qty,
     mysqli_real_escape_string($conn, mb_substr($target_wa !== '' ? $target_wa : $target, 0, 25)),
-    (string)$price,
+    (string)$totalPayment,
     'WAITING',
     mysqli_real_escape_string($conn, $product_name),
     $is_reseller ? 'reseller' : 'buyer',
@@ -131,7 +136,7 @@ if (!$ok) {
 
 if ($nick !== '') arb_trx_append_account($trx, 'Nama akun: ' . $nick);
 
-$bill = shopee_create_invoice($trx, $price, $product_name . ' - ' . $target);
+$bill = shopee_create_invoice($trx, $totalPayment, $product_name . ' - ' . $target);
 
 if (empty($bill['ok'])) {
     $msg = (string)($bill['error'] ?? 'Tagihan gagal dibuat.');
