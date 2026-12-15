@@ -169,7 +169,7 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.5 12.5 9.7 17.7 19.5 7.5"/></svg>
                 <div>
                     <b>Pembayaran diterima</b>
-                    <span>Pesanan diproses otomatis. Status diperbarui sendiri.</span>
+                    <span>Pesanan diproses oleh sistem ArkPrem. Status diperbarui otomatis.</span>
                 </div>
             </div>
             <?php elseif ($sp_dead || $failed): ?>

@@ -118,64 +118,58 @@ if (!function_exists('arb_mark_paid')) {
 // ============================================================
 // PRICE GUARD: Validasi Harga Modal
 // ============================================================
-if (!function_exists('arb_check_price_before_order')) {
-    /**
-     * Cek harga modal real-time dari API Arbakti sebelum order.
-     * Return ['ok' => false, 'modal_cost' => X] jika modal > bayar (RUGI)
-     */
-    function arb_check_price_before_order(array $trx) {
-        global $conn;
+if (!function_exists('arb_price_guard_decision')) {
+    function arb_price_guard_decision($source, $unitPrice, $qty, $amountPay) {
+        if (!is_numeric($unitPrice) || (float)$unitPrice <= 0) return ['ok' => false, 'unverified' => true];
+        $qty = max(1, (int)$qty);
+        $cost = $source === 'sosmed' ? (int)ceil((float)$unitPrice * $qty / 1000) : (int)ceil((float)$unitPrice);
+        $amountPay = max(0, (int)$amountPay);
+        return ['ok' => $amountPay > 0 && $cost <= $amountPay, 'modal_cost' => $cost, 'amount_pay' => $amountPay, 'diff' => max(0, $cost - $amountPay)];
+    }
+}
 
+if (!function_exists('arb_check_price_before_order')) {
+    function arb_check_price_before_order(array $trx) {
         $source = (string)($trx['arb_source'] ?? '');
         $qty = max(1, (int)($trx['qty'] ?? 1));
         $amountPay = (int)($trx['amount_pay'] ?? 0);
         $extId = (string)($trx['arb_ext_id'] ?? '');
+        if ($source === '' || $extId === '' || $amountPay <= 0) return ['ok' => false, 'unverified' => true];
 
-        if ($source === '' || $extId === '' || $amountPay <= 0) {
-            return ['ok' => true]; // Skip validasi kalau data tidak lengkap
-        }
-
-        // Ambil harga modal dari database (sudah disync dari API)
-        $modalPrice = 0;
-
-        if ($source === 'topup') {
-            // Topup: harga flat per SKU
-            $extIdEsc = mysqli_real_escape_string($conn, $extId);
-            $q = mysqli_query($conn, "SELECT modal FROM arbakti_products WHERE external_id='$extIdEsc' AND source='topup' LIMIT 1");
-            if ($q && $row = mysqli_fetch_assoc($q)) {
-                $modalPrice = (int)($row['modal'] ?? 0);
+        $meta = json_decode((string)($trx['arb_variant'] ?? ''), true);
+        if (!is_array($meta)) $meta = [];
+        if ($source === 'sosmed') {
+            $id = (string)((int)($meta['service'] ?? 0) ?: (int)$extId);
+            $res = arb_get('/api/v1/sosmed/services');
+            $items = !empty($res['ok']) ? arb_rows_from($res['data'], ['data', 'services', 'items', 'result']) : [];
+            $idKeys = ['id', 'service'];
+            $priceKeys = ['price', 'rate'];
+        } elseif ($source === 'topup') {
+            $id = $extId;
+            $res = arb_get('/api/v1/products');
+            $items = !empty($res['ok']) ? arb_rows_from($res['data'], ['data', 'products', 'items', 'result']) : [];
+            if (!$items) {
+                $res = arb_get('/api/v1/topup/products');
+                $items = !empty($res['ok']) ? arb_rows_from($res['data'], ['data', 'products', 'items', 'result']) : [];
             }
-            $modalCost = $modalPrice * $qty;
-
-        } elseif ($source === 'sosmed') {
-            // Sosmed: harga per 1000 unit
-            $meta = json_decode((string)($trx['arb_variant'] ?? ''), true);
-            $serviceId = (int)($meta['service'] ?? 0);
-            if ($serviceId <= 0) $serviceId = (int)$extId;
-
-            $q = mysqli_query($conn, "SELECT modal FROM arbakti_products WHERE external_id='$serviceId' AND source='sosmed' LIMIT 1");
-            if ($q && $row = mysqli_fetch_assoc($q)) {
-                $modalPrice = (float)($row['modal'] ?? 0); // per 1000 unit
-            }
-
-            // Hitung modal aktual berdasarkan qty
-            $modalCost = (int)ceil(($modalPrice * $qty) / 1000);
-
+            $idKeys = ['sku', 'id'];
+            $priceKeys = ['price', 'price_seller'];
         } else {
-            return ['ok' => true]; // Source tidak dikenal, skip
+            return ['ok' => false, 'unverified' => true];
         }
 
-        // Validasi: modal harus <= bayar
-        if ($modalCost > $amountPay) {
-            return [
-                'ok' => false,
-                'modal_cost' => $modalCost,
-                'amount_pay' => $amountPay,
-                'diff' => $modalCost - $amountPay,
-            ];
+        if (!$items || $id === '0') return ['ok' => false, 'unverified' => true];
+        foreach ($items as $item) {
+            if (!is_array($item)) continue;
+            $match = false;
+            foreach ($idKeys as $key) if ((string)($item[$key] ?? '') === $id) { $match = true; break; }
+            if (!$match) continue;
+            foreach ($priceKeys as $key) {
+                if (isset($item[$key]) && is_numeric($item[$key])) return arb_price_guard_decision($source, $item[$key], $qty, $amountPay);
+            }
+            return ['ok' => false, 'unverified' => true];
         }
-
-        return ['ok' => true, 'modal_cost' => $modalCost];
+        return ['ok' => false, 'unverified' => true];
     }
 }
 
@@ -202,14 +196,18 @@ if (!function_exists('arb_place_order')) {
 
         // ============================================================
         // PRICE GUARD: Cek harga modal aktual sebelum order
+        // Skip jika transaksi sudah PAID (harga terkunci saat bayar)
         // ============================================================
-        $priceCheck = arb_check_price_before_order($trx);
+        $skipPriceGuard = !empty($trx['paid_at']) || in_array($trx['status'] ?? '', ['PAID', 'PROCESSING'], true);
+        $priceCheck = $skipPriceGuard ? ['ok' => true] : arb_check_price_before_order($trx);
         if (!$priceCheck['ok']) {
             // Modal lebih besar dari bayar = RUGI
-            $modalCost = (int)$priceCheck['modal_cost'];
-            $diff = $modalCost - $amountPay;
-            $errMsg = "PRICE GUARD: Order dibatalkan. Modal supplier Rp " . number_format($modalCost, 0, ',', '.')
-                    . " lebih besar dari bayar Rp " . number_format($amountPay, 0, ',', '.')
+            $modalCost = (int)($priceCheck['modal_cost'] ?? 0);
+            $diff = (int)($priceCheck['diff'] ?? 0);
+            $errMsg = !empty($priceCheck['unverified'])
+                ? 'PRICE GUARD: Pesanan dibatalkan karena harga modal terkini tidak dapat diverifikasi.'
+                : "PRICE GUARD: Pesanan dibatalkan. Modal terkini Rp " . number_format($modalCost, 0, ',', '.')
+                    . " melebihi pembayaran Rp " . number_format($amountPay, 0, ',', '.')
                     . ". Selisih Rp " . number_format($diff, 0, ',', '.') . ".";
 
             // Log ke system
@@ -224,10 +222,12 @@ if (!function_exists('arb_place_order')) {
                     'amount_pay' => $amountPay,
                     'modal_cost' => $modalCost,
                     'diff' => $diff,
+                    'unverified' => !empty($priceCheck['unverified']),
                 ]);
             }
 
-            return ['ok' => false, 'error' => $errMsg, 'ref' => '', 'data' => null, 'price_guard' => true];
+            return ['ok' => false, 'error' => $errMsg, 'ref' => '', 'data' => null, 'price_guard' => true,
+                'modal_cost' => $modalCost, 'amount_pay' => $amountPay, 'diff' => $diff];
         }
 
         // ============================================================
