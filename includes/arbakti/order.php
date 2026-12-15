@@ -30,7 +30,7 @@ if (!function_exists('arb_trx_by_inv')) {
 if (!function_exists('arb_trx_set_status')) {
     function arb_trx_set_status($ref, $status, $accountData = null, $supplierStatus = null) {
         global $conn;
-        $allowed = ['WAITING', 'PAID', 'PROCESSING', 'COMPLETED', 'FAILED'];
+        $allowed = ['WAITING', 'PAID', 'PROCESSING', 'COMPLETED', 'FAILED', 'GUARD_HOLD'];
         $status = strtoupper((string)$status);
         if (!in_array($status, $allowed, true)) return false;
         $r = mysqli_real_escape_string($conn, (string)$ref);
@@ -128,11 +128,26 @@ if (!function_exists('arb_price_guard_decision')) {
     }
 }
 
+if (!function_exists('arb_payment_net_amount')) {
+    function arb_payment_net_amount(array $trx) {
+        $gross = max(0, (int)($trx['amount_pay'] ?? 0));
+        if (function_exists('shopee_invoice_find')) {
+            $invoice = shopee_invoice_find((string)($trx['trx_local'] ?? ''));
+            if (is_array($invoice)) {
+                $charged = isset($invoice['amount']) ? (int)$invoice['amount'] : $gross;
+                $fee = max(0, (int)($invoice['fee'] ?? 0));
+                if ($charged > 0) return max(0, $charged - $fee);
+            }
+        }
+        return $gross;
+    }
+}
+
 if (!function_exists('arb_check_price_before_order')) {
     function arb_check_price_before_order(array $trx) {
         $source = (string)($trx['arb_source'] ?? '');
         $qty = max(1, (int)($trx['qty'] ?? 1));
-        $amountPay = (int)($trx['amount_pay'] ?? 0);
+        $amountPay = arb_payment_net_amount($trx);
         $extId = (string)($trx['arb_ext_id'] ?? '');
         if ($source === '' || $extId === '' || $amountPay <= 0) return ['ok' => false, 'unverified' => true];
 
@@ -195,12 +210,13 @@ if (!function_exists('arb_place_order')) {
         }
 
         // ============================================================
-        // PRICE GUARD: Cek harga modal aktual sebelum order
-        // Skip HANYA jika sudah pernah kirim ke supplier (inv_order ada)
-        // Kalau inv_order kosong = order baru pertama kali = HARUS dicek!
-        // ============================================================
-        $skipPriceGuard = !empty($trx['inv_order']);
-        $priceCheck = $skipPriceGuard ? ['ok' => true] : arb_check_price_before_order($trx);
+        if (($trx['supplier_status'] ?? '') === 'PRICE_GUARD' || ($trx['status'] ?? '') === 'GUARD_HOLD') {
+            return ['ok' => false, 'error' => 'PRICE GUARD: Pesanan sudah ditahan dan tidak boleh dikirim ulang.', 'ref' => '', 'data' => null, 'price_guard' => true];
+        }
+
+        // PRICE GUARD wajib dijalankan setiap kali sebelum create order.
+        // inv_order tidak boleh menjadi jalan pintas karena retry dapat memakai data modal terbaru.
+        $priceCheck = arb_check_price_before_order($trx);
         if (!$priceCheck['ok']) {
             // Modal lebih besar dari bayar = RUGI
             $modalCost = (int)($priceCheck['modal_cost'] ?? 0);

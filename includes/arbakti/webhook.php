@@ -74,12 +74,26 @@ if (!function_exists('arb_fulfil')) {
         if (empty($res['ok'])) {
             $errMsg = trim((string)($res['error'] ?? 'Pesanan gagal dikirim ke Arbakti.'));
 
-            // Check kalau ditolak oleh price guard
+            // Price guard menolak bila modal melebihi bayar atau tarif tidak bisa diverifikasi.
             if (!empty($res['price_guard'])) {
-                // Price guard rejection = langsung FAILED
-                arb_trx_set_status($localRef, 'FAILED', $errMsg, 'PRICE_GUARD');
+                $accountData = $errMsg;
+                if (isset($res['modal_cost'], $res['amount_pay'], $res['diff']) && (int)$res['modal_cost'] > 0) {
+                    $accountData .= ' Modal: Rp ' . number_format((int)$res['modal_cost'], 0, ',', '.')
+                        . '; pembayaran: Rp ' . number_format((int)$res['amount_pay'], 0, ',', '.')
+                        . '; selisih: Rp ' . number_format((int)$res['diff'], 0, ',', '.') . '.';
+                }
+                arb_trx_set_status($localRef, 'GUARD_HOLD', $accountData, 'PRICE_GUARD');
                 arb_log('price_guard', 'order blocked ' . $localRef, ['error' => $errMsg]);
-                return ['ok' => true, 'note' => 'blocked by price guard: ' . $errMsg];
+                if (function_exists('ark_log_system')) {
+                    ark_log_system('Arbakti Price Guard', $errMsg, [
+                        'provider' => 'Arbakti',
+                        'event' => 'price_guard.blocked',
+                        'product' => (string)($trx['product_name'] ?? ''),
+                        'wa' => (string)($trx['target_wa'] ?? ''),
+                        'extra' => ['trx' => $localRef, 'source' => (string)($trx['arb_source'] ?? ''), 'service_id' => (string)($trx['arb_ext_id'] ?? '')],
+                    ]);
+                }
+                return ['ok' => true, 'note' => 'blocked by price guard'];
             }
 
             // Error lain = PROCESSING + ERROR status untuk retry
