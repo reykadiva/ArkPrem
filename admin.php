@@ -88,6 +88,10 @@ try {
     if ($col_check && mysqli_num_rows($col_check) == 0) {
         mysqli_query($conn, "ALTER TABLE transactions ADD COLUMN reseller_id INT NULL");
     }
+    $last_login_check = mysqli_query($conn, "SHOW COLUMNS FROM resellers LIKE 'last_login'");
+    if ($last_login_check && mysqli_num_rows($last_login_check) == 0) {
+        mysqli_query($conn, "ALTER TABLE resellers ADD COLUMN last_login DATETIME NULL DEFAULT NULL");
+    }
 } catch (Throwable $e) {
     error_log("Admin auto-migration warning: " . $e->getMessage());
 }
@@ -152,8 +156,50 @@ if (!isset($_SESSION['admin_logged'])) {
     if (isset($_SESSION['admin_logged']) && (string)($_GET['next'] ?? '') === 'arbakti') {
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Location: admin_arbakti.php', true, 303);
-        exit;
+    exit;
+}
+
+// AJAX detail reseller. Admin session only.
+if (isset($_GET['ajax_reseller_detail']) && !empty($_SESSION['admin_logged'])) {
+    @ini_set('display_errors', '0');
+    while (ob_get_level()) ob_end_clean();
+    header('Content-Type: application/json; charset=utf-8');
+    try {
+        $resellerId = (int)$_GET['ajax_reseller_detail'];
+        if ($resellerId < 1) throw new RuntimeException('ID reseller tidak valid.');
+        $rq = mysqli_query($conn, "SELECT id, name, username, whatsapp, status, created_at, last_login FROM resellers WHERE id=$resellerId LIMIT 1");
+        $reseller = $rq ? mysqli_fetch_assoc($rq) : null;
+        if (!$reseller) throw new RuntimeException('Reseller tidak ditemukan.');
+
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $now = new DateTimeImmutable('now', $tz);
+        $monday = $now->modify('monday this week')->setTime(0, 0, 0);
+        $nextMonday = $monday->modify('+7 days');
+        $from = mysqli_real_escape_string($conn, $monday->format('Y-m-d H:i:s'));
+        $until = mysqli_real_escape_string($conn, $nextMonday->format('Y-m-d H:i:s'));
+        $weekQ = mysqli_query($conn, "SELECT COUNT(*) AS total FROM transactions WHERE reseller_id=$resellerId AND status='COMPLETED' AND created_at >= '$from' AND created_at < '$until'");
+        $weekSuccess = $weekQ ? (int)(mysqli_fetch_assoc($weekQ)['total'] ?? 0) : 0;
+
+        $history = [];
+        $hq = mysqli_query($conn, "SELECT t.trx_local, t.product_name, t.amount_pay, t.status, t.created_at, t.arb_source, s.name AS service_name FROM transactions t LEFT JOIN services s ON t.service_id=s.id WHERE t.reseller_id=$resellerId ORDER BY t.id DESC LIMIT 100");
+        if ($hq) while ($row = mysqli_fetch_assoc($hq)) $history[] = $row;
+
+        $premkuTotal = 0.0;
+        $arbaktiTotal = 0.0;
+        foreach ($history as $row) {
+            if (($row['status'] ?? '') !== 'COMPLETED') continue;
+            if (trim((string)($row['arb_source'] ?? '')) !== '') $arbaktiTotal += (float)$row['amount_pay'];
+            else $premkuTotal += (float)$row['amount_pay'];
+        }
+
+        echo json_encode(['ok' => true, 'reseller' => $reseller, 'week_success' => $weekSuccess,
+            'week_range' => $monday->format('d M Y') . ' – ' . $nextMonday->modify('-1 day')->format('d M Y'),
+            'premku_total' => $premkuTotal, 'arbakti_total' => $arbaktiTotal, 'history' => $history], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
     }
+    exit;
+}
 
     if (!isset($_SESSION['admin_logged'])) {
         $q_logo = mysqli_fetch_assoc(mysqli_query($conn, "SELECT setting_value FROM settings WHERE setting_key='web_logo'"))['setting_value'] ?? '';
@@ -1048,14 +1094,14 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 <?php if(!empty($reseller_stats)): ?>
                                     <?php foreach($reseller_stats as $res): ?>
                                         <?php $is_act = ($res['status'] === 'active'); ?>
-                                <tr class="hover:bg-[#27272A] <?= !$is_act ? 'bg-[#C9411F]/5' : '' ?>">
+                                <tr class="hover:bg-[#27272A] cursor-pointer transition-colors <?= !$is_act ? 'bg-[#C9411F]/5' : '' ?>" onclick="openResellerDetail(<?= (int)$res['id'] ?>, event)">
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-xs"><?= htmlspecialchars($res['name']) ?></div>
                                         <div class="text-[11px] text-[#93C5FD] font-bold">@<?= htmlspecialchars($res['username']) ?></div>
                                         <div class="text-[9px] text-[#9A9AA3] font-medium">Gabung: <?= date('d M Y', strtotime($res['created_at'])) ?></div>
                                     </td>
                                     <td class="px-4 py-3 text-xs">
-                                        <a href="https://wa.me/<?= htmlspecialchars(ark_wa_digits($res['whatsapp'])) ?>" target="_blank" rel="noopener" class="text-[#5EEAD4] hover:underline">
+                                        <a href="https://wa.me/<?= htmlspecialchars(ark_wa_digits($res['whatsapp'])) ?>" target="_blank" rel="noopener" class="text-[#5EEAD4] hover:underline" onclick="event.stopPropagation()">
                                             <i class="fa-brands fa-whatsapp"></i> <?= htmlspecialchars(ark_format_wa($res['whatsapp']) ?: (string)$res['whatsapp']) ?>
                                         </a>
                                     </td>
@@ -1067,7 +1113,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                         </span>
                                     </td>
                                     <td class="px-4 py-3 text-center">
-                                        <div class="flex items-center justify-center gap-1.5">
+                                        <div class="flex items-center justify-center gap-1.5" onclick="event.stopPropagation()">
                                             <form method="post" action="?tab=resellers" class="m-0">
                                                 <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
                                                 <input type="hidden" name="toggle_reseller_status" value="1">
@@ -1829,6 +1875,46 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                     input.focus();
                 }
             });
+        let resellerDetailModal = null;
+        function openResellerDetail(id, event) {
+            if (event) event.stopPropagation();
+            if (!resellerDetailModal) {
+                resellerDetailModal = document.createElement('div');
+                resellerDetailModal.id = 'resellerDetailModal';
+                resellerDetailModal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px;';
+                resellerDetailModal.innerHTML = '<div id="resellerDetailPanel" style="background:#1E1E20;border:1px solid #323236;border-radius:14px;width:min(960px,100%);max-height:90vh;overflow:auto;color:#E4E4E7;"></div>';
+                resellerDetailModal.addEventListener('click', function (e) { if (e.target === resellerDetailModal) resellerDetailModal.remove(); });
+                document.body.appendChild(resellerDetailModal);
+            }
+            resellerDetailModal.style.display = 'flex';
+            const panel = document.getElementById('resellerDetailPanel');
+            panel.innerHTML = '<div style="padding:28px;text-align:center;color:#9A9AA4;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat detail reseller...</div>';
+            fetch('admin.php?ajax_reseller_detail=' + encodeURIComponent(id), { headers: { 'X-Requested-With': 'fetch' } })
+                .then(r => r.text().then(text => ({ ok: r.ok, text: text })))
+                .then(resp => {
+                    let data;
+                    try { data = JSON.parse(resp.text); } catch (e) { throw new Error('Respons tidak valid.'); }
+                    if (!resp.ok || !data.ok) throw new Error(data.error || 'Gagal memuat reseller.');
+                    const r = data.reseller;
+                    const money = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+                    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+                    const status = esc(r.status === 'active' ? 'Aktif' : 'Nonaktif');
+                    const lastLogin = r.last_login ? new Date(String(r.last_login).replace(' ', 'T') + '+07:00').toLocaleString('id-ID') : 'Belum pernah login';
+                    const rows = (data.history || []).map(o => {
+                        const inv = esc(o.trx_local);
+                        const prod = esc(o.product_name || o.service_name || 'Produk');
+                        const badge = '<span style="padding:3px 7px;border-radius:999px;font-size:10px;font-weight:800;background:#27272A;border:1px solid #3F3F46;">' + esc(o.status) + '</span>';
+                        return '<tr style="border-top:1px solid #27272A"><td style="padding:9px"><a href="pay.php?trx=' + encodeURIComponent(o.trx_local) + '" target="_blank" rel="noopener" style="color:#5EEAD4;font-weight:800">#' + inv + '</a></td><td style="padding:9px">' + prod + '</td><td style="padding:9px;text-align:right">' + money(o.amount_pay) + '</td><td style="padding:9px;color:#A1A1AA">' + esc(o.created_at) + '</td><td style="padding:9px;text-align:center">' + badge + '</td></tr>';
+                    }).join('');
+                    panel.innerHTML = '<div style="padding:20px"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #323236;padding-bottom:14px"><h3 style="margin:0;font-size:16px">Detail Reseller</h3><button type="button" onclick="closeResellerDetail()" style="background:#27272A;color:#E4E4E7;border:1px solid #3F3F46;border-radius:8px;padding:7px 12px;font-weight:800">Tutup</button></div>' +
+                        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px">' +
+                        [['Nama Lengkap / Konter', r.name], ['Username', '@' + r.username], ['WhatsApp', r.whatsapp], ['Tanggal Bergabung', r.created_at], ['Status Akun', status], ['Terakhir Login', lastLogin]].map(x => '<div style="background:#151517;border:1px solid #34343A;border-radius:9px;padding:11px"><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase">' + x[0] + '</div><div style="font-weight:800;margin-top:4px">' + esc(x[1]) + '</div></div>').join('') +
+                        '</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px"><div style="background:#0a2e2d;border:1px solid #0E9594;border-radius:9px;padding:12px"><div style="font-size:10px;color:#A7F3D0">Transaksi Berhasil Minggu Ini</div><strong style="font-size:20px;color:#5EEAD4">' + data.week_success + '</strong><div style="font-size:10px;color:#A1A1AA">' + esc(data.week_range) + '</div></div><div style="background:#0a2e2d;border:1px solid #0E9594;border-radius:9px;padding:12px"><div style="font-size:10px;color:#A7F3D0">Total Belanja Premku</div><strong style="font-size:16px;color:#5EEAD4">' + money(data.premku_total) + '</strong></div><div style="background:#0a2e2d;border:1px solid #0E9594;border-radius:9px;padding:12px"><div style="font-size:10px;color:#A7F3D0">Total Belanja Arbakti</div><strong style="font-size:16px;color:#5EEAD4">' + money(data.arbakti_total) + '</strong></div></div>' +
+                        '<h4 style="margin:20px 0 8px;font-size:14px">Riwayat Pesanan</h4><div style="overflow:auto;max-height:320px;border:1px solid #323236;border-radius:9px"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead style="background:#27272A"><tr><th style="padding:9px;text-align:left">ID</th><th style="padding:9px;text-align:left">Produk</th><th style="padding:9px;text-align:right">Nominal</th><th style="padding:9px;text-align:left">Waktu</th><th style="padding:9px">Status</th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" style="padding:20px;text-align:center;color:#9A9AA4">Belum ada pesanan.</td></tr>') + '</tbody></table></div></div>';
+                }).catch(err => { panel.innerHTML = '<div style="padding:24px;color:#FCA5A5">Gagal memuat detail: ' + err.message + '</div>'; });
+        }
+        function closeResellerDetail() { if (resellerDetailModal) resellerDetailModal.style.display = 'none'; }
+
         window.openAdminInvoice = function (trxId, isArbakti, event) {
             if (event) event.stopPropagation();
             if (!trxId) return;
