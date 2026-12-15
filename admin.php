@@ -186,11 +186,19 @@ if (isset($_GET['ajax_reseller_detail']) && !empty($_SESSION['admin_logged'])) {
 
         $premkuTotal = 0.0;
         $arbaktiTotal = 0.0;
-        foreach ($history as $row) {
-            if (($row['status'] ?? '') !== 'COMPLETED') continue;
-            if (trim((string)($row['arb_source'] ?? '')) !== '') $arbaktiTotal += (float)$row['amount_pay'];
-            else $premkuTotal += (float)$row['amount_pay'];
+        $sumQ = mysqli_query($conn, "SELECT
+            COALESCE(SUM(CASE WHEN (arb_source IS NULL OR arb_source='') THEN amount_pay ELSE 0 END), 0) AS premku_total,
+            COALESCE(SUM(CASE WHEN arb_source IN ('topup','sosmed') THEN amount_pay ELSE 0 END), 0) AS arbakti_total
+            FROM transactions WHERE reseller_id=$resellerId AND status='COMPLETED'");
+        if ($sumQ) {
+            $sum = mysqli_fetch_assoc($sumQ);
+            $premkuTotal = (float)($sum['premku_total'] ?? 0);
+            $arbaktiTotal = (float)($sum['arbakti_total'] ?? 0);
         }
+        foreach ($history as &$row) {
+            $row['is_arbakti'] = in_array((string)($row['arb_source'] ?? ''), ['topup', 'sosmed'], true);
+        }
+        unset($row);
 
         echo json_encode(['ok' => true, 'reseller' => $reseller, 'week_success' => $weekSuccess,
             'week_range' => $monday->format('d M Y') . ' – ' . $nextMonday->modify('-1 day')->format('d M Y'),
