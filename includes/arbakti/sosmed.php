@@ -15,6 +15,7 @@ if (!function_exists('arb_sosmed_services')) {
      * ribu baris; katalog toko membaca tabel arbakti_products.
      */
     function arb_sosmed_services($refresh = false) {
+        @ini_set('memory_limit', '512M');
         $r = arb_get('/api/v1/sosmed/services', [], 'api', 120);
         if (!$r['ok']) {
             return ['ok' => false, 'error' => $r['error'] ?: 'Layanan sosmed tidak terbaca.', 'items' => []];

@@ -255,6 +255,18 @@ if (!function_exists('arb_request')) {
         }
 
         $json = json_decode($raw, true);
+        if ($json === null && json_last_error() !== JSON_ERROR_NONE) {
+            $jsonErr = json_last_error_msg();
+            $out['error'] = 'Gagal parsing JSON: ' . $jsonErr . ' (HTTP ' . $status . ')';
+            arb_log('http', $method . ' ' . $path . ' json_decode gagal', [
+                'status' => $status,
+                'json_error' => $jsonErr,
+                'json_error_code' => json_last_error(),
+                'raw_size' => strlen($raw),
+                'raw_preview' => substr($raw, 0, 200)
+            ]);
+            return $out;
+        }
         $out['data'] = $json;
         if (is_array($json)) {
             $out['request_id'] = (string)($json['request_id'] ?? '');

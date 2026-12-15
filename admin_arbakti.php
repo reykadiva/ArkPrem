@@ -252,6 +252,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
 
         if ($action === 'sync_sosmed') {
+            @ini_set('memory_limit', '512M');
             set_time_limit(180);
 
             $lockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 5) AS got");
