@@ -50,7 +50,21 @@ $arb_source = (string)($d['arb_source'] ?? '');
 $arb_target = (string)($d['arb_target'] ?? '');
 $product = (string)($d['product_name'] ?? 'Produk digital');
 $qty = max(1, (int)($d['qty'] ?? 1));
-$amount = (int)($d['amount_pay'] ?? 0);
+$totalPayment = (int)($d['amount_pay'] ?? 0);
+
+// Hitung breakdown: Harga Produk vs Biaya Layanan dari invoice ShopeePay
+$basePrice = $totalPayment;
+$serviceFee = 0;
+if ($totalPayment > 0 && $shopee_inv) {
+    $invoiceAmount = (int)($shopee_inv['amount'] ?? $totalPayment);
+    $invoiceFee = max(0, (int)($shopee_inv['fee'] ?? 0));
+    // Kalkulasi mundur: basePrice adalah dana net yang diterima merchant
+    $netReceived = max(0, $invoiceAmount - $invoiceFee);
+    if ($netReceived > 0 && $netReceived < $totalPayment) {
+        $basePrice = $netReceived;
+        $serviceFee = $totalPayment - $basePrice;
+    }
+}
 
 $parsed = arb_parse_meta((string)($d['account_data'] ?? ''));
 $meta = $parsed['meta'];
@@ -161,7 +175,19 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
                 </div>
                 <div style="text-align:right;flex:0 0 auto">
                     <p class="detail-kicker">Total bayar</p>
-                    <p class="ux-amount">Rp <?= number_format($amount, 0, ',', '.') ?></p>
+                    <p class="ux-amount">Rp <?= number_format($totalPayment, 0, ',', '.') ?></p>
+                    <?php if ($serviceFee > 0): ?>
+                    <div style="margin-top:12px;padding-top:12px;border-top:1px dashed rgba(255,255,255,.12);font-size:11.5px;color:var(--text-3);line-height:1.6">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                            <span>Harga Produk</span>
+                            <span style="font-weight:600">Rp <?= number_format($basePrice, 0, ',', '.') ?></span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between">
+                            <span>Biaya Layanan</span>
+                            <span style="font-weight:600">Rp <?= number_format($serviceFee, 0, ',', '.') ?></span>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
