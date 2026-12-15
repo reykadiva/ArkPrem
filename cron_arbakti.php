@@ -90,7 +90,6 @@ if ($retryCutoff === '') {
     $qRetry = mysqli_query($conn, "SELECT * FROM transactions
                                    WHERE arb_source IN ('topup','sosmed')
                                      AND status IN ('PAID','PROCESSING')
-                                     AND COALESCE(supplier_status,'') <> 'PRICE_GUARD'
                                      AND (inv_order IS NULL OR inv_order='')
                                      AND supplier_status IN ('PAID','ERROR')
                                      AND created_at >= '$cutoffEsc'
@@ -109,7 +108,6 @@ if ($retryCutoff === '') {
                AND status IN ('PAID','PROCESSING')
                AND (inv_order IS NULL OR inv_order='')
                AND supplier_status IN ('PAID','ERROR')
-               AND COALESCE(supplier_status,'') <> 'PRICE_GUARD'
              LIMIT 1"
         );
         if (mysqli_affected_rows($conn) !== 1) continue;
