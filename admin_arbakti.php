@@ -502,13 +502,27 @@ $arbaktiBalance = 0;
 $arbaktiBalanceError = '';
 try {
     $whoami = arb_whoami();
-    if (!empty($whoami['ok']) && isset($whoami['data']['balance'])) {
-        $arbaktiBalance = (float)$whoami['data']['balance'];
+    if (!empty($whoami['ok']) && is_array($whoami['data'])) {
+        // Coba berbagai kemungkinan path balance
+        if (isset($whoami['data']['balance'])) {
+            $arbaktiBalance = (float)$whoami['data']['balance'];
+        } elseif (isset($whoami['data']['saldo'])) {
+            $arbaktiBalance = (float)$whoami['data']['saldo'];
+        } elseif (isset($whoami['data']['wallet_balance'])) {
+            $arbaktiBalance = (float)$whoami['data']['wallet_balance'];
+        } elseif (isset($whoami['data']['user']['balance'])) {
+            $arbaktiBalance = (float)$whoami['data']['user']['balance'];
+        } else {
+            // Debug: tampilkan structure jika balance tidak ditemukan
+            $arbaktiBalanceError = 'Field balance tidak ditemukan. Keys: ' . implode(', ', array_keys($whoami['data']));
+        }
     } elseif (!empty($whoami['error'])) {
         $arbaktiBalanceError = $whoami['error'];
+    } else {
+        $arbaktiBalanceError = 'Response tidak valid atau kosong';
     }
 } catch (Throwable $e) {
-    $arbaktiBalanceError = $e->getMessage();
+    $arbaktiBalanceError = 'Exception: ' . $e->getMessage();
 }
 
 $tabLazy = $tab;
