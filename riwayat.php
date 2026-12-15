@@ -448,7 +448,7 @@ $total_orders = count($history);
                     <?php elseif ($order['status'] === 'FAILED'): ?>
                         Pesanan gagal atau dibatalkan. Klik <b>Buka Invoice</b> untuk detail status.
                     <?php else: ?>
-                        Pesanan sedang diproses oleh sistem supplier. Data akun atau SN akan muncul otomatis setelah selesai.
+                        Pesanan sedang diproses oleh sistem ArkPrem. Detail pesanan atau data akun akan muncul otomatis setelah selesai.
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>

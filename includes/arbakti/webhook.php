@@ -114,12 +114,12 @@ if (!function_exists('arb_fulfil')) {
             return ['ok' => true, 'note' => 'pesanan selesai'];
         }
         if (in_array($status, ['failed', 'gagal'], true)) {
-            $msg = (string)($data['message'] ?? 'Pesanan ditolak supplier.');
-            $meta = ['type' => $source, 'error' => $msg !== '' ? $msg : 'Pesanan ditolak supplier.'];
+            $msg = (string)($data['message'] ?? 'Pesanan tidak dapat diproses.');
+            $meta = ['type' => $source, 'error' => $msg !== '' ? $msg : 'Pesanan tidak dapat diproses.'];
             $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Pesanan ditolak supplier.');
+            $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Pesanan tidak dapat diproses.');
             arb_trx_set_status($localRef, 'FAILED', $accountData, 'FAILED');
-            return ['ok' => true, 'note' => 'pesanan gagal di supplier'];
+            return ['ok' => true, 'note' => 'pesanan tidak dapat diproses'];
         }
 
         $sn = trim((string)($data['sn'] ?? ''));
@@ -151,9 +151,9 @@ if (!function_exists('arb_handle_topup')) {
             return ['ok' => true, 'note' => 'topup sukses'];
         }
 
-        $meta = ['type' => 'topup', 'error' => $msg !== '' ? $msg : 'Transaksi gagal di supplier.'];
+        $meta = ['type' => 'topup', 'error' => $msg !== '' ? $msg : 'Transaksi tidak dapat diproses.'];
         $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi gagal di supplier.');
+        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi tidak dapat diproses.');
         arb_trx_set_status($localRef, 'FAILED', $accountData, $supplierStatus !== '' ? $supplierStatus : 'Gagal');
         return ['ok' => true, 'note' => 'topup gagal'];
     }

@@ -165,10 +165,10 @@ foreach ($processing as $trx) {
 
         arb_trx_set_status($ref, 'COMPLETED', $accountData, $status !== '' ? $status : 'Sukses');
     } else {
-        $msg = trim((string)($remote['message'] ?? 'Transaksi gagal di supplier.'));
-        $meta = ['type' => $src, 'error' => $msg !== '' ? $msg : 'Transaksi gagal di supplier.'];
+        $msg = trim((string)($remote['message'] ?? 'Transaksi tidak dapat diproses.'));
+        $meta = ['type' => $src, 'error' => $msg !== '' ? $msg : 'Transaksi tidak dapat diproses.'];
         $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi gagal di supplier.');
+        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi tidak dapat diproses.');
         arb_trx_set_status($ref, 'FAILED', $accountData, $status !== '' ? $status : 'Gagal');
     }
     arb_cron_line('status supplier ' . $ref . ' -> ' . $map);
