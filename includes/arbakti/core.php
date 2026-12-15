@@ -188,9 +188,10 @@ if (!function_exists('arb_request')) {
      * @param string $auth   'api' (x-apikey) atau 'pg' (x-api-key)
      * @return array{ok:bool,status:int,data:mixed,error:string,raw:string,request_id:string}
      */
-    function arb_request($method, $path, $body = null, $auth = 'api', array $query = []) {
+    function arb_request($method, $path, $body = null, $auth = 'api', array $query = [], $timeoutOverride = null) {
         $c = arb_cfg();
         $key = $c['api_key'];
+        $reqTimeout = $timeoutOverride !== null ? max(5, min(120, (int)$timeoutOverride)) : (int)$c['timeout'];
         $out = ['ok' => false, 'status' => 0, 'data' => null, 'error' => '', 'raw' => '', 'request_id' => ''];
 
         if ($key === '') {
@@ -213,7 +214,7 @@ if (!function_exists('arb_request')) {
         }
 
         // Rate limit Arbakti dihitung per akun. Kiriman yang ditolak 429 atau
-        // 5xx diulang sebentar dengan jeda naik, bukan langsung menyerah.
+        // 5xx diulang sebentar dengan jeda naik, kecuali timeout cURL.
         $raw = false;
         $status = 0;
         $curlErr = '';
@@ -222,9 +223,10 @@ if (!function_exists('arb_request')) {
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
             if ($payload !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_ENCODING, '');
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
-            curl_setopt($ch, CURLOPT_TIMEOUT, $c['timeout']);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $reqTimeout);
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $c['verify_ssl']);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $c['verify_ssl'] ? 2 : 0);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
@@ -233,10 +235,12 @@ if (!function_exists('arb_request')) {
 
             $raw = curl_exec($ch);
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErrno = curl_errno($ch);
             $curlErr = curl_error($ch);
             curl_close($ch);
 
-            $worthRetry = ($raw === false || $raw === '' || $status === 429 || $status >= 500);
+            $timedOut = ($curlErrno === CURLE_OPERATION_TIMEDOUT);
+            $worthRetry = !$timedOut && ($raw === false || $raw === '' || $status === 429 || $status >= 500);
             if (!$worthRetry || $attempt === 3) break;
             arb_log('http', $method . ' ' . $path . ' diulang', ['attempt' => $attempt, 'status' => $status]);
             usleep(($status === 429 ? 900000 : 350000) * $attempt);
@@ -281,7 +285,7 @@ if (!function_exists('arb_request')) {
 }
 
 if (!function_exists('arb_get')) {
-    function arb_get($path, array $query = [], $auth = 'api') { return arb_request('GET', $path, null, $auth, $query); }
+    function arb_get($path, array $query = [], $auth = 'api', $timeoutOverride = null) { return arb_request('GET', $path, null, $auth, $query, $timeoutOverride); }
 }
 if (!function_exists('arb_post')) {
     function arb_post($path, array $body = [], $auth = 'api') { return arb_request('POST', $path, $body, $auth); }

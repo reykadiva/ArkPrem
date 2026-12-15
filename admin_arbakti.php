@@ -190,16 +190,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $flash[] = ['ok', 'Saldo Arbakti dimuat ulang.'];
         }
 
-        if ($action === 'sync_manual') {
+        if ($action === 'sync_topup') {
             set_time_limit(120);
 
             $lockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 5) AS got");
             $gotLock = $lockQ ? (int)(mysqli_fetch_assoc($lockQ)['got'] ?? 0) : 0;
 
-            // Step 1: Sync katalog fresh dari Arbakti API (Top Up + Sosmed)
-            $syncResult = [];
             try {
-                $syncResult = arb_sync_products(['topup', 'sosmed']);
+                $syncResult = arb_sync_products(['topup']);
             } finally {
                 if ($gotLock === 1) {
                     @mysqli_query($conn, "SELECT RELEASE_LOCK('arkprem_arbakti_sync')");
@@ -207,27 +205,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
 
             $topupRes = $syncResult['topup'] ?? [];
-            $sosmedRes = $syncResult['sosmed'] ?? [];
             $topupCount = !empty($topupRes['ok']) ? (int)($topupRes['total'] ?? 0) : 0;
-            $sosmedCount = !empty($sosmedRes['ok']) ? (int)($sosmedRes['total'] ?? 0) : 0;
-            $totalSynced = $topupCount + $sosmedCount;
 
-            foreach ($syncResult as $src => $res) {
-                if (empty($res['ok'])) {
-                    $flash[] = ['err', 'Sinkron ' . strtoupper((string)$src) . ' gagal: ' . (string)($res['error'] ?? 'balasan tidak dikenal')];
-                }
+            if (empty($topupRes['ok'])) {
+                $flash[] = ['err', 'Sinkron Top Up gagal: ' . (string)($topupRes['error'] ?? 'balasan tidak dikenal')];
             }
 
-            // Step 2: Clear invalid manual overrides (harga < modal)
             mysqli_query($conn, "UPDATE arbakti_products
                                 SET price_manual_reseller = NULL, price_manual_buyer = NULL
-                                WHERE price_manual_reseller < price_modal OR price_manual_buyer < price_modal");
+                                WHERE source='topup' AND (price_manual_reseller < price_modal OR price_manual_buyer < price_modal)");
             $cleared = mysqli_affected_rows($conn);
 
-            // Step 3: Recalculate semua produk dengan harga di bawah modal
             $fixed = 0;
             $qFix = mysqli_query($conn, "SELECT * FROM arbakti_products
-                                        WHERE price_reseller < price_modal OR price_buyer < price_modal
+                                        WHERE source='topup' AND (price_reseller < price_modal OR price_buyer < price_modal)
                                         LIMIT 500");
             if ($qFix) {
                 while ($row = mysqli_fetch_assoc($qFix)) {
@@ -243,7 +234,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $reseller = round((float)$prices['reseller']);
                     $buyer = round((float)$prices['buyer']);
 
-                    // Apply safeguard
                     if ($reseller < $modal) $reseller = ceil($modal * 1.05);
                     if ($buyer < $modal) $buyer = ceil($modal * 1.10);
                     if ($buyer < $reseller) $buyer = ceil($reseller * 1.05);
@@ -256,10 +246,70 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 }
             }
 
-            $flash[] = ['ok', 'Sinkronisasi selesai: ' . number_format($totalSynced) . ' produk diperbarui (Top Up: ' .
-                        number_format($topupCount) . ', Sosmed: ' . number_format($sosmedCount) . '), ' .
+            $flash[] = ['ok', 'Sinkronisasi Top Up selesai: ' . number_format($topupCount) . ' produk diperbarui, ' .
                         number_format($cleared) . ' override invalid dibersihkan, ' .
-                        number_format($fixed) . ' produk diperbaiki. Semua harga sekarang >= modal.'];
+                        number_format($fixed) . ' produk diperbaiki.'];
+        }
+
+        if ($action === 'sync_sosmed') {
+            set_time_limit(180);
+
+            $lockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 5) AS got");
+            $gotLock = $lockQ ? (int)(mysqli_fetch_assoc($lockQ)['got'] ?? 0) : 0;
+
+            try {
+                $syncResult = arb_sync_products(['sosmed']);
+            } finally {
+                if ($gotLock === 1) {
+                    @mysqli_query($conn, "SELECT RELEASE_LOCK('arkprem_arbakti_sync')");
+                }
+            }
+
+            $sosmedRes = $syncResult['sosmed'] ?? [];
+            $sosmedCount = !empty($sosmedRes['ok']) ? (int)($sosmedRes['total'] ?? 0) : 0;
+
+            if (empty($sosmedRes['ok'])) {
+                $flash[] = ['err', 'Sinkron Sosmed gagal: ' . (string)($sosmedRes['error'] ?? 'balasan tidak dikenal')];
+            }
+
+            mysqli_query($conn, "UPDATE arbakti_products
+                                SET price_manual_reseller = NULL, price_manual_buyer = NULL
+                                WHERE source='sosmed' AND (price_manual_reseller < price_modal OR price_manual_buyer < price_modal)");
+            $cleared = mysqli_affected_rows($conn);
+
+            $fixed = 0;
+            $qFix = mysqli_query($conn, "SELECT * FROM arbakti_products
+                                        WHERE source='sosmed' AND (price_reseller < price_modal OR price_buyer < price_modal)
+                                        LIMIT 500");
+            if ($qFix) {
+                while ($row = mysqli_fetch_assoc($qFix)) {
+                    $modal = (float)$row['price_modal'];
+                    if ($modal <= 0) continue;
+
+                    $over = [
+                        'reseller' => $row['price_manual_reseller'] !== null ? (float)$row['price_manual_reseller'] : null,
+                        'buyer' => $row['price_manual_buyer'] !== null ? (float)$row['price_manual_buyer'] : null
+                    ];
+
+                    $prices = ark_arbakti_prices($row['source'], (string)$row['brand'], $modal, $over);
+                    $reseller = round((float)$prices['reseller']);
+                    $buyer = round((float)$prices['buyer']);
+
+                    if ($reseller < $modal) $reseller = ceil($modal * 1.05);
+                    if ($buyer < $modal) $buyer = ceil($modal * 1.10);
+                    if ($buyer < $reseller) $buyer = ceil($reseller * 1.05);
+
+                    $id = (int)$row['id'];
+                    mysqli_query($conn, "UPDATE arbakti_products
+                                        SET price_reseller=$reseller, price_buyer=$buyer
+                                        WHERE id=$id LIMIT 1");
+                    $fixed++;
+                }
+            }
+
+            $flash[] = ['ok', 'Sinkronisasi Sosmed selesai: ' . number_format($sosmedCount) . ' layanan diperbarui, ' .
+                        number_format($cleared) . ' override invalid dibersihkan, ' .
+                        number_format($fixed) . ' produk diperbaiki.'];
         }
     }
 }
@@ -574,15 +624,25 @@ $tabLabels = [
                     <p class="text-[11px] text-[#9A9AA4] mt-1">Tarik katalog terbaru dari Arbakti API, bersihkan override invalid, dan perbaiki semua harga yang di bawah modal.</p>
                 </div>
             </div>
-            <form method="post" class="mt-3">
-                <input type="hidden" name="csrf" value="<?= $csrf ?>">
-                <input type="hidden" name="action" value="sync_manual">
-                <button type="submit" class="btn btn-primary" onclick="this.disabled=true;this.textContent='Sedang sinkronisasi...';this.form.submit();">
-                    <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                    Sinkronkan Katalog Sekarang
-                </button>
-                <p class="text-[10.5px] text-[#FDBA74] mt-2">Proses ini membutuhkan waktu hingga 2 menit. Jangan tutup halaman sampai selesai.</p>
-            </form>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <form method="post">
+                    <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                    <input type="hidden" name="action" value="sync_topup">
+                    <button type="submit" class="btn btn-primary w-full" onclick="this.disabled=true;this.textContent='Sedang sinkronisasi Top Up...';this.form.submit();">
+                        <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        Sinkron Top Up (~2.000 produk, ~15 detik)
+                    </button>
+                </form>
+                <form method="post">
+                    <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                    <input type="hidden" name="action" value="sync_sosmed">
+                    <button type="submit" class="btn btn-secondary w-full" onclick="this.disabled=true;this.textContent='Sedang sinkronisasi Sosmed...';this.form.submit();">
+                        <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        Sinkron Sosmed (~39.000 layanan, ~90 detik)
+                    </button>
+                </form>
+            </div>
+            <p class="text-[10.5px] text-[#FDBA74] mt-2">Proses Sosmed butuh waktu hingga 2 menit. Jangan tutup halaman sampai selesai. Gunakan tombol terpisah untuk menghindari timeout.</p>
         </section>
 
         <section class="card p-4 md:p-5">

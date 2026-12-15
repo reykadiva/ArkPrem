@@ -21,9 +21,6 @@ if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 
 
 $ready = arb_ready();
-if ($ready && function_exists('arb_sync_if_stale')) {
-    arb_sync_if_stale(600);
-}
 $role = ark_role();
 $is_reseller = $role === 'reseller';
 $current_reseller = $is_reseller ? ark_reseller() : null;
