@@ -177,18 +177,39 @@ foreach ($processing as $trx) {
 // ------------------------------------------------------------
 // 3. Sinkron katalog per sumber maksimal tiap 5 menit
 // ------------------------------------------------------------
+$needSources = [];
 foreach (['topup', 'sosmed'] as $source) {
     $q = mysqli_query($conn, "SELECT created_at FROM arbakti_syncs WHERE source='" . mysqli_real_escape_string($conn, $source) . "' AND ok=1 ORDER BY id DESC LIMIT 1");
     $lastSync = $q ? (mysqli_fetch_assoc($q)['created_at'] ?? null) : null;
-    $needSync = !$lastSync || (time() - strtotime($lastSync)) >= 300;
-    if (!$needSync) continue;
-
-    $row = $source === 'topup' ? (arb_sync_products(['topup'])['topup'] ?? []) : arb_sosmed_sync();
-    if (!empty($row['ok'])) {
-        $synced += (int)($row['total'] ?? 0);
-        arb_cron_line('sinkron ' . $source . ': ' . (int)($row['total'] ?? 0) . ' baris');
+    if (!$lastSync || (time() - strtotime($lastSync)) >= 300) {
+        $needSources[] = $source;
+    }
+}
+$syncedTopup = 0;
+$syncedSosmed = 0;
+if (!empty($needSources)) {
+    $syncLockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 0) AS got");
+    $gotSyncLock = $syncLockQ ? (int)(mysqli_fetch_assoc($syncLockQ)['got'] ?? 0) : 0;
+    if ($gotSyncLock === 1) {
+        try {
+            $syncRes = arb_sync_products($needSources);
+            foreach ($syncRes as $source => $row) {
+                if (!empty($row['ok'])) {
+                    $cnt = (int)($row['total'] ?? 0);
+                    $synced += $cnt;
+                    if ($source === 'topup') $syncedTopup = $cnt;
+                    if ($source === 'sosmed') $syncedSosmed = $cnt;
+                    arb_cron_line('sinkron ' . $source . ': ' . $cnt . ' baris');
+                } else {
+                    arb_cron_line('sinkron ' . $source . ' gagal: ' . (string)($row['error'] ?? 'balasan tidak dikenal'));
+                }
+            }
+            arb_cron_line('total sinkron katalog: ' . $synced . ' (topup=' . $syncedTopup . ', sosmed=' . $syncedSosmed . ')');
+        } finally {
+            @mysqli_query($conn, "SELECT RELEASE_LOCK('arkprem_arbakti_sync')");
+        }
     } else {
-        arb_cron_line('sinkron ' . $source . ' gagal: ' . (string)($row['error'] ?? 'balasan tidak dikenal'));
+        arb_cron_line('sinkron katalog dilewati: proses sync lain sedang berjalan.');
     }
 }
 

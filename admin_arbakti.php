@@ -193,12 +193,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'sync_manual') {
             set_time_limit(120);
 
-            // Step 1: Sync katalog fresh dari Arbakti API
-            $syncResult = arb_sync_products(['topup', 'sosmed']);
-            $totalSynced = 0;
+            $lockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 5) AS got");
+            $gotLock = $lockQ ? (int)(mysqli_fetch_assoc($lockQ)['got'] ?? 0) : 0;
+
+            // Step 1: Sync katalog fresh dari Arbakti API (Top Up + Sosmed)
+            $syncResult = [];
+            try {
+                $syncResult = arb_sync_products(['topup', 'sosmed']);
+            } finally {
+                if ($gotLock === 1) {
+                    @mysqli_query($conn, "SELECT RELEASE_LOCK('arkprem_arbakti_sync')");
+                }
+            }
+
+            $topupRes = $syncResult['topup'] ?? [];
+            $sosmedRes = $syncResult['sosmed'] ?? [];
+            $topupCount = !empty($topupRes['ok']) ? (int)($topupRes['total'] ?? 0) : 0;
+            $sosmedCount = !empty($sosmedRes['ok']) ? (int)($sosmedRes['total'] ?? 0) : 0;
+            $totalSynced = $topupCount + $sosmedCount;
+
             foreach ($syncResult as $src => $res) {
-                if (!empty($res['ok'])) {
-                    $totalSynced += (int)($res['total'] ?? 0);
+                if (empty($res['ok'])) {
+                    $flash[] = ['err', 'Sinkron ' . strtoupper((string)$src) . ' gagal: ' . (string)($res['error'] ?? 'balasan tidak dikenal')];
                 }
             }
 
@@ -240,7 +256,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 }
             }
 
-            $flash[] = ['ok', 'Sinkronisasi selesai: ' . number_format($totalSynced) . ' produk dari API, ' .
+            $flash[] = ['ok', 'Sinkronisasi selesai: ' . number_format($totalSynced) . ' produk diperbarui (Top Up: ' .
+                        number_format($topupCount) . ', Sosmed: ' . number_format($sosmedCount) . '), ' .
                         number_format($cleared) . ' override invalid dibersihkan, ' .
                         number_format($fixed) . ' produk diperbaiki. Semua harga sekarang >= modal.'];
         }
