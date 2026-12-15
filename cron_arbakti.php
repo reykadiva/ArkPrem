@@ -153,10 +153,23 @@ foreach ($processing as $trx) {
         $msg = trim((string)($remote['message'] ?? ($src === 'sosmed' ? 'Pesanan sosmed terkirim penuh.' : 'Transaksi sukses.')));
         $text = $msg !== '' ? $msg : 'Transaksi sukses.';
         if ($sn !== '') $text .= "\nSN: " . $sn;
-        arb_trx_set_status($ref, 'COMPLETED', $text, $status !== '' ? $status : 'Sukses');
+
+        $meta = ['type' => $src];
+        if ($sn !== '') $meta['sn'] = $sn;
+        if ($src === 'sosmed') {
+            $meta['start_count'] = (int)($remote['start_count'] ?? 0);
+            $meta['remains'] = (int)($remote['remains'] ?? 0);
+        }
+        $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $accountData = $metaLine . "\n" . $text;
+
+        arb_trx_set_status($ref, 'COMPLETED', $accountData, $status !== '' ? $status : 'Sukses');
     } else {
         $msg = trim((string)($remote['message'] ?? 'Transaksi gagal di supplier.'));
-        arb_trx_set_status($ref, 'FAILED', $msg !== '' ? $msg : 'Transaksi gagal di supplier.', $status !== '' ? $status : 'Gagal');
+        $meta = ['type' => $src, 'error' => $msg !== '' ? $msg : 'Transaksi gagal di supplier.'];
+        $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi gagal di supplier.');
+        arb_trx_set_status($ref, 'FAILED', $accountData, $status !== '' ? $status : 'Gagal');
     }
     arb_cron_line('status supplier ' . $ref . ' -> ' . $map);
 }

@@ -342,7 +342,7 @@ $is_buyer_order = ($d['role_type'] ?? 'reseller') === 'buyer' || empty($d['resel
 
 // Pisahkan jalur pembayaran: Arbakti memakai QRIS ShopeePay, premium tetap QR Premku.
 if (!empty($d['arb_source'])) {
-    require __DIR__ . '/pay-shopee.php';
+    require __DIR__ . '/pay-arbakti.php';
     exit;
 }
 

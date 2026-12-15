@@ -96,15 +96,29 @@ if (!function_exists('arb_fulfil')) {
         if ($supplierRef !== '') arb_trx_set_inv($localRef, $supplierRef);
 
         $status = strtolower((string)($data['status'] ?? ''));
+        $source = (string)($trx['arb_source'] ?? '');
+
         if (in_array($status, ['success', 'sukses', 'completed'], true)) {
             $items = arb_order_items_text($data);
             $text = $items !== '' ? $items : (string)($data['sn'] ?? ($data['message'] ?? 'Pesanan selesai.'));
-            arb_trx_set_status($localRef, 'COMPLETED', $text, $status !== '' ? $status : 'SUCCESS');
+            $meta = ['type' => $source];
+            $sn = trim((string)($data['sn'] ?? ''));
+            if ($sn !== '') $meta['sn'] = $sn;
+            if ($source === 'sosmed') {
+                $meta['start_count'] = (int)($data['start_count'] ?? 0);
+                $meta['remains'] = (int)($data['remains'] ?? 0);
+            }
+            $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $accountData = $metaLine . "\n" . $text;
+            arb_trx_set_status($localRef, 'COMPLETED', $accountData, $status !== '' ? $status : 'SUCCESS');
             return ['ok' => true, 'note' => 'pesanan selesai'];
         }
         if (in_array($status, ['failed', 'gagal'], true)) {
             $msg = (string)($data['message'] ?? 'Pesanan ditolak supplier.');
-            arb_trx_set_status($localRef, 'FAILED', $msg !== '' ? $msg : 'Pesanan ditolak supplier.', 'FAILED');
+            $meta = ['type' => $source, 'error' => $msg !== '' ? $msg : 'Pesanan ditolak supplier.'];
+            $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Pesanan ditolak supplier.');
+            arb_trx_set_status($localRef, 'FAILED', $accountData, 'FAILED');
             return ['ok' => true, 'note' => 'pesanan gagal di supplier'];
         }
 
@@ -125,14 +139,22 @@ if (!function_exists('arb_handle_topup')) {
         $supplierStatus = (string)($data['status'] ?? '');
 
         if ($event === 'order.success') {
+            $meta = ['type' => 'topup'];
+            if ($sn !== '') $meta['sn'] = $sn;
+            if ($msg !== '') $meta['message'] = $msg;
+            $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $text = $msg;
             if ($sn !== '') $text = ($text !== '' ? $text . "\n" : '') . 'SN: ' . $sn;
             if ($text === '') $text = 'Transaksi sukses.';
-            arb_trx_set_status($localRef, 'COMPLETED', $text, $supplierStatus !== '' ? $supplierStatus : 'Sukses');
+            $accountData = $metaLine . "\n" . $text;
+            arb_trx_set_status($localRef, 'COMPLETED', $accountData, $supplierStatus !== '' ? $supplierStatus : 'Sukses');
             return ['ok' => true, 'note' => 'topup sukses'];
         }
 
-        arb_trx_set_status($localRef, 'FAILED', $msg !== '' ? $msg : 'Transaksi gagal di supplier.', $supplierStatus !== '' ? $supplierStatus : 'Gagal');
+        $meta = ['type' => 'topup', 'error' => $msg !== '' ? $msg : 'Transaksi gagal di supplier.'];
+        $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi gagal di supplier.');
+        arb_trx_set_status($localRef, 'FAILED', $accountData, $supplierStatus !== '' ? $supplierStatus : 'Gagal');
         return ['ok' => true, 'note' => 'topup gagal'];
     }
 }
@@ -142,17 +164,28 @@ if (!function_exists('arb_handle_sosmed')) {
         $trx = arb_find_trx($ref, $data);
         if (!$trx) return ['ok' => true, 'note' => 'ref sosmed tidak dikenal'];
         $localRef = (string)$trx['trx_local'];
-        $remains = trim((string)($data['remains'] ?? ''));
+        $remains = (int)($data['remains'] ?? 0);
+        $startCount = (int)($data['start_count'] ?? 0);
 
         if ($event === 'sosmed.success') {
-            arb_trx_set_status($localRef, 'COMPLETED', 'Pesanan sosmed terkirim penuh.', 'success');
+            $meta = ['type' => 'sosmed', 'start_count' => $startCount, 'remains' => 0];
+            $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $accountData = $metaLine . "\n" . 'Pesanan sosmed terkirim penuh.';
+            arb_trx_set_status($localRef, 'COMPLETED', $accountData, 'success');
             return ['ok' => true, 'note' => 'sosmed sukses'];
         }
         if ($event === 'sosmed.partial') {
-            arb_trx_set_status($localRef, 'PROCESSING', 'Terkirim sebagian, sisa ' . ($remains !== '' ? $remains : '-') . '.', 'partial');
+            $meta = ['type' => 'sosmed', 'start_count' => $startCount, 'remains' => $remains];
+            $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $text = 'Terkirim sebagian, sisa ' . ($remains > 0 ? $remains : '-') . '.';
+            $accountData = $metaLine . "\n" . $text;
+            arb_trx_set_status($localRef, 'PROCESSING', $accountData, 'partial');
             return ['ok' => true, 'note' => 'sosmed partial'];
         }
-        arb_trx_set_status($localRef, 'FAILED', 'Pesanan sosmed gagal di provider.', 'failed');
+        $meta = ['type' => 'sosmed', 'error' => 'Pesanan sosmed gagal di provider.'];
+        $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $accountData = $metaLine . "\n" . 'Pesanan sosmed gagal di provider.';
+        arb_trx_set_status($localRef, 'FAILED', $accountData, 'failed');
         return ['ok' => true, 'note' => 'sosmed gagal'];
     }
 }
