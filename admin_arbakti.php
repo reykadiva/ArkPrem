@@ -93,6 +93,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } else {
         $action = (string)($_POST['action'] ?? '');
 
+        if ($action === 'sync_prepare') {
+            header('Content-Type: application/json; charset=utf-8');
+            $result = arb_sync_prepare();
+            echo json_encode($result, JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($action === 'sync_batch') {
+            header('Content-Type: application/json; charset=utf-8');
+            $batchIndex = (int)($_POST['batch'] ?? 0);
+            $result = arb_sync_batch($batchIndex);
+            echo json_encode($result, JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         if ($action === 'save_api') {
             ark_save_setting('arbakti_enabled', isset($_POST['enabled']) ? '1' : '0');
             $base = trim((string)($_POST['base'] ?? ''));
@@ -625,25 +640,13 @@ $tabLabels = [
                     <p class="text-[11px] text-[#9A9AA4] mt-1">Tarik katalog terbaru dari Arbakti API, bersihkan override invalid, dan perbaiki semua harga yang di bawah modal.</p>
                 </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                <form method="post">
-                    <input type="hidden" name="csrf" value="<?= $csrf ?>">
-                    <input type="hidden" name="action" value="sync_topup">
-                    <button type="submit" class="btn btn-primary w-full" onclick="this.disabled=true;this.textContent='Sedang sinkronisasi Top Up...';this.form.submit();">
-                        <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                        Sinkron Top Up (~2.000 produk, ~15 detik)
-                    </button>
-                </form>
-                <form method="post">
-                    <input type="hidden" name="csrf" value="<?= $csrf ?>">
-                    <input type="hidden" name="action" value="sync_sosmed">
-                    <button type="submit" class="btn btn-secondary w-full" onclick="this.disabled=true;this.textContent='Sedang sinkronisasi Sosmed...';this.form.submit();">
-                        <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                        Sinkron Sosmed (~39.000 layanan, ~90 detik)
-                    </button>
-                </form>
+            <div class="mt-3">
+                <button type="button" id="btnSyncAll" class="btn btn-primary w-full sm:w-auto" onclick="startBatchSync()">
+                    <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Sinkronkan Semua Katalog (~42.000 data, proses bertahap)
+                </button>
+                <p class="text-[10.5px] text-[#FDBA74] mt-2">Proses bertahap per 2.000 data. Popup progres akan muncul dan berjalan otomatis sampai selesai.</p>
             </div>
-            <p class="text-[10.5px] text-[#FDBA74] mt-2">Proses Sosmed butuh waktu hingga 2 menit. Jangan tutup halaman sampai selesai. Gunakan tombol terpisah untuk menghindari timeout.</p>
         </section>
 
         <section class="card p-4 md:p-5">
@@ -1002,6 +1005,142 @@ function copyFrom(id, btn) {
         });
     });
 })();
+
+// ---------- Batch Sync ----------
+function startBatchSync() {
+    var modal = document.getElementById('syncModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'syncModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.innerHTML = '<div style="background:#1E1E20;border:1px solid #323236;border-radius:16px;max-width:800px;width:100%;max-height:90vh;overflow:auto;padding:20px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">' +
+            '<h3 style="font-size:14px;font-weight:800;color:#fff;">Sinkronisasi Katalog Bertahap</h3>' +
+            '<button onclick="closeSyncModal()" style="background:#232327;border:1px solid #34343A;color:#E4E4E7;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">Tutup</button>' +
+            '</div>' +
+            '<div id="syncSummary" style="background:#151517;border:1px solid #34343A;border-radius:12px;padding:12px;margin-bottom:16px;font-size:12px;color:#9A9AA4;"></div>' +
+            '<div style="margin-bottom:16px;">' +
+            '<div style="background:#151517;border-radius:8px;height:24px;overflow:hidden;border:1px solid #34343A;">' +
+            '<div id="syncProgress" style="background:linear-gradient(90deg,#0E9594,#12b3b2);height:100%;width:0%;transition:width 0.3s;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#08201f;"></div>' +
+            '</div>' +
+            '</div>' +
+            '<div style="overflow-x:auto;">' +
+            '<table style="width:100%;border-collapse:collapse;font-size:11px;">' +
+            '<thead><tr style="border-bottom:1px solid #323236;">' +
+            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Kloter</th>' +
+            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Jenis & Rentang</th>' +
+            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Tersimpan</th>' +
+            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Durasi</th>' +
+            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Status</th>' +
+            '</tr></thead>' +
+            '<tbody id="syncTableBody"></tbody>' +
+            '</table>' +
+            '</div>' +
+            '</div>';
+        document.body.appendChild(modal);
+    }
+    modal.style.display = 'flex';
+    document.getElementById('syncSummary').innerHTML = '<div style="text-align:center;padding:20px;"><i class="fa-solid fa-spinner fa-spin" style="font-size:20px;color:#0E9594;"></i><p style="margin-top:8px;color:#9A9AA4;">Mempersiapkan data katalog...</p></div>';
+    document.getElementById('syncProgress').style.width = '0%';
+    document.getElementById('syncProgress').textContent = '';
+    document.getElementById('syncTableBody').innerHTML = '';
+
+    fetch('admin_arbakti.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'csrf=<?= htmlspecialchars($csrf, ENT_QUOTES) ?>&action=sync_prepare'
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (!data.ok) {
+            document.getElementById('syncSummary').innerHTML = '<div style="color:#FCA5A5;"><strong>Error:</strong> ' + (data.error || 'Gagal mempersiapkan data') + '</div>';
+            return;
+        }
+        document.getElementById('syncSummary').innerHTML =
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">' +
+            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Data</div><div style="font-size:16px;font-weight:800;color:#5EEAD4;margin-top:2px;">' + data.total.toLocaleString('id-ID') + '</div></div>' +
+            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Top Up</div><div style="font-size:16px;font-weight:800;color:#FCD34D;margin-top:2px;">' + data.topup.toLocaleString('id-ID') + '</div></div>' +
+            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Sosmed</div><div style="font-size:16px;font-weight:800;color:#FCD34D;margin-top:2px;">' + data.sosmed.toLocaleString('id-ID') + '</div></div>' +
+            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Kloter</div><div style="font-size:16px;font-weight:800;color:#E4E4E7;margin-top:2px;">' + data.batches + ' × 2.000</div></div>' +
+            '</div>';
+
+        var tbody = document.getElementById('syncTableBody');
+        for (var i = 0; i < data.batches; i++) {
+            var start = i * data.batch_size + 1;
+            var end = Math.min((i + 1) * data.batch_size, data.total);
+            var row = tbody.insertRow();
+            row.id = 'batch-row-' + i;
+            row.style.borderBottom = '1px solid #26262A';
+            row.innerHTML =
+                '<td style="padding:8px;color:#E4E4E7;font-weight:700;">' + (i + 1) + '</td>' +
+                '<td style="padding:8px;color:#9A9AA4;">Data ' + start.toLocaleString('id-ID') + ' – ' + end.toLocaleString('id-ID') + '</td>' +
+                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-saved-' + i + '">—</td>' +
+                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-duration-' + i + '">—</td>' +
+                '<td style="padding:8px;" id="batch-status-' + i + '"><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(161,161,170,.12);color:#A1A1AA;border:1px solid rgba(161,161,170,.35);">Menunggu</span></td>';
+        }
+        processBatch(0, data.batches);
+    })
+    .catch(err => {
+        document.getElementById('syncSummary').innerHTML = '<div style="color:#FCA5A5;"><strong>Error:</strong> ' + err.message + '</div>';
+    });
+}
+
+function processBatch(index, total) {
+    if (index >= total) {
+        document.getElementById('syncProgress').style.width = '100%';
+        document.getElementById('syncProgress').textContent = '100%';
+        setTimeout(function() {
+            alert('Sinkronisasi selesai! Total ' + total + ' kloter berhasil diproses.');
+            location.reload();
+        }, 500);
+        return;
+    }
+
+    var statusCell = document.getElementById('batch-status-' + index);
+    var savedCell = document.getElementById('batch-saved-' + index);
+    var durationCell = document.getElementById('batch-duration-' + index);
+
+    statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(14,149,148,.14);color:#5EEAD4;border:1px solid rgba(14,149,148,.4);"><i class="fa-solid fa-spinner fa-spin"></i>Memproses</span>';
+
+    var startTime = Date.now();
+
+    fetch('admin_arbakti.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'csrf=<?= htmlspecialchars($csrf, ENT_QUOTES) ?>&action=sync_batch&batch=' + index
+    })
+    .then(r => r.json())
+    .then(data => {
+        var duration = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
+        durationCell.textContent = duration;
+
+        if (!data.ok) {
+            statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(248,113,113,.12);color:#FCA5A5;border:1px solid rgba(248,113,113,.35);">Gagal</span>';
+            savedCell.innerHTML = '<span style="color:#FCA5A5;">' + (data.error || 'Error') + '</span>';
+            return;
+        }
+
+        savedCell.textContent = (data.inserted + data.updated).toLocaleString('id-ID');
+        statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(14,149,148,.14);color:#5EEAD4;border:1px solid rgba(14,149,148,.4);"><i class="fa-solid fa-check"></i>Selesai</span>';
+
+        var progress = Math.round(((index + 1) / total) * 100);
+        document.getElementById('syncProgress').style.width = progress + '%';
+        document.getElementById('syncProgress').textContent = progress + '%';
+
+        processBatch(index + 1, total);
+    })
+    .catch(err => {
+        var duration = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
+        durationCell.textContent = duration;
+        statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(248,113,113,.12);color:#FCA5A5;border:1px solid rgba(248,113,113,.35);">Error</span>';
+        savedCell.innerHTML = '<span style="color:#FCA5A5;">' + err.message + '</span>';
+    });
+}
+
+function closeSyncModal() {
+    var modal = document.getElementById('syncModal');
+    if (modal) modal.style.display = 'none';
+}
 
 </script>
 </body>
