@@ -16,13 +16,40 @@ if (!function_exists('arb_sosmed_services')) {
      */
     function arb_sosmed_services($refresh = false) {
         @ini_set('memory_limit', '512M');
-        $r = arb_get('/api/v1/sosmed/services', [], 'api', 120);
+
+        $maxAttempts = 3;
+        $r = null;
+        $lastError = '';
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $r = arb_get('/api/v1/sosmed/services', [], 'api', 120);
+
+            if ($r['ok']) {
+                break;
+            }
+
+            $status = $r['status'] ?? 0;
+            $isRetryable = ($status === 502 || $status === 503 || $status === 504 || $status === 0);
+
+            if ($isRetryable && $attempt < $maxAttempts) {
+                arb_log('sosmed', 'arb_get failed, retrying', [
+                    'attempt' => $attempt,
+                    'status' => $status,
+                    'error' => $r['error']
+                ]);
+                sleep(3);
+                continue;
+            }
+
+            break;
+        }
+
         if (!$r['ok']) {
             $errDetail = 'HTTP ' . ($r['status'] ?? 0) . ': ' . ($r['error'] ?: 'Layanan sosmed tidak terbaca.');
             if (!empty($r['raw'])) {
                 $errDetail .= ' | Raw preview: ' . mb_substr($r['raw'], 0, 300);
             }
-            arb_log('sosmed', 'arb_get failed', [
+            arb_log('sosmed', 'arb_get failed after ' . $maxAttempts . ' attempts', [
                 'status' => $r['status'] ?? 0,
                 'error' => $r['error'],
                 'raw_size' => isset($r['raw']) ? strlen($r['raw']) : 0,
@@ -30,6 +57,7 @@ if (!function_exists('arb_sosmed_services')) {
             ]);
             return ['ok' => false, 'error' => $errDetail, 'items' => []];
         }
+
         $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result', 'payload', 'list', 'response']);
 
         // Log struktur saat rows kosong tetapi HTTP sukses
