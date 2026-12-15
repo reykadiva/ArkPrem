@@ -334,7 +334,7 @@ if (!function_exists('ark_arbakti_prices')) {
             $resVal = ark_price_round($resVal, $p['round']);
             $buyVal = ark_price_round($buyVal, $p['round']);
         }
-        
+
         // Safeguard: harga jual HARUS >= modal (tidak boleh rugi)
         if ($resVal < $modal) $resVal = ceil($modal * 1.05); // minimal +5%
         if ($buyVal < $modal) $buyVal = ceil($modal * 1.10); // minimal +10%
@@ -811,6 +811,11 @@ if (!function_exists('ark_reseller')) {
             $from_cookie = (bool)$row;
         }
         if ($row) {
+            $lastLogin = !empty($row['last_login']) ? strtotime((string)$row['last_login']) : 0;
+            if ($lastLogin === 0 || (time() - $lastLogin) >= 900) {
+                global $conn;
+                @mysqli_query($conn, "UPDATE resellers SET last_login=NOW() WHERE id=" . (int)$row['id'] . " LIMIT 1");
+            }
             if (empty($_SESSION['reseller_id']) || (int)$_SESSION['reseller_id'] !== (int)$row['id']) {
                 if ($from_cookie && session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
                     session_regenerate_id(true);

@@ -11,6 +11,12 @@
 require 'config.php';
 require 'core.php';
 
+// Kolom audit login ditambah aman untuk pemasangan lama.
+$lastLoginCol = @mysqli_query($conn, "SHOW COLUMNS FROM resellers LIKE 'last_login'");
+if ($lastLoginCol && mysqli_num_rows($lastLoginCol) === 0) {
+    @mysqli_query($conn, "ALTER TABLE resellers ADD COLUMN last_login DATETIME NULL DEFAULT NULL");
+}
+
 // Sudah punya sesi reseller aktif (termasuk dari cookie ingat-sesi)
 $existing = ark_reseller();
 if ($existing) {
@@ -41,6 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($reseller && password_verify($password, $reseller['password'])) {
             if ($reseller['status'] === 'active') {
+                @mysqli_query($conn, "UPDATE resellers SET last_login=NOW() WHERE id=" . (int)$reseller['id'] . " LIMIT 1");
                 ark_login_reseller($reseller);
                 header("Location: index.php");
                 exit;
