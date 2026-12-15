@@ -497,6 +497,20 @@ try {
     error_log('admin_arbakti qris stats: ' . $e->getMessage());
 }
 
+// Saldo Arbakti
+$arbaktiBalance = 0;
+$arbaktiBalanceError = '';
+try {
+    $whoami = arb_whoami();
+    if (!empty($whoami['ok']) && isset($whoami['data']['balance'])) {
+        $arbaktiBalance = (float)$whoami['data']['balance'];
+    } elseif (!empty($whoami['error'])) {
+        $arbaktiBalanceError = $whoami['error'];
+    }
+} catch (Throwable $e) {
+    $arbaktiBalanceError = $e->getMessage();
+}
+
 $tabLazy = $tab;
 
 // Katalog lapis 3 hanya dimuat saat tab katalog dibuka.
@@ -630,7 +644,7 @@ $tabLabels = [
     <div class="mb-3 px-4 py-3 rounded-xl text-xs font-bold <?= $f[0] === 'ok' ? 'bg-[#0E9594]/10 border border-[#0E9594]/40 text-[#5EEAD4]' : 'bg-[#C9411F]/10 border border-[#C9411F]/40 text-[#FF9B86]' ?>"><?= htmlspecialchars($f[1]) ?></div>
     <?php endforeach; ?>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
         <div class="card p-4">
             <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">QRIS Menunggu Dibayar</p>
             <h2 class="text-xl font-extrabold mt-1"><?= a2_money($qrisPendingSum) ?></h2>
@@ -640,6 +654,16 @@ $tabLabels = [
             <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">QRIS Lunas Hari Ini</p>
             <h2 class="text-xl font-extrabold mt-1"><?= a2_money($qrisPaidSum) ?></h2>
             <p class="text-[10.5px] text-[#9A9AA4] mt-1"><?= (int)$qrisPaidCount ?> tagihan paid</p>
+        </div>
+        <div class="card p-4">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-[#9A9AA4]">Saldo Arbakti</p>
+            <?php if ($arbaktiBalanceError): ?>
+            <h2 class="text-sm font-bold mt-1 text-[#FF9B86]">Error</h2>
+            <p class="text-[10.5px] text-[#9A9AA4] mt-1"><?= htmlspecialchars($arbaktiBalanceError) ?></p>
+            <?php else: ?>
+            <h2 class="text-xl font-extrabold mt-1"><?= a2_money($arbaktiBalance) ?></h2>
+            <p class="text-[10.5px] text-[#9A9AA4] mt-1">Saldo akun Arbakti aktif</p>
+            <?php endif; ?>
         </div>
     </div>
 
