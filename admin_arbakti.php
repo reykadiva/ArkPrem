@@ -1028,8 +1028,9 @@ function startBatchSync() {
             '<table style="width:100%;border-collapse:collapse;font-size:11px;">' +
             '<thead><tr style="border-bottom:1px solid #323236;">' +
             '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Kloter</th>' +
-            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Jenis & Rentang</th>' +
-            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Tersimpan</th>' +
+            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Rentang Data</th>' +
+            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Baru</th>' +
+            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Diperbarui</th>' +
             '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Durasi</th>' +
             '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Status</th>' +
             '</tr></thead>' +
@@ -1057,16 +1058,30 @@ function startBatchSync() {
             return;
         }
 
+        window.syncStats = {
+            totalInserted: 0,
+            totalUpdated: 0,
+            totalCleaned: 0,
+            totalPurged: 0,
+            startTime: Date.now(),
+            prepareData: data
+        };
+
         var hasErrors = data.errors && data.errors.length > 0;
         var hasSosmedIssue = data.sosmed === 0 || (hasErrors && data.errors.some(function(e) { return e.indexOf('Sosmed:') === 0; }));
 
-        document.getElementById('syncSummary').innerHTML =
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">' +
-            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Data</div><div style="font-size:16px;font-weight:800;color:#5EEAD4;margin-top:2px;">' + data.total.toLocaleString('id-ID') + '</div></div>' +
-            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Top Up</div><div style="font-size:16px;font-weight:800;color:#FCD34D;margin-top:2px;">' + data.topup.toLocaleString('id-ID') + '</div></div>' +
-            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Sosmed</div><div style="font-size:16px;font-weight:800;color:' + (data.sosmed > 0 ? '#FCD34D' : '#FCA5A5') + ';margin-top:2px;">' + data.sosmed.toLocaleString('id-ID') + '</div></div>' +
-            '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Kloter</div><div style="font-size:16px;font-weight:800;color:#E4E4E7;margin-top:2px;">' + data.batches + ' × 2.000</div></div>' +
-            '</div>';
+        var summaryHtml = '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px;">';
+        summaryHtml += '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Lolos Filter</div><div style="font-size:16px;font-weight:800;color:#5EEAD4;margin-top:2px;">' + data.total.toLocaleString('id-ID') + ' item</div></div>';
+        summaryHtml += '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Kloter</div><div style="font-size:16px;font-weight:800;color:#E4E4E7;margin-top:2px;">' + data.batches + ' × 2.000</div></div>';
+        summaryHtml += '</div>';
+        summaryHtml += '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:11px;">';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Top Up API:</span> <strong style="color:#FCD34D;">' + data.raw_topup.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">mentah</span></div>';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Top Up Lolos:</span> <strong style="color:#5EEAD4;">' + data.topup.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">(' + data.skipped_topup.toLocaleString('id-ID') + ' dilewati)</span></div>';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Sosmed API:</span> <strong style="color:' + (data.sosmed > 0 ? '#FCD34D' : '#FCA5A5') + ';">' + data.raw_sosmed.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">mentah</span></div>';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Sosmed Lolos:</span> <strong style="color:' + (data.sosmed > 0 ? '#5EEAD4' : '#FCA5A5') + ';">' + data.sosmed.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">(' + data.skipped_sosmed.toLocaleString('id-ID') + ' dilewati)</span></div>';
+        summaryHtml += '</div>';
+
+        document.getElementById('syncSummary').innerHTML = summaryHtml;
 
         if (hasSosmedIssue) {
             var errorHtml = '<div style="background:#3a1414;border:1px solid #7f1d1d;border-radius:12px;padding:12px;margin-top:16px;"><div style="font-size:12px;font-weight:800;color:#FCA5A5;margin-bottom:8px;"><i class="fa-solid fa-triangle-exclamation"></i> Peringatan: Data Sosmed Gagal Dimuat</div>';
@@ -1086,6 +1101,7 @@ function startBatchSync() {
         }
 
         var tbody = document.getElementById('syncTableBody');
+        tbody.innerHTML = '';
         for (var i = 0; i < data.batches; i++) {
             var start = i * data.batch_size + 1;
             var end = Math.min((i + 1) * data.batch_size, data.total);
@@ -1095,7 +1111,8 @@ function startBatchSync() {
             row.innerHTML =
                 '<td style="padding:8px;color:#E4E4E7;font-weight:700;">' + (i + 1) + '</td>' +
                 '<td style="padding:8px;color:#9A9AA4;">Data ' + start.toLocaleString('id-ID') + ' – ' + end.toLocaleString('id-ID') + '</td>' +
-                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-saved-' + i + '">—</td>' +
+                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-new-' + i + '">—</td>' +
+                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-updated-' + i + '">—</td>' +
                 '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-duration-' + i + '">—</td>' +
                 '<td style="padding:8px;" id="batch-status-' + i + '"><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(161,161,170,.12);color:#A1A1AA;border:1px solid rgba(161,161,170,.35);">Menunggu</span></td>';
         }
@@ -1110,15 +1127,28 @@ function processBatch(index, total) {
     if (index >= total) {
         document.getElementById('syncProgress').style.width = '100%';
         document.getElementById('syncProgress').textContent = '100%';
-        setTimeout(function() {
-            alert('Sinkronisasi selesai! Total ' + total + ' kloter berhasil diproses.');
-            location.reload();
-        }, 500);
+
+        var totalTime = ((Date.now() - window.syncStats.startTime) / 1000).toFixed(1);
+        var summaryHtml = '<div style="background:#0a2e2d;border:1px solid #0E9594;border-radius:12px;padding:16px;margin-top:16px;">';
+        summaryHtml += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;"><i class="fa-solid fa-circle-check" style="font-size:20px;color:#5EEAD4;"></i><div style="font-size:14px;font-weight:800;color:#5EEAD4;">Sinkronisasi Selesai</div></div>';
+        summaryHtml += '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:11px;">';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Item Baru:</span> <strong style="color:#5EEAD4;">' + window.syncStats.totalInserted.toLocaleString('id-ID') + '</strong></div>';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Item Diperbarui:</span> <strong style="color:#FCD34D;">' + window.syncStats.totalUpdated.toLocaleString('id-ID') + '</strong></div>';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Override Dibersihkan:</span> <strong style="color:#FDBA74;">' + window.syncStats.totalCleaned.toLocaleString('id-ID') + '</strong></div>';
+        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Item Dihapus:</span> <strong style="color:#FCA5A5;">' + window.syncStats.totalPurged.toLocaleString('id-ID') + '</strong></div>';
+        summaryHtml += '</div>';
+        summaryHtml += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid #34343A;font-size:11px;color:#9A9AA4;">Total waktu eksekusi: <strong style="color:#E4E4E7;">' + totalTime + ' detik</strong></div>';
+        summaryHtml += '<div style="display:flex;gap:8px;margin-top:12px;">';
+        summaryHtml += '<button onclick="closeSyncModal()" style="flex:1;background:#232327;border:1px solid #34343A;color:#E4E4E7;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">Tutup</button>';
+        summaryHtml += '<button onclick="location.reload()" style="flex:1;background:#0E9594;border:1px solid #0E9594;color:#08201f;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">Muat Ulang Halaman</button>';
+        summaryHtml += '</div></div>';
+        document.getElementById('syncSummary').insertAdjacentHTML('beforeend', summaryHtml);
         return;
     }
 
     var statusCell = document.getElementById('batch-status-' + index);
-    var savedCell = document.getElementById('batch-saved-' + index);
+    var newCell = document.getElementById('batch-new-' + index);
+    var updatedCell = document.getElementById('batch-updated-' + index);
     var durationCell = document.getElementById('batch-duration-' + index);
 
     statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(14,149,148,.14);color:#5EEAD4;border:1px solid rgba(14,149,148,.4);"><i class="fa-solid fa-spinner fa-spin"></i>Memproses</span>';
@@ -1137,11 +1167,17 @@ function processBatch(index, total) {
 
         if (!data.ok) {
             statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(248,113,113,.12);color:#FCA5A5;border:1px solid rgba(248,113,113,.35);">Gagal</span>';
-            savedCell.innerHTML = '<span style="color:#FCA5A5;">' + (data.error || 'Error') + '</span>';
+            newCell.innerHTML = '<span style="color:#FCA5A5;">' + (data.error || 'Error') + '</span>';
             return;
         }
 
-        savedCell.textContent = (data.inserted + data.updated).toLocaleString('id-ID');
+        window.syncStats.totalInserted += data.inserted;
+        window.syncStats.totalUpdated += data.updated;
+        if (data.overrides_cleaned) window.syncStats.totalCleaned += data.overrides_cleaned;
+        if (data.purged) window.syncStats.totalPurged += data.purged;
+
+        newCell.textContent = data.inserted.toLocaleString('id-ID');
+        updatedCell.textContent = data.updated.toLocaleString('id-ID');
         statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(14,149,148,.14);color:#5EEAD4;border:1px solid rgba(14,149,148,.4);"><i class="fa-solid fa-check"></i>Selesai</span>';
 
         var progress = Math.round(((index + 1) / total) * 100);
@@ -1154,7 +1190,7 @@ function processBatch(index, total) {
         var duration = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
         durationCell.textContent = duration;
         statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(248,113,113,.12);color:#FCA5A5;border:1px solid rgba(248,113,113,.35);">Error</span>';
-        savedCell.innerHTML = '<span style="color:#FCA5A5;">' + err.message + '</span>';
+        newCell.innerHTML = '<span style="color:#FCA5A5;">' + err.message + '</span>';
     });
 }
 

@@ -710,6 +710,8 @@ if (!function_exists('arb_sync_prepare')) {
             return ['ok' => false, 'error' => 'Database tidak siap.'];
         }
 
+        $startTime = microtime(true);
+
         $existing = [];
         $q = mysqli_query($conn, "SELECT ext_id, variant, price_manual_reseller, price_manual_buyer, source FROM arbakti_products");
         if ($q) {
@@ -725,8 +727,13 @@ if (!function_exists('arb_sync_prepare')) {
         $allItems = [];
         $topupCount = 0;
         $sosmedCount = 0;
+        $skippedTopup = 0;
+        $skippedSosmed = 0;
+        $rawTopup = 0;
+        $rawSosmed = 0;
         $errors = [];
 
+        $apiStartTopup = microtime(true);
         $rTopup = arb_get('/api/v1/products');
         $listTopup = $rTopup['ok'] ? arb_rows_from($rTopup['data'], ['data', 'products', 'items', 'result', 'payload', 'list', 'response']) : [];
         if (!$listTopup) {
@@ -734,14 +741,20 @@ if (!function_exists('arb_sync_prepare')) {
             $listTopup2 = $rTopup2['ok'] ? arb_rows_from($rTopup2['data'], ['data', 'products', 'items', 'result', 'payload', 'list', 'response']) : [];
             if ($listTopup2) { $rTopup = $rTopup2; $listTopup = $listTopup2; }
         }
+        $apiTimeTopup = round(microtime(true) - $apiStartTopup, 2);
+
         if ($listTopup) {
+            $rawTopup = count($listTopup);
             foreach ($listTopup as $p) {
                 if (!is_array($p)) continue;
                 $extId = mb_substr((string)($p['sku'] ?? $p['id'] ?? ''), 0, 96);
                 if ($extId === '') continue;
                 $name = mb_substr((string)($p['product_name'] ?? $p['name'] ?? ''), 0, 190);
                 $brand = mb_substr((string)($p['brand'] ?? ''), 0, 96);
-                if (arb_brand_blocked($brand, $name) !== '' || !arb_brand_allowed($brand, $name)) continue;
+                if (arb_brand_blocked($brand, $name) !== '' || !arb_brand_allowed($brand, $name)) {
+                    $skippedTopup++;
+                    continue;
+                }
                 $modal = (float)($p['price'] ?? $p['price_seller'] ?? 0);
                 $k = 'topup' . "\0" . $extId . "\0";
                 $over = $existing[$k] ?? ['reseller' => null, 'buyer' => null];
@@ -782,11 +795,18 @@ if (!function_exists('arb_sync_prepare')) {
             $errors[] = 'Top Up: ' . $rTopup['error'];
         }
 
+        $apiStartSosmed = microtime(true);
         $resSosmed = function_exists('arb_sosmed_services') ? arb_sosmed_services(true) : ['ok' => false, 'error' => 'Modul sosmed belum dimuat.', 'items' => []];
+        $apiTimeSosmed = round(microtime(true) - $apiStartSosmed, 2);
+
         if (!empty($resSosmed['ok']) && !empty($resSosmed['items'])) {
+            $rawSosmed = count($resSosmed['items']);
             foreach ($resSosmed['items'] as $item) {
                 $platform = arb_sosmed_allowed($item['platform'] ?? '');
-                if ($platform === '') continue;
+                if ($platform === '') {
+                    $skippedSosmed++;
+                    continue;
+                }
                 $extId = mb_substr((string)$item['id'], 0, 96);
                 if ($extId === '') continue;
                 $bits = [];
@@ -842,15 +862,23 @@ if (!function_exists('arb_sync_prepare')) {
 
         $batchSize = 2000;
         $totalBatches = (int)ceil(count($allItems) / $batchSize);
+        $prepareTime = round(microtime(true) - $startTime, 2);
 
         return [
             'ok' => true,
             'total' => count($allItems),
             'topup' => $topupCount,
             'sosmed' => $sosmedCount,
+            'raw_topup' => $rawTopup,
+            'raw_sosmed' => $rawSosmed,
+            'skipped_topup' => $skippedTopup,
+            'skipped_sosmed' => $skippedSosmed,
             'batches' => $totalBatches,
             'batch_size' => $batchSize,
             'errors' => $errors,
+            'api_time_topup' => $apiTimeTopup,
+            'api_time_sosmed' => $apiTimeSosmed,
+            'prepare_time' => $prepareTime,
         ];
     }
 }
@@ -948,14 +976,22 @@ if (!function_exists('arb_sync_batch')) {
         }
 
         $isLast = ($offset + $batchSize) >= count($allItems);
+        $overridesCleaned = 0;
+        $purged = 0;
+
         if ($isLast) {
             @unlink($queueFile);
+
             mysqli_query($conn, "UPDATE arbakti_products
                                 SET price_manual_reseller = NULL, price_manual_buyer = NULL
                                 WHERE price_manual_reseller < price_modal OR price_manual_buyer < price_modal");
+            $overridesCleaned = mysqli_affected_rows($conn);
+
             $topupPurged = function_exists('arb_purge_blocked') ? arb_purge_blocked() : 0;
             $topupPurged += function_exists('arb_purge_disallowed') ? arb_purge_disallowed() : 0;
             $sosmedPurged = function_exists('arb_sosmed_purge_extra') ? arb_sosmed_purge_extra() : 0;
+            $purged = $topupPurged + $sosmedPurged;
+
             arb_sync_log('combined', count($allItems), $ins, $upd, true, 'Sinkronisasi bertahap selesai');
         }
 
@@ -964,6 +1000,8 @@ if (!function_exists('arb_sync_batch')) {
             'inserted' => $ins,
             'updated' => $upd,
             'is_last' => $isLast,
+            'overrides_cleaned' => $overridesCleaned,
+            'purged' => $purged,
         ];
     }
 }
