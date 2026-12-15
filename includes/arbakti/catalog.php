@@ -190,6 +190,11 @@ if (!function_exists('arb_product_save')) {
         $prices = ark_arbakti_prices($source, (string)($row['brand'] ?? ''), $modal, $over);
         $buyer = round((float)$prices['buyer']);
         $reseller = round((float)$prices['reseller']);
+
+        // Final safeguard: harga jual tidak boleh di bawah modal
+        if ($reseller < $modal) $reseller = ceil($modal * 1.05);
+        if ($buyer < $modal) $buyer = ceil($modal * 1.10);
+        if ($buyer < $reseller) $buyer = ceil($reseller * 1.05);
         $stock = (int)($row['stock'] ?? 0);
         $status = !empty($row['status']) ? 1 : 0;
         $note = mysqli_real_escape_string($conn, mb_substr((string)($row['note'] ?? ''), 0, 255));

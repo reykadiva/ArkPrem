@@ -334,6 +334,12 @@ if (!function_exists('ark_arbakti_prices')) {
             $resVal = ark_price_round($resVal, $p['round']);
             $buyVal = ark_price_round($buyVal, $p['round']);
         }
+        
+        // Safeguard: harga jual HARUS >= modal (tidak boleh rugi)
+        if ($resVal < $modal) $resVal = ceil($modal * 1.05); // minimal +5%
+        if ($buyVal < $modal) $buyVal = ceil($modal * 1.10); // minimal +10%
+        if ($buyVal < $resVal) $buyVal = ceil($resVal * 1.05); // buyer > reseller
+
         return ['reseller' => $resVal, 'buyer' => $buyVal, 'source' => $from];
     }
 }

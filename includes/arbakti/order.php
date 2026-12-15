@@ -196,9 +196,10 @@ if (!function_exists('arb_place_order')) {
 
         // ============================================================
         // PRICE GUARD: Cek harga modal aktual sebelum order
-        // Skip jika transaksi sudah PAID (harga terkunci saat bayar)
+        // Skip HANYA jika sudah pernah kirim ke supplier (inv_order ada)
+        // Kalau inv_order kosong = order baru pertama kali = HARUS dicek!
         // ============================================================
-        $skipPriceGuard = !empty($trx['paid_at']) || in_array($trx['status'] ?? '', ['PAID', 'PROCESSING'], true);
+        $skipPriceGuard = !empty($trx['inv_order']);
         $priceCheck = $skipPriceGuard ? ['ok' => true] : arb_check_price_before_order($trx);
         if (!$priceCheck['ok']) {
             // Modal lebih besar dari bayar = RUGI
