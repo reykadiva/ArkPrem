@@ -73,6 +73,16 @@ if (!function_exists('arb_fulfil')) {
         $res = arb_place_order($trx);
         if (empty($res['ok'])) {
             $errMsg = trim((string)($res['error'] ?? 'Pesanan gagal dikirim ke Arbakti.'));
+
+            // Check kalau ditolak oleh price guard
+            if (!empty($res['price_guard'])) {
+                // Price guard rejection = langsung FAILED
+                arb_trx_set_status($localRef, 'FAILED', $errMsg, 'PRICE_GUARD');
+                arb_log('price_guard', 'order blocked ' . $localRef, ['error' => $errMsg]);
+                return ['ok' => true, 'note' => 'blocked by price guard: ' . $errMsg];
+            }
+
+            // Error lain = PROCESSING + ERROR status untuk retry
             arb_trx_set_status($localRef, 'PROCESSING', null, 'ERROR');
             arb_log('fulfil', 'gagal kirim pesanan ' . $localRef, ['error' => $errMsg]);
             if (function_exists('ark_log_system')) {
