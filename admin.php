@@ -1042,7 +1042,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 FROM resellers r
                 LEFT JOIN transactions t ON r.id = t.reseller_id
                 GROUP BY r.id
-                ORDER BY r.id DESC");
+                ORDER BY completed_orders DESC, total_orders DESC, r.id DESC");
             if ($q_res) {
                 while ($rr = mysqli_fetch_assoc($q_res)) {
                     $reseller_stats[] = $rr;
@@ -1084,9 +1084,12 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 </div>
 
                 <div class="xl:col-span-2 bg-[#1E1E20] border border-[#323236] self-start">
-                    <div class="bg-[#27272A] text-[#E4E4E7] border-b border-[#323236] p-4 text-[10px] font-bold tracking-wide flex items-center justify-between">
-                        <span><i class="fa-solid fa-users"></i> Data Reseller</span>
-                        <span><?= count((array)mysqli_fetch_all(mysqli_query($conn, "SELECT id FROM resellers"), MYSQLI_ASSOC)) ?> akun</span>
+                    <div class="bg-[#27272A] text-[#E4E4E7] border-b border-[#323236] p-4 text-[10px] font-bold tracking-wide">
+                        <div class="flex items-center justify-between gap-3 mb-3">
+                            <span><i class="fa-solid fa-users"></i> Data Reseller</span>
+                            <span id="reseller-count"><?= count($reseller_stats) ?> akun</span>
+                        </div>
+                        <input type="text" id="reseller-search" placeholder="Cari nama, username, atau no WA..." class="w-full border border-[#323236] bg-[#1E1E20] text-[#E4E4E7] px-3 py-2 text-xs font-bold">
                     </div>
                     <div class="overflow-x-auto">
                         <table class="rtable w-full text-left font-bold min-w-[760px]">
@@ -1101,11 +1104,14 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                     <th scope="col" class="px-4 py-3 text-center">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-[#27272A] text-sm">
+                            <tbody class="divide-y divide-[#27272A] text-sm" id="reseller-tbody">
                                 <?php if(!empty($reseller_stats)): ?>
                                     <?php foreach($reseller_stats as $res): ?>
                                         <?php $is_act = ($res['status'] === 'active'); ?>
-                                <tr class="hover:bg-[#27272A] cursor-pointer transition-colors <?= !$is_act ? 'bg-[#C9411F]/5' : '' ?>" onclick="openResellerDetail(<?= (int)$res['id'] ?>, event)">
+                                <tr class="reseller-row hover:bg-[#27272A] cursor-pointer transition-colors <?= !$is_act ? 'bg-[#C9411F]/5' : '' ?>" onclick="openResellerDetail(<?= (int)$res['id'] ?>, event)"
+                                    data-name="<?= htmlspecialchars($res['name']) ?>"
+                                    data-username="<?= htmlspecialchars($res['username']) ?>"
+                                    data-wa="<?= htmlspecialchars($res['whatsapp']) ?>">
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-xs"><?= htmlspecialchars($res['name']) ?></div>
                                         <div class="text-[11px] text-[#93C5FD] font-bold">@<?= htmlspecialchars($res['username']) ?></div>
@@ -1779,6 +1785,61 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 }
             });
         }
+
+        // Live search reseller
+        (function () {
+            const searchInput = document.getElementById('reseller-search');
+            const countDisplay = document.getElementById('reseller-count');
+            if (!searchInput) return;
+
+            const rows = Array.from(document.querySelectorAll('.reseller-row'));
+            const totalCount = rows.length;
+
+            searchInput.addEventListener('input', function () {
+                const query = this.value.toLowerCase().trim();
+                let visibleCount = 0;
+
+                rows.forEach(function (row) {
+                    const name = (row.dataset.name || '').toLowerCase();
+                    const username = (row.dataset.username || '').toLowerCase();
+                    const wa = (row.dataset.wa || '').replace(/[^0-9]/g, '');
+
+                    let match = false;
+
+                    // Cocokkan nama
+                    if (name.includes(query)) match = true;
+
+                    // Cocokkan username (dengan atau tanpa @)
+                    if (username.includes(query) || ('@' + username).includes(query)) match = true;
+
+                    // Cocokkan nomor WA (normalisasi angka saja)
+                    if (query.length > 0) {
+                        const queryDigits = query.replace(/[^0-9]/g, '');
+                        if (queryDigits.length > 0) {
+                            // Dukung pencarian 08 atau 628
+                            if (wa.includes(queryDigits)) {
+                                match = true;
+                            } else if (queryDigits.startsWith('08')) {
+                                const normalized = '628' + queryDigits.substring(2);
+                                if (wa.includes(normalized)) match = true;
+                            } else if (queryDigits.startsWith('628')) {
+                                const alt08 = '08' + queryDigits.substring(3);
+                                if (wa.includes(alt08.replace(/[^0-9]/g, ''))) match = true;
+                            }
+                        }
+                    }
+
+                    if (match) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+
+                countDisplay.textContent = visibleCount + ' akun';
+            });
+        })();
 
         async function runCron(type) {
             const url = type === 'depo' ? 'cron_depo.php' : 'cron_ord.php';
