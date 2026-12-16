@@ -92,6 +92,7 @@ if ($retryCutoff === '') {
                                      AND status IN ('PAID','PROCESSING')
                                      AND (inv_order IS NULL OR inv_order='')
                                      AND supplier_status IN ('PAID','ERROR')
+                                     AND COALESCE(retry_count, 0) < 4
                                      AND created_at >= '$cutoffEsc'
                                    ORDER BY id ASC LIMIT 10");
     $toRetry = [];
@@ -100,10 +101,11 @@ if ($retryCutoff === '') {
     foreach ($toRetry as $rTrx) {
         $rRef = (string)$rTrx['trx_local'];
         $rRefEsc = mysqli_real_escape_string($conn, $rRef);
+        $currentRetryCount = max(0, (int)($rTrx['retry_count'] ?? 0));
         mysqli_query(
             $conn,
             "UPDATE transactions
-             SET status='PROCESSING', supplier_status='RETRYING'
+             SET status='PROCESSING', supplier_status='RETRYING', retry_count = COALESCE(retry_count, 0) + 1
              WHERE trx_local='$rRefEsc'
                AND status IN ('PAID','PROCESSING')
                AND (inv_order IS NULL OR inv_order='')
@@ -113,6 +115,21 @@ if ($retryCutoff === '') {
         if (mysqli_affected_rows($conn) !== 1) continue;
         $rTrx['status'] = 'PROCESSING';
         $ret = arb_fulfil($rTrx);
+
+        // Jika retry gagal dan sudah mencapai batas maksimal (akan jadi 4 setelah increment)
+        if (empty($ret['ok']) && $currentRetryCount >= 3) {
+            mysqli_query($conn, "UPDATE transactions SET supplier_status='RETRY_EXHAUSTED' WHERE trx_local='$rRefEsc' LIMIT 1");
+            if (function_exists('ark_log_system')) {
+                ark_log_system('Arbakti - Retry Exhausted', 'Transaksi gagal setelah 4x retry: ' . ($ret['note'] ?? 'tidak ada catatan'), [
+                    'provider' => 'Arbakti',
+                    'event' => 'retry.exhausted',
+                    'product' => (string)($rTrx['product_name'] ?? ''),
+                    'wa' => (string)($rTrx['target_wa'] ?? ''),
+                    'extra' => ['trx' => $rRef, 'retry_count' => ($currentRetryCount + 1)]
+                ]);
+            }
+        }
+
         arb_cron_line('retry supplier ' . $rRef . ' -> ' . ($ret['note'] ?? ''));
     }
 }

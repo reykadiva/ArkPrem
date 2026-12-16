@@ -147,6 +147,8 @@ if (!function_exists('arb_migrate')) {
         ark_add_column('transactions', 'profit_net', "DOUBLE NULL DEFAULT NULL");
         // Catatan pesanan: daftar komentar layanan sosmed tidak muat di arb_variant.
         ark_add_column('transactions', 'arb_note', "TEXT NULL DEFAULT NULL");
+        // Batas percobaan retry untuk mencegah loop tanpa henti.
+        ark_add_column('transactions', 'retry_count', "INT NOT NULL DEFAULT 0");
 
         ark_add_column('arbakti_products', 'min_qty', "INT NOT NULL DEFAULT 1");
         ark_add_column('arbakti_products', 'max_qty', "INT NOT NULL DEFAULT 0");
