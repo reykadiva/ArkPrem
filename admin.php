@@ -892,14 +892,16 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             <span class="shrink-0 text-[#5EEAD4] text-[11.5px] font-bold flex items-center gap-1.5"><span class="hidden sm:inline">Buka</span> <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i></span>
         </a>
 
-        <div class="flex md:flex-wrap gap-2 mb-5 md:mb-8 border-b-2 border-[#323236] pb-3 md:pb-4 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 md:mx-0 md:px-0 md:overflow-visible" role="tablist" aria-label="Bagian Command Center">
-            <button type="button" role="tab" onclick="switchTab('orders')" id="tab-orders" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Orders</button>
-            <button type="button" role="tab" onclick="switchTab('resellers')" id="tab-resellers" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Manajemen Reseller</button>
-            <button type="button" role="tab" onclick="switchTab('products')" id="tab-products" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Harga</button>
-            <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
-            <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
-            <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
-            <button type="button" role="tab" onclick="switchTab('logs')" id="tab-logs" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Log Sistem</button>
+        <div class="mb-5 md:mb-8 overflow-x-auto no-scrollbar -mx-3.5 md:mx-0" role="tablist" aria-label="Bagian Command Center">
+            <div class="flex md:flex-wrap gap-2 px-3.5 py-3 md:px-0 md:py-0 min-w-max md:min-w-0">
+                <button type="button" role="tab" onclick="switchTab('orders')" id="tab-orders" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Orders</button>
+                <button type="button" role="tab" onclick="switchTab('resellers')" id="tab-resellers" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Manajemen Reseller</button>
+                <button type="button" role="tab" onclick="switchTab('products')" id="tab-products" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Harga</button>
+                <button type="button" role="tab" onclick="switchTab('manual')" id="tab-manual" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Produk Manual</button>
+                <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
+                <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
+                <button type="button" role="tab" onclick="switchTab('logs')" id="tab-logs" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Log Sistem</button>
+            </div>
         </div>
 
         <!-- ================= ORDERS ================= -->
@@ -1083,13 +1085,13 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
 
                 </div>
 
-                <div class="xl:col-span-2 bg-[#1E1E20] border border-[#323236] self-start">
+                <div class="xl:col-span-2 bg-[#1E1E20] border border-[#323236] rounded-lg overflow-hidden self-start">
                     <div class="bg-[#27272A] text-[#E4E4E7] border-b border-[#323236] p-4 text-[10px] font-bold tracking-wide">
                         <div class="flex items-center justify-between gap-3 mb-3">
                             <span><i class="fa-solid fa-users"></i> Data Reseller</span>
                             <span id="reseller-count"><?= count($reseller_stats) ?> akun</span>
                         </div>
-                        <input type="text" id="reseller-search" placeholder="Cari nama, username, atau no WA..." class="w-full border border-[#323236] bg-[#1E1E20] text-[#E4E4E7] px-3 py-2 text-xs font-bold">
+                        <input type="text" id="reseller-search" placeholder="Cari nama, username, atau no WA..." class="w-full border border-[#323236] bg-[#1E1E20] text-[#E4E4E7] px-3 py-2 text-xs font-bold rounded">
                     </div>
                     <div class="overflow-x-auto">
                         <table class="rtable w-full text-left font-bold min-w-[760px]">
