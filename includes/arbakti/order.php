@@ -143,7 +143,45 @@ if (!function_exists('arb_place_order')) {
                 'target' => $target,
                 'ref_id' => $ref,
             ]);
-            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
+            if (!$r['ok']) {
+                // Deteksi duplicate reference ID
+                $errorLower = strtolower($r['error'] ?? '');
+                if (strpos($errorLower, 'duplicate') !== false && strpos($errorLower, 'reference') !== false) {
+                    arb_log('order', 'Duplicate reference detected, checking existing order', ['ref' => $ref, 'source' => 'topup']);
+
+                    // Query existing order status dari Arbakti
+                    $existing = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+
+                    if (!empty($existing['ok'])) {
+                        $existingData = is_array($existing['data']['data'] ?? null) ? $existing['data']['data'] : (is_array($existing['data']) ? $existing['data'] : null);
+                        if (is_array($existingData)) {
+                            $existingRef = (string)($existingData['ref_id'] ?? ($existingData['order_id'] ?? ($existingData['id'] ?? '')));
+                            if ($existingRef === '') $existingRef = $ref;
+
+                            arb_log('order', 'Found existing order after duplicate', [
+                                'local_ref' => $ref,
+                                'supplier_ref' => $existingRef,
+                                'status' => ($existingData['status'] ?? 'unknown')
+                            ]);
+
+                            // Update inv_order ke transaksi lokal
+                            arb_trx_set_inv($ref, $existingRef);
+
+                            // Return sukses dengan data existing order
+                            return ['ok' => true, 'error' => '', 'ref' => $existingRef, 'data' => $existingData];
+                        }
+                    }
+
+                    arb_log('order', 'Duplicate detected but cannot retrieve existing order', [
+                        'ref' => $ref,
+                        'check_error' => ($existing['error'] ?? 'query failed'),
+                        'check_status' => ($existing['status'] ?? 0)
+                    ]);
+                }
+
+                // Fallback: return error seperti biasa
+                return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
+            }
             $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
             $sRef = (string)($data['ref_id'] ?? ($data['order_id'] ?? ($data['id'] ?? $ref)));
             return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data];
@@ -167,7 +205,48 @@ if (!function_exists('arb_place_order')) {
             $additional = (string)($meta['additional'] ?? ($meta['comments'] ?? ($trx['arb_note'] ?? '')));
             if (trim($additional) !== '') $body['additional'] = $additional;
             $r = arb_post('/api/v1/sosmed/order', $body);
-            if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
+            if (!$r['ok']) {
+                // Deteksi duplicate reference ID
+                $errorLower = strtolower($r['error'] ?? '');
+                if (strpos($errorLower, 'duplicate') !== false && strpos($errorLower, 'reference') !== false) {
+                    arb_log('order', 'Duplicate reference detected, checking existing order', ['ref' => $ref, 'source' => 'sosmed']);
+
+                    // Query existing order status dari Arbakti (sosmed endpoint, fallback ke check-status)
+                    $existing = arb_get('/api/v1/sosmed/status', ['ref_id' => $ref]);
+                    if (empty($existing['ok']) && (int)($existing['status'] ?? 0) === 404) {
+                        $existing = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+                    }
+
+                    if (!empty($existing['ok'])) {
+                        $existingData = is_array($existing['data']['data'] ?? null) ? $existing['data']['data'] : (is_array($existing['data']) ? $existing['data'] : null);
+                        if (is_array($existingData)) {
+                            $existingRef = (string)($existingData['ref_id'] ?? ($existingData['order_id'] ?? ($existingData['id'] ?? '')));
+                            if ($existingRef === '') $existingRef = $ref;
+
+                            arb_log('order', 'Found existing order after duplicate', [
+                                'local_ref' => $ref,
+                                'supplier_ref' => $existingRef,
+                                'status' => ($existingData['status'] ?? 'unknown')
+                            ]);
+
+                            // Update inv_order ke transaksi lokal
+                            arb_trx_set_inv($ref, $existingRef);
+
+                            // Return sukses dengan data existing order
+                            return ['ok' => true, 'error' => '', 'ref' => $existingRef, 'data' => $existingData];
+                        }
+                    }
+
+                    arb_log('order', 'Duplicate detected but cannot retrieve existing order', [
+                        'ref' => $ref,
+                        'check_error' => ($existing['error'] ?? 'query failed'),
+                        'check_status' => ($existing['status'] ?? 0)
+                    ]);
+                }
+
+                // Fallback: return error seperti biasa
+                return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
+            }
             $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
             $sRef = (string)($data['ref_id'] ?? ($data['order_id'] ?? ($data['id'] ?? $ref)));
             return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data];
