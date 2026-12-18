@@ -536,6 +536,9 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
     </div>
     <?php else: ?>
     <div class="grid-plat">
+        <div class="ark-cat ark-cat-sosmed-grid-left">
+            <img src="assets/cats/kucing_01_duduk_depan.png" alt="" width="46" height="44" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
+        </div>
         <?php foreach (arb_sosmed_platform_list() as $canon => $info): if (!isset($platforms[$canon])) continue; ?>
         <?php $img = arb_sosmed_asset($canon); ?>
         <a class="plat" href="sosmed.php?p=<?= urlencode($canon) ?>">

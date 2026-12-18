@@ -856,6 +856,12 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <p class="hint">Klik game ber-region untuk memilih server</p>
         </div>
         <div class="grid-games">
+            <div class="ark-cat ark-cat-topup-side-r1">
+                <img src="assets/cats/kucing_02_ngintip_tepi.png" alt="" width="48" height="44" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
+            </div>
+            <div class="ark-cat ark-cat-topup-side-r3">
+                <img src="assets/cats/kucing_09_merunduk.png" alt="" width="46" height="52" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
+            </div>
             <?php $firstCard = true; foreach ($games as $g): ?>
             <?php
                 $gCover = arb_game_cover($g['brand']);
