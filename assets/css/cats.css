@@ -1,6 +1,6 @@
 /* ====================================================================
-   ArkPrem - Maskot Kucing Tabby Abu-abu Pixel-art
-   Dekoratif murni, posisi absolut responsif, rendering tajam.
+   ArkPrem - Maskot Kucing Tabby Abu-abu Pixel-art (STATIS)
+   Dekoratif murni, posisi absolut responsif, rendering tajam, NOL animasi.
    ==================================================================== */
 
 .ark-cat {
@@ -23,23 +23,23 @@
   -webkit-user-drag: none;
 }
 
-/* footer kiri bawah */
+/* Footer kiri bawah sejajar logo */
 .ark-cat-footer-left {
-  bottom: 12px;
+  bottom: 24px;
   left: 0;
   width: clamp(42px, 5.5vw, 68px);
   z-index: 2;
 }
 
-/* hero homepage lambai kanan bawah slider */
+/* Homepage hero kanan bawah */
 .ark-cat-hero-wave {
-  bottom: -4px;
+  bottom: 0;
   right: clamp(16px, 4vw, 48px);
   width: clamp(54px, 7vw, 88px);
   z-index: 8;
 }
 
-/* kategori layanan tepi atas kartu */
+/* Kategori layanan tepi atas kartu */
 .ark-cat-svc-peek {
   top: -6px;
   right: clamp(8px, 2vw, 18px);
@@ -54,7 +54,7 @@
   z-index: 3;
 }
 
-/* testimoni tepi atas kartu */
+/* Testimoni tepi atas kartu kiri */
 .ark-cat-testi-love {
   top: -6px;
   left: clamp(10px, 2.5vw, 22px);
@@ -62,7 +62,7 @@
   z-index: 2;
 }
 
-/* modal tepi atas tengah */
+/* Modal tepi atas tengah */
 .ark-cat-modal-peek {
   top: -16px;
   left: 50%;
@@ -71,15 +71,8 @@
   z-index: 3;
 }
 
-/* modal dalam kartu buyer kanan bawah */
-.ark-cat-modal-buyer {
-  bottom: 8px;
-  right: 10px;
-  width: clamp(32px, 4vw, 46px);
-  z-index: 2;
-}
-
-/* modal dalam kartu reseller kanan bawah */
+/* Modal dalam kartu buyer/reseller kanan bawah */
+.ark-cat-modal-buyer,
 .ark-cat-modal-reseller {
   bottom: 8px;
   right: 10px;
@@ -87,7 +80,7 @@
   z-index: 2;
 }
 
-/* botwa hero header kanan atas */
+/* Botwa hero header kanan atas */
 .ark-cat-botwa-header {
   top: clamp(8px, 2vw, 16px);
   right: clamp(12px, 3vw, 32px);
@@ -95,7 +88,7 @@
   z-index: 4;
 }
 
-/* botwa kartu kanan atas tidur */
+/* Botwa kartu tidur/lambai */
 .ark-cat-botwa-card-sleep {
   top: -6px;
   right: 10px;
@@ -103,7 +96,6 @@
   z-index: 3;
 }
 
-/* botwa kartu kiri bawah lambai */
 .ark-cat-botwa-card-wave {
   bottom: 8px;
   right: 12px;
@@ -111,7 +103,7 @@
   z-index: 3;
 }
 
-/* topup hero kanan atas lambai */
+/* Topup hero kanan atas */
 .ark-cat-topup-hero {
   top: clamp(10px, 2.5vw, 22px);
   right: clamp(14px, 3.5vw, 38px);
@@ -119,7 +111,7 @@
   z-index: 4;
 }
 
-/* topup grid kartu pertama tepi atas */
+/* Topup grid kartu pertama tepi atas */
 .ark-cat-topup-first {
   top: -6px;
   left: clamp(8px, 2vw, 16px);
@@ -127,7 +119,7 @@
   z-index: 3;
 }
 
-/* topup grid sisi kanan baris 1 desktop */
+/* Topup grid sisi kanan baris 1 desktop */
 .ark-cat-topup-side-r1 {
   top: 0;
   right: -52px;
@@ -135,7 +127,7 @@
   z-index: 2;
 }
 
-/* topup grid sisi kanan baris 3 desktop */
+/* Topup grid sisi kanan baris 3 desktop */
 .ark-cat-topup-side-r3 {
   top: 0;
   right: -50px;
@@ -143,7 +135,7 @@
   z-index: 2;
 }
 
-/* topup grid bawah kanan sebelah kartu terakhir */
+/* Topup grid bawah kanan */
 .ark-cat-topup-bottom {
   bottom: -8px;
   right: clamp(10px, 2.5vw, 20px);
@@ -151,7 +143,7 @@
   z-index: 2;
 }
 
-/* apps hero kiri paragraf */
+/* Apps hero kiri paragraf */
 .ark-cat-apps-hero {
   top: 50%;
   left: clamp(12px, 3vw, 32px);
@@ -160,16 +152,15 @@
   z-index: 4;
 }
 
-/* apps banner reseller kiri search */
+/* Apps banner reseller kiri atas */
 .ark-cat-apps-banner {
-  top: 50%;
+  top: clamp(8px, 2vw, 18px);
   left: clamp(10px, 2.5vw, 24px);
-  transform: translateY(-50%);
   width: clamp(42px, 5vw, 62px);
   z-index: 3;
 }
 
-/* apps grid sisi kanan baris 1 desktop */
+/* Apps grid sisi kanan baris 1 desktop */
 .ark-cat-apps-side-r1 {
   top: 0;
   right: -54px;
@@ -177,7 +168,7 @@
   z-index: 2;
 }
 
-/* apps grid sisi kiri baris terakhir desktop */
+/* Apps grid sisi kiri baris terakhir desktop */
 .ark-cat-apps-side-left {
   bottom: 0;
   left: -52px;
@@ -185,7 +176,7 @@
   z-index: 2;
 }
 
-/* sosmed hero kiri atas breadcrumb */
+/* Sosmed hero kiri atas breadcrumb */
 .ark-cat-sosmed-top-left {
   top: clamp(8px, 2vw, 18px);
   left: clamp(10px, 2.5vw, 26px);
@@ -193,7 +184,7 @@
   z-index: 4;
 }
 
-/* sosmed hero tombol bawah kiri */
+/* Sosmed hero tombol bawah kiri */
 .ark-cat-sosmed-btn {
   bottom: clamp(10px, 2.5vw, 20px);
   left: clamp(10px, 2.5vw, 24px);
@@ -201,7 +192,7 @@
   z-index: 4;
 }
 
-/* sosmed hero kanan bawah di atas grid */
+/* Sosmed hero kanan bawah */
 .ark-cat-sosmed-corner {
   bottom: -8px;
   right: clamp(12px, 3vw, 32px);
@@ -209,7 +200,7 @@
   z-index: 4;
 }
 
-/* sosmed grid platform kiri bawah YouTube desktop */
+/* Sosmed grid platform kiri bawah YouTube desktop */
 .ark-cat-sosmed-grid-left {
   bottom: 0;
   left: -50px;
@@ -217,33 +208,7 @@
   z-index: 2;
 }
 
-/* Animasi ringan napas/goyang, hanya jika prefers-reduced-motion tidak aktif */
-@media (prefers-reduced-motion: no-preference) {
-  .ark-cat-svc-sleep img,
-  .ark-cat-botwa-card-sleep img {
-    animation: cat-breathe 3s ease-in-out infinite;
-  }
-  
-  .ark-cat-hero-wave img,
-  .ark-cat-botwa-card-wave img,
-  .ark-cat-topup-hero img,
-  .ark-cat-sosmed-btn img {
-    animation: cat-wiggle 2.4s ease-in-out infinite;
-  }
-  
-  @keyframes cat-breathe {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.02); }
-  }
-  
-  @keyframes cat-wiggle {
-    0%, 100% { transform: translateX(0) rotate(0deg); }
-    25% { transform: translateX(-1px) rotate(-1deg); }
-    75% { transform: translateX(1px) rotate(1deg); }
-  }
-}
-
-/* Responsif breakpoint: sembunyikan kucing sisi luar grid desktop di layar kecil */
+/* Responsif: sembunyikan kucing sisi luar grid desktop di layar kecil */
 @media (max-width: 1279px) {
   .ark-cat-topup-side-r1,
   .ark-cat-topup-side-r3,
@@ -254,7 +219,7 @@
   }
 }
 
-/* Tablet: perkecil dan rapikan posisi */
+/* Tablet: perkecil proporsi */
 @media (max-width: 1023px) {
   .ark-cat-hero-wave {
     width: clamp(46px, 6vw, 70px);
@@ -266,7 +231,7 @@
   }
 }
 
-/* Mobile: pertahankan hanya yang aman, sembunyikan yang menumpuk */
+/* Mobile: pertahankan aman, sembunyikan yang menumpuk */
 @media (max-width: 767px) {
   .ark-cat-hero-wave {
     width: clamp(40px, 7vw, 56px);
