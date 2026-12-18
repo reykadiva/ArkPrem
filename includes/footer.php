@@ -21,7 +21,7 @@ $admin_wa = ark_admin_wa();
 $admin_wa_fmt = ark_format_wa($admin_wa);
 ?>
 <style>
-.arkfoot { position: relative; margin: 48px 0 0; padding: 24px 0 18px; border-top: 1px solid #26262A; background: #121212; overflow: visible; }
+.arkfoot { margin: 48px 0 0; padding: 24px 0 18px; border-top: 1px solid #26262A; background: #121212; }
 .arkfoot-in { max-width: 1120px; margin: 0 auto; padding: 0 20px; display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 32px; align-items: start; }
 .arkfoot-logo { height: 24px; width: auto; display: block; }
@@ -50,9 +50,6 @@ $admin_wa_fmt = ark_format_wa($admin_wa);
 }
 </style>
 <footer class="arkfoot">
-    <div class="ark-cat ark-cat-footer-left">
-        <img src="assets/cats/kucing_01_duduk_depan.png" alt="" width="68" height="66" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-    </div>
     <div class="arkfoot-in">
         <div class="arkfoot-brand">
             <img class="arkfoot-logo" data-no-media src="logo_kit/variants/arkprem-horizontal-white.svg" alt="<?= htmlspecialchars($web_name) ?>" width="112" height="36">

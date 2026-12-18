@@ -201,7 +201,6 @@ foreach (ark_manual_catalog() as $mp) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="<?= ark_asset('assets/css/app.css') ?>" rel="stylesheet">
-    <link href="<?= ark_asset('assets/css/cats.css') ?>" rel="stylesheet">
     <style>
     /* pencarian navbar */
     .nav-search { position: relative; flex: 1 1 auto; max-width: 420px; margin: 0 16px; }
@@ -400,9 +399,6 @@ foreach (ark_manual_catalog() as $mp) {
 
     <?php if (!empty($slides)): ?>
     <section class="hero-slider" aria-roledescription="carousel" aria-label="Sorotan ArkPrem">
-        <div class="ark-cat ark-cat-hero-wave">
-            <img src="assets/cats/kucing_10_lambai.png" alt="" width="88" height="82" loading="eager" decoding="async" aria-hidden="true" draggable="false">
-        </div>
         <div class="slide-stage" id="slideStage" tabindex="0">
             <div class="slide-track" id="slideTrack">
                 <?php foreach ($slides as $i => $slide): ?>
@@ -609,15 +605,6 @@ foreach (ark_manual_catalog() as $mp) {
             <?php else: ?>
             <div class="svc-tile">
             <?php endif; ?>
-                <?php if ($svc['code'] === '02'): ?>
-                <div class="ark-cat ark-cat-svc-peek">
-                    <img src="assets/cats/kucing_02_ngintip_tepi.png" alt="" width="56" height="52" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-                </div>
-                <?php elseif ($svc['code'] === '03'): ?>
-                <div class="ark-cat ark-cat-svc-sleep">
-                    <img src="assets/cats/kucing_04_tidur_meringkuk.png" alt="" width="62" height="48" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-                </div>
-                <?php endif; ?>
                 <?php if ($hasArt): ?>
                 <img class="svc-tile-art" src="<?= htmlspecialchars($subject) ?>" alt="" width="112" height="168" decoding="async" fetchpriority="low" data-no-media>
                 <?php endif; ?>
@@ -683,9 +670,6 @@ foreach (ark_manual_catalog() as $mp) {
 
     <div class="testi-grid">
         <article class="testi-card">
-            <div class="ark-cat ark-cat-testi-love">
-                <img src="assets/cats/kucing_19_jatuh_cinta.png" alt="" width="60" height="58" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-            </div>
             <div class="testi-stars" aria-label="5 dari 5 bintang">
                 <?php for ($i = 0; $i < 5; $i++): ?><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg><?php endfor; ?>
             </div>
@@ -813,9 +797,6 @@ $faq = [
 <div id="roleGate" class="gate" role="dialog" aria-modal="true" aria-labelledby="roleGateTitle">
     <div class="gate-backdrop" data-gate-close="buyer"></div>
     <div class="gate-card">
-        <div class="ark-cat ark-cat-modal-peek">
-            <img src="assets/cats/kucing_02_ngintip_tepi.png" alt="" width="68" height="64" loading="eager" decoding="async" aria-hidden="true" draggable="false">
-        </div>
         <div class="gate-head">
             <div>
                 <h2 id="roleGateTitle">Mau masuk sebagai apa?</h2>
@@ -827,18 +808,12 @@ $faq = [
         </div>
         <div class="gate-grid">
             <button type="button" class="gate-opt" data-buyer onclick="dismissRoleGate()">
-                <div class="ark-cat ark-cat-modal-buyer">
-                    <img src="assets/cats/kucing_16_kedip_melet.png" alt="" width="46" height="52" loading="eager" decoding="async" aria-hidden="true" draggable="false">
-                </div>
                 <span class="gate-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7 8V6.5a5 5 0 0 1 10 0V8h2.5a1 1 0 0 1 1 1.08l-1.1 10A2 2 0 0 1 17.42 21H6.58a2 2 0 0 1-1.99-1.84l-1.1-10A1 1 0 0 1 4.5 8H7Zm2 0h6V6.5a3 3 0 0 0-6 0V8Z"/></svg></span>
                 <b>Masuk sebagai Buyer</b>
                 <span>Belanja tanpa login. Harga Buyer tampil di katalog.</span>
                 <span class="go">Jelajahi layanan <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
             </button>
             <a href="login.php" class="gate-opt reseller">
-                <div class="ark-cat ark-cat-modal-reseller">
-                    <img src="assets/cats/kucing_18_smug.png" alt="" width="46" height="52" loading="eager" decoding="async" aria-hidden="true" draggable="false">
-                </div>
                 <span class="gate-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M4.6 4.8 3 9.2V10a3 3 0 0 0 3 3v6.5a1 1 0 0 0 1 1h4v-5h2v5h4a1 1 0 0 0 1-1V13a3 3 0 0 0 3-3v-.8l-1.6-4.4a2 2 0 0 0-1.9-1.3h-11a2 2 0 0 0-1.9 1.3Z"/></svg></span>
                 <b>Masuk sebagai Reseller</b>
                 <span>Login pakai username dan password untuk harga modal.</span>

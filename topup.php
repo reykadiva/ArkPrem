@@ -214,7 +214,6 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="<?= ark_asset('assets/css/app.css') ?>" rel="stylesheet">
-    <link href="<?= ark_asset('assets/css/cats.css') ?>" rel="stylesheet">
 </head>
 <body>
 
@@ -856,13 +855,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <p class="hint">Klik game ber-region untuk memilih server</p>
         </div>
         <div class="grid-games">
-            <div class="ark-cat ark-cat-topup-side-r1">
-                <img src="assets/cats/kucing_02_ngintip_tepi.png" alt="" width="48" height="44" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-            </div>
-            <div class="ark-cat ark-cat-topup-side-r3">
-                <img src="assets/cats/kucing_09_merunduk.png" alt="" width="46" height="52" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-            </div>
-            <?php $firstCard = true; foreach ($games as $g): ?>
+            <?php foreach ($games as $g): ?>
             <?php
                 $gCover = arb_game_cover($g['brand']);
                 $pickerJson = $g['picker'] ? htmlspecialchars(json_encode($g['picker'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8') : '';
@@ -870,11 +863,6 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
             <a class="gcard" href="topup.php?brand=<?= urlencode($g['brand']) ?>"
                <?= $g['picker'] ? 'data-region-picker="' . $pickerJson . '"' : '' ?>
                aria-label="Top up <?= htmlspecialchars($g['brand']) ?><?= $g['picker'] ? ', pilih region dulu' : '' ?>">
-                <?php if ($firstCard): $firstCard = false; ?>
-                <div class="ark-cat ark-cat-topup-first">
-                    <img src="assets/cats/kucing_04_tidur_meringkuk.png" alt="" width="56" height="44" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-                </div>
-                <?php endif; ?>
                 <div class="gcard-art" data-media-initial="<?= htmlspecialchars($g['brand']) ?>">
                     <?php if ($gCover !== ''): ?>
                     <img src="<?= htmlspecialchars($gCover) ?>" alt="Artwork <?= htmlspecialchars($g['brand']) ?>" width="520" height="736" loading="lazy" decoding="async">
@@ -892,9 +880,6 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 </div>
             </a>
             <?php endforeach; ?>
-        </div>
-        <div class="ark-cat ark-cat-topup-bottom">
-            <img src="assets/cats/kucing_06_duduk_meong.png" alt="" width="58" height="60" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
         </div>
     </section>
 

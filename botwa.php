@@ -94,7 +94,6 @@ foreach (ark_manual_catalog() as $mp) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="<?= ark_asset('assets/css/cats.css') ?>" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
 
     <script>
@@ -311,9 +310,6 @@ foreach (ark_manual_catalog() as $mp) {
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <?php $botwaArt = 'assets/services/bot-wa.webp'; ?>
         <section class="bp-hero" aria-labelledby="botwaTitle">
-            <div class="ark-cat ark-cat-botwa-header">
-                <img src="assets/cats/kucing_02_ngintip_tepi.png" alt="" width="64" height="60" loading="eager" decoding="async" aria-hidden="true" draggable="false">
-            </div>
             <?php if (is_file(__DIR__ . '/' . $botwaArt)): ?>
             <img class="bp-hero-art" data-no-media src="<?= htmlspecialchars($botwaArt) ?>" alt="" width="520" height="693" fetchpriority="high" decoding="async">
             <?php endif; ?>

@@ -231,7 +231,6 @@ uasort($library, function($a, $b) {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="<?= ark_asset('assets/css/cats.css') ?>" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -408,10 +407,7 @@ uasort($library, function($a, $b) {
         <?php if(!$is_reseller): ?>
         <!-- Ajakan Reseller -->
         <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
-            <div class="bg-[#1B1B1E] border border-[#34343A] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 sm:justify-between relative">
-                <div class="ark-cat ark-cat-apps-banner">
-                    <img src="assets/cats/kucing_05_pounce_ekor_naik.png" alt="" width="62" height="58" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-                </div>
+            <div class="bg-[#1B1B1E] border border-[#34343A] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 sm:justify-between">
                 <div class="flex items-start gap-3">
                     <div class="w-9 h-9 rounded-lg bg-poppyCoral/15 text-poppyCoral flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-store text-sm"></i>
@@ -447,13 +443,7 @@ uasort($library, function($a, $b) {
             <?php endif; ?>
 
             <!-- Product Grid -->
-            <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4 relative">
-                <div class="ark-cat ark-cat-apps-side-r1">
-                    <img src="assets/cats/kucing_07_jilat_kaki.png" alt="" width="50" height="54" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-                </div>
-                <div class="ark-cat ark-cat-apps-side-left">
-                    <img src="assets/cats/kucing_17_miring_bingung.png" alt="" width="48" height="52" loading="lazy" decoding="async" aria-hidden="true" draggable="false">
-                </div>
+            <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4">
                 <?php foreach($library as $key => $brand):
                     $is_ready = !empty($brand['has_ready_stock']);
                     $jsonItems = htmlspecialchars(json_encode($brand['products']), ENT_QUOTES, 'UTF-8');
