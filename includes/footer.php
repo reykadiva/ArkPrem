@@ -90,3 +90,4 @@ $admin_wa_fmt = ark_format_wa($admin_wa);
         <span>Pembayaran QRIS otomatis 24 jam</span>
     </div>
 </footer>
+<script src="assets/js/snow.js?v=1" defer></script>
