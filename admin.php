@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'core.php';
+require __DIR__ . '/includes/log_center.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -131,15 +132,18 @@ if (!isset($_SESSION['admin_logged'])) {
             $error_login = "Form kedaluwarsa. Muat ulang halaman lalu masuk lagi.";
         } elseif ($attempts >= 8) {
             $error_login = "Kebanyakan percobaan dari jaringan ini. Coba lagi 15 menit lagi.";
+            ark_log_auth('admin', 'admin', 'blocked', ['ip' => $ip, 'password_length' => strlen((string)$_POST['pass']), 'attempts' => $attempts . '/8']);
         } elseif (ark_admin_pass_ok((string)$_POST['pass'])) {
             session_regenerate_id(true);
             $_SESSION['admin_logged'] = true;
+            ark_log_auth('admin', 'admin', 'success', ['ip' => $ip, 'password_length' => strlen((string)$_POST['pass'])]);
             if ($throttle && isset($book[$ip])) {
                 unset($book[$ip]);
                 admin_throttle_write($throttle, $book);
             }
         } else {
             $error_login = "Password salah.";
+            ark_log_auth('admin', 'admin', 'password_wrong', ['ip' => $ip, 'password_length' => strlen((string)$_POST['pass']), 'attempts' => ($attempts + 1) . '/8']);
             if ($throttle) {
                 $book[$ip][] = time();
                 admin_throttle_write($throttle, $book);

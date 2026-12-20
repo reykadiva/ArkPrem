@@ -20,6 +20,7 @@ require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
 require __DIR__ . '/includes/shopee.php';
 require __DIR__ . '/includes/arbakti/init.php';
+require __DIR__ . '/includes/log_center.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Robots-Tag: noindex');
@@ -62,6 +63,7 @@ if ($isShopee) {
     }
     if (!$inv) {
         arb_log('webhook', 'shopee: transaksi tidak dikenal', ['tid' => $tid, 'body' => substr($raw, 0, 250)]);
+        ark_log_webhook('shopee', $tid, 0, 'invoice_not_found', ['http_code' => 404, 'reason' => 'Invoice tidak ditemukan', 'payload' => $body]);
         http_response_code(404);
         echo json_encode(['ok' => false, 'error' => 'transaction_not_found']);
         exit;
@@ -69,6 +71,7 @@ if ($isShopee) {
 
     if (!shopee_verify_sign($tid, $status, $sign)) {
         arb_log('webhook', 'shopee: sign salah', ['trx' => $inv['trx_local'], 'tid' => $tid, 'status' => $status]);
+        ark_log_webhook('shopee', (string)$inv['trx_local'], (float)$inv['amount'], 'signature_invalid', ['signature_valid' => false, 'http_code' => 401, 'reason' => 'Signature tidak valid', 'payload' => $body]);
         http_response_code(401);
         echo json_encode(['ok' => false, 'error' => 'invalid_signature']);
         exit;
@@ -76,6 +79,7 @@ if ($isShopee) {
 
     if ($amount > 0 && (int)$inv['amount'] !== $amount) {
         arb_log('webhook', 'shopee: nominal tidak cocok', ['trx' => $inv['trx_local'], 'kirim' => $amount, 'tagihan' => (int)$inv['amount']]);
+        ark_log_webhook('shopee', (string)$inv['trx_local'], (float)$inv['amount'], 'amount_mismatch', ['signature_valid' => true, 'http_code' => 409, 'reason' => 'Nominal tidak cocok: tagihan=' . $inv['amount'] . ', diterima=' . $amount, 'payload' => $body]);
         http_response_code(409);
         echo json_encode(['ok' => false, 'error' => 'amount_mismatch']);
         exit;
@@ -84,6 +88,7 @@ if ($isShopee) {
     $fingerprint = arb_event_fingerprint('shopee.' . $status, $tid, (string)$amount);
     $claimed = arb_event_claim($fingerprint, 'shopee.' . $status, (string)$inv['trx_local'], 1, $raw, 'diterima');
     if (!$claimed) {
+        ark_log_webhook('shopee', (string)$inv['trx_local'], (float)$inv['amount'], 'duplicate', ['signature_valid' => true, 'http_code' => 200, 'reason' => 'Callback duplikat (sudah diproses sebelumnya)', 'payload' => $body]);
         echo json_encode(['ok' => true, 'duplicate' => true]);
         exit;
     }
@@ -128,6 +133,7 @@ if ($isShopee) {
     arb_log('webhook', 'shopee.' . $status . ' ' . (!empty($result['ok']) ? 'ok' : 'gagal') . ' trx=' . $trx, [
         'note' => $result['note'] ?? '',
     ]);
+    ark_log_webhook('shopee', $trx, (float)$inv['amount'], !empty($result['ok']) ? 'processed' : 'failed', ['signature_valid' => true, 'http_code' => 200, 'reason' => $result['note'] ?? 'Proses webhook selesai', 'payload' => $body]);
     exit;
 }
 
@@ -144,6 +150,7 @@ if ($cfg['secret'] === '' || !arb_verify_signature($raw, $timestamp, $signature,
         'ip' => $_SERVER['REMOTE_ADDR'] ?? '',
         'body' => substr($raw, 0, 300),
     ]);
+    ark_log_webhook('arbakti', $ref !== '' ? $ref : 'unknown', 0, 'signature_invalid', ['signature_valid' => false, 'http_code' => 401, 'reason' => 'Arbakti signature invalid', 'payload' => $body]);
     http_response_code(401);
     echo json_encode(['ok' => false, 'error' => 'signature_invalid']);
     exit;

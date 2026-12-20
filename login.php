@@ -10,6 +10,7 @@
  */
 require 'config.php';
 require 'core.php';
+require __DIR__ . '/includes/log_center.php';
 
 // Kolom audit login ditambah aman untuk pemasangan lama.
 $lastLoginCol = @mysqli_query($conn, "SHOW COLUMNS FROM resellers LIKE 'last_login'");
@@ -49,12 +50,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($reseller['status'] === 'active') {
                 @mysqli_query($conn, "UPDATE resellers SET last_login=NOW() WHERE id=" . (int)$reseller['id'] . " LIMIT 1");
                 ark_login_reseller($reseller);
+                ark_log_auth('reseller', $username, 'success', ['ip' => $_SERVER['REMOTE_ADDR'] ?? '', 'password_length' => strlen($password)]);
                 header("Location: index.php");
                 exit;
             }
             $error_login = "Akun Anda berstatus nonaktif. Silakan hubungi Customer Service.";
+            ark_log_auth('reseller', $username, 'blocked', ['ip' => $_SERVER['REMOTE_ADDR'] ?? '', 'password_length' => strlen($password)]);
+        } elseif ($reseller) {
+            $error_login = "Username atau password salah.";
+            ark_log_auth('reseller', $username, 'password_wrong', ['ip' => $_SERVER['REMOTE_ADDR'] ?? '', 'password_length' => strlen($password)]);
         } else {
             $error_login = "Username atau password salah.";
+            ark_log_auth('reseller', $username, 'account_not_found', ['ip' => $_SERVER['REMOTE_ADDR'] ?? '', 'password_length' => strlen($password)]);
         }
     }
 }
