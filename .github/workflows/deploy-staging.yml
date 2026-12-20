@@ -1,0 +1,88 @@
+name: Deploy Staging to cPanel via FTP
+
+on:
+  push:
+    branches:
+      - staging
+  workflow_dispatch:
+
+jobs:
+  web-deploy:
+    name: Deploy Staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install lftp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lftp
+
+      - name: Sync files via lftp
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_STAGING_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_STAGING_PASSWORD }}
+        run: |
+          cat > "$RUNNER_TEMP/deploy.lftp" <<EOF
+          set ftp:ssl-allow no
+          set ftp:prefer-epsv false
+          set ftp:passive-mode true
+          set net:max-retries 3
+          set net:timeout 30
+          set net:reconnect-interval-base 5
+          set net:reconnect-interval-multiplier 2
+          set xfer:use-temp-file true
+          set xfer:temp-file-name *.arkpremtmp
+          set mirror:parallel-transfer-count 3
+          open "$FTP_SERVER"
+          user "$FTP_USERNAME" "$FTP_PASSWORD"
+          mirror --reverse --no-perms --parallel=3 \
+            --exclude-glob .git/ \
+            --exclude-glob .git/** \
+            --exclude-glob .github/ \
+            --exclude-glob .github/** \
+            --exclude-glob .agents/ \
+            --exclude-glob .agents/** \
+            --exclude-glob tools/ \
+            --exclude-glob tools/** \
+            --exclude-glob AGENTS.md \
+            --exclude-glob skills-lock.json \
+            --exclude-glob .htaccess \
+            --exclude-glob .user.ini \
+            --exclude-glob config.php \
+            --exclude-glob worker.php \
+            --exclude-glob php.ini \
+            --exclude-glob _cron_orders.lock \
+            --exclude-glob _cron_arbakti.lock \
+            --exclude-glob debug_log.txt \
+            --exclude-glob error_log \
+            --exclude-glob LICENSE.txt \
+            --exclude-glob storage/*.key \
+            --exclude-glob storage/*.json \
+            --exclude-glob storage/logs/ \
+            --exclude-glob storage/logs/** \
+            ./ /
+          quit
+          EOF
+
+          ok=0
+          for attempt in 1 2 3; do
+            if lftp -f "$RUNNER_TEMP/deploy.lftp"; then ok=1; break; fi
+            echo "upload percobaan $attempt gagal, ulang 15 detik lagi"
+            sleep 15
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::deploy staging gagal setelah 3 percobaan"
+            exit 1
+          fi
+
+      - name: Cek staging masih hidup (terkunci 401)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://staging.arkprem.web.id/)
+          echo "staging balikin $code"
+          if [ "$code" != "401" ]; then
+            echo "::error::staging balikin $code (harusnya 401 karena Directory Privacy aktif)"
+            exit 1
+          fi
