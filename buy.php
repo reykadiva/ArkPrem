@@ -11,6 +11,7 @@
 require 'config.php';
 require 'core.php';
 require_once __DIR__ . '/includes/premku/client.php';
+require_once __DIR__ . '/includes/log_center.php';
 
 // ============================================================
 // DUAL MODE: BUYER (tanpa login) / RESELLER (login)
@@ -492,6 +493,20 @@ if (!empty($coupon_code)) {
         $maxDisc = (float)($coupon['max_discount'] ?? 0);
         if ($maxDisc > 0 && $discount > $maxDisc) $discount = $maxDisc;
         $final_coupon = $coupon_code;
+        ark_log_anomaly('voucher', $coupon_code, 'success', ['reason' => 'Voucher dipakai checkout: diskon Rp ' . number_format($discount, 0, ',', '.')]);
+    } else {
+        $reasonCode = 'not_found';
+        $reasonText = 'Kode voucher tidak ditemukan';
+        $qAny = mysqli_query($conn, "SELECT * FROM coupons WHERE code='$coupon_code' LIMIT 1");
+        $anyCoupon = $qAny ? mysqli_fetch_assoc($qAny) : null;
+        if ($anyCoupon) {
+            if ((string)$anyCoupon['status'] !== 'active') { $reasonCode = 'inactive'; $reasonText = 'Voucher tidak aktif'; }
+            elseif ((string)$anyCoupon['expired_at'] < date('Y-m-d')) { $reasonCode = 'expired'; $reasonText = 'Voucher kedaluwarsa'; }
+            elseif ((int)$anyCoupon['quota'] <= 0) { $reasonCode = 'quota_exceeded'; $reasonText = 'Kuota voucher habis'; }
+            elseif ($subtotal < (float)$anyCoupon['min_order']) { $reasonCode = 'min_order_not_met'; $reasonText = 'Minimal belanja Rp ' . number_format((float)$anyCoupon['min_order'], 0, ',', '.') . ' belum terpenuhi (subtotal Rp ' . number_format($subtotal, 0, ',', '.') . ')'; }
+            else { $reasonCode = 'invalid'; $reasonText = 'Voucher tidak valid'; }
+        }
+        ark_log_anomaly('voucher', $coupon_code, $reasonCode, ['reason' => $reasonText]);
     }
 }
 
@@ -501,6 +516,7 @@ $coupon_claimed = false;
 if ($final_coupon !== null) {
     mysqli_query($conn, "UPDATE coupons SET quota = quota - 1 WHERE code='$final_coupon' AND quota > 0");
     if (mysqli_affected_rows($conn) !== 1) {
+        ark_log_anomaly('voucher', (string)$coupon_code, 'quota_exceeded', ['reason' => 'Kuota kupon habis saat diklaim']);
         echo json_encode(['success' => false, 'message' => 'Kuota kupon baru saja habis. Silakan hapus kode kupon atau coba lagi.']);
         exit;
     }

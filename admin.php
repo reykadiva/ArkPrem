@@ -435,8 +435,13 @@ if($adminCsrfOk && isset($_POST['save_prices'])) {
     $pb = $pb_raw === '' ? null : max(0, (float)$pb_raw);
 
     if ($id > 0) {
+        $oldPriceRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT price_reseller, price_buyer FROM services WHERE id='$id' LIMIT 1"));
+        $oldPriceText = 'reseller=' . (($oldPriceRow['price_reseller'] ?? null) === null ? 'auto' : (string)$oldPriceRow['price_reseller'])
+            . ', buyer=' . (($oldPriceRow['price_buyer'] ?? null) === null ? 'auto' : (string)$oldPriceRow['price_buyer']);
+        $newPriceText = 'reseller=' . ($pr === null ? 'auto' : (string)$pr) . ', buyer=' . ($pb === null ? 'auto' : (string)$pb);
         if ($pr === null && $pb === null) {
             mysqli_query($conn, "DELETE FROM services WHERE id='$id' AND order_type <> 'manual'");
+            ark_log_audit('admin', 'admin', 'products', 'reset', 'Produk #' . $id, ['before' => $oldPriceText, 'after' => 'auto markup (harga manual dihapus)']);
             $alert = ['type' => 'success', 'title' => 'Kembali ke auto', 'text' => 'Harga manual produk ini dihapus, sekarang ikut Auto Markup.'];
         } else {
             $pr_sql = $pr === null ? 'NULL' : (string)$pr;
@@ -449,6 +454,7 @@ if($adminCsrfOk && isset($_POST['save_prices'])) {
                         price_buyer = VALUES(price_buyer),
                         price_jual = VALUES(price_jual)";
             if (mysqli_query($conn, $sql)) {
+                ark_log_audit('admin', 'admin', 'products', 'update', 'Produk #' . $id, ['before' => $oldPriceText, 'after' => $newPriceText]);
                 $alert = ['type' => 'success', 'title' => 'Harga disimpan', 'text' => 'Harga Reseller dan Buyer untuk produk #' . $id . ' sudah diperbarui.'];
             }
         }
@@ -483,6 +489,10 @@ if($adminCsrfOk && isset($_POST['add_manual_product'])) {
             mysqli_query($conn, "UPDATE services SET manual_placement='$placeNew' WHERE id='$new_id' LIMIT 1");
             admin_manual_save_packages($new_id, $packages);
             list($saved, $skipped) = admin_manual_upload_images($new_id, 0);
+            ark_log_audit('admin', 'admin', 'manual', 'create', 'Manual #' . $new_id, [
+                'before' => null,
+                'after' => $name . ' | paket: ' . count($packages) . ' | stok: ' . $stock . ' | harga mulai reseller=' . $min_reseller . ', buyer=' . $min_buyer,
+            ]);
             $text = $name . ' sudah tampil di katalog Manual Order dengan ' . count($packages) . ' paket.';
             if ($saved > 0) $text .= ' ' . $saved . ' foto tersimpan.';
             if ($skipped > 0) $text .= ' ' . $skipped . ' foto dilewati (maksimal 5 foto, format jpg/png/webp/gif, maksimal 3MB).';
@@ -499,7 +509,7 @@ if($adminCsrfOk && isset($_POST['update_manual_product'])) {
     $desc = trim((string)($_POST['description'] ?? ''));
     $stock = max(0, (int)($_POST['stock'] ?? 0));
     list($packages, $package_error) = admin_manual_collect_packages();
-    $existing = $id > 0 ? mysqli_fetch_assoc(mysqli_query($conn, "SELECT id FROM services WHERE id='$id' AND order_type='manual' LIMIT 1")) : null;
+    $existing = $id > 0 ? mysqli_fetch_assoc(mysqli_query($conn, "SELECT id, name, stock, price_reseller, price_buyer FROM services WHERE id='$id' AND order_type='manual' LIMIT 1")) : null;
 
     if (!$existing) {
         $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Produk manual tidak ditemukan.'];
@@ -524,6 +534,11 @@ if($adminCsrfOk && isset($_POST['update_manual_product'])) {
             $remaining = (int)mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS c FROM service_images WHERE service_id='$id'"))['c'];
             list($saved, $skipped) = admin_manual_upload_images($id, $remaining);
 
+            ark_log_audit('admin', 'admin', 'manual', 'update', 'Manual #' . $id, [
+                'before' => (string)$existing['name'] . ' | stok: ' . (int)$existing['stock'] . ' | harga mulai reseller=' . (string)$existing['price_reseller'] . ', buyer=' . (string)$existing['price_buyer'],
+                'after' => $name . ' | stok: ' . $stock . ' | harga mulai reseller=' . $min_reseller . ', buyer=' . $min_buyer . ' | paket: ' . count($packages),
+            ]);
+
             $text = $name . ' sudah diperbarui dengan ' . count($packages) . ' paket.';
             if ($removed > 0) $text .= ' ' . $removed . ' foto dihapus.';
             if ($saved > 0) $text .= ' ' . $saved . ' foto ditambahkan.';
@@ -539,6 +554,7 @@ if($adminCsrfOk && isset($_POST['update_manual_product'])) {
 
 if($adminCsrfOk && isset($_POST['delete_manual_product'])) {
     $id = (int)$_POST['manual_id'];
+    $oldManual = mysqli_fetch_assoc(mysqli_query($conn, "SELECT name, stock FROM services WHERE id='$id' AND order_type='manual' LIMIT 1"));
     $images = mysqli_query($conn, "SELECT file_path FROM service_images WHERE service_id='$id'");
     while ($images && ($img = mysqli_fetch_assoc($images))) {
         $path = (string)$img['file_path'];
@@ -550,12 +566,17 @@ if($adminCsrfOk && isset($_POST['delete_manual_product'])) {
     mysqli_query($conn, "DELETE FROM service_images WHERE service_id='$id'");
     mysqli_query($conn, "DELETE FROM service_packages WHERE service_id='$id'");
     mysqli_query($conn, "DELETE FROM services WHERE id='$id' AND order_type='manual'");
+    ark_log_audit('admin', 'admin', 'manual', 'delete', 'Manual #' . $id, [
+        'before' => $oldManual ? ((string)$oldManual['name'] . ' | stok: ' . (int)$oldManual['stock']) : null,
+        'after' => null,
+    ]);
     $alert = ['type' => 'success', 'title' => 'Produk manual dihapus', 'text' => 'Paket, foto, dan produk manual dihapus. Produk sinkron tidak tersentuh.'];
 }
 
 // Reset hanya harga manual produk sinkron. Produk Manual Order tetap aman.
 if($adminCsrfOk && isset($_POST['reset_all_prices'])) {
     mysqli_query($conn, "DELETE FROM services WHERE order_type <> 'manual'");
+    ark_log_audit('admin', 'admin', 'products', 'reset', 'Semua produk sinkron', ['before' => 'harga manual sinkron', 'after' => 'auto markup']);
     $alert = ['type' => 'success', 'title' => 'Harga sync direset', 'text' => 'Semua harga manual produk sinkron dihapus. Produk Manual Order tetap utuh.'];
 }
 
@@ -563,12 +584,18 @@ if($adminCsrfOk && isset($_POST['reset_all_prices'])) {
 // 2.3 KUPON
 // ============================================================
 if($adminCsrfOk && isset($_POST['add_coupon'])) {
-    $code = strtoupper(mysqli_real_escape_string($conn, trim($_POST['code'])));
+    $rawCode = strtoupper(trim((string)($_POST['code'] ?? '')));
+    $code = mysqli_real_escape_string($conn, $rawCode);
     $disc = (int)$_POST['discount_percent']; $max = (double)$_POST['max_discount'];
     $min = (double)$_POST['min_order']; $quota = (int)$_POST['quota'];
-    $exp = mysqli_real_escape_string($conn, $_POST['expired_at']);
+    $expRaw = trim((string)($_POST['expired_at'] ?? ''));
+    $exp = mysqli_real_escape_string($conn, $expRaw);
     try {
         mysqli_query($conn, "INSERT INTO coupons (code, discount_percent, max_discount, min_order, quota, expired_at) VALUES ('$code', '$disc', '$max', '$min', '$quota', '$exp')");
+        ark_log_audit('admin', 'admin', 'coupons', 'create', $rawCode, [
+            'before' => null,
+            'after' => 'diskon=' . $disc . '% | maks diskon=' . $max . ' | min order=' . $min . ' | kuota=' . $quota . ' | kedaluwarsa=' . $expRaw,
+        ]);
         $alert = ['type' => 'success', 'title' => 'Kupon dibuat', 'text' => 'Kode ' . $code . ' siap dipakai.'];
     } catch(Throwable $e) {
         $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Kode kupon sudah pernah dipakai. Cari kode lain.'];
@@ -576,7 +603,13 @@ if($adminCsrfOk && isset($_POST['add_coupon'])) {
 }
 
 if($adminCsrfOk && isset($_POST['delete_coupon'])) {
-    $id = (int)$_POST['coupon_id']; mysqli_query($conn, "DELETE FROM coupons WHERE id='$id'");
+    $id = (int)$_POST['coupon_id'];
+    $oldCoupon = mysqli_fetch_assoc(mysqli_query($conn, "SELECT code, discount_percent, quota, expired_at FROM coupons WHERE id='$id' LIMIT 1"));
+    mysqli_query($conn, "DELETE FROM coupons WHERE id='$id'");
+    ark_log_audit('admin', 'admin', 'coupons', 'delete', $oldCoupon ? (string)$oldCoupon['code'] : ('Kupon #' . $id), [
+        'before' => $oldCoupon ? ('diskon=' . (int)$oldCoupon['discount_percent'] . '% | kuota=' . (int)$oldCoupon['quota'] . ' | kedaluwarsa=' . (string)$oldCoupon['expired_at']) : null,
+        'after' => null,
+    ]);
     $alert = ['type' => 'success', 'title' => 'Dihapus', 'text' => 'Kupon berhasil dihapus.'];
 }
 
@@ -597,6 +630,12 @@ if($adminCsrfOk && isset($_POST['add_reseller'])) {
             try {
                 $sql = "INSERT INTO resellers (name, username, password, whatsapp, status) VALUES ('$name', '$username', '$hash', '$wa', 'active')";
                 if(mysqli_query($conn, $sql)) {
+                    $rawUsername = strtolower(trim((string)($_POST['username'] ?? '')));
+                    $rawName = trim((string)($_POST['name'] ?? ''));
+                    ark_log_audit('admin', 'admin', 'resellers', 'create', '@' . $rawUsername, [
+                        'before' => null,
+                        'after' => 'nama=' . $rawName . ' | WA=' . $wa . ' | status=active | password: [REDACTED]',
+                    ]);
                     $alert = ['type' => 'success', 'title' => 'Akun reseller dibuat', 'text' => '@' . $username . ' tersimpan dengan WA ' . ark_format_wa($wa) . ' dan bisa langsung login dengan sesi 7 hari.'];
                 }
             } catch(Throwable $e) {
@@ -610,8 +649,13 @@ if($adminCsrfOk && isset($_POST['add_reseller'])) {
 
 if($adminCsrfOk && isset($_POST['toggle_reseller_status'])) {
     $r_id = (int)$_POST['reseller_id'];
-    $new_status = $_POST['status'] === 'active' ? 'active' : 'inactive';
+    $new_status = ($_POST['status'] ?? '') === 'active' ? 'active' : 'inactive';
+    $oldReseller = mysqli_fetch_assoc(mysqli_query($conn, "SELECT username, status FROM resellers WHERE id='$r_id' LIMIT 1"));
     if(mysqli_query($conn, "UPDATE resellers SET status='$new_status' WHERE id='$r_id'")) {
+        ark_log_audit('admin', 'admin', 'resellers', 'change_status', $oldReseller ? ('@' . $oldReseller['username']) : ('Reseller #' . $r_id), [
+            'before' => 'status=' . (string)($oldReseller['status'] ?? 'tidak diketahui'),
+            'after' => 'status=' . $new_status,
+        ]);
         $alert = ['type' => 'success', 'title' => 'Status berubah', 'text' => 'Status reseller sekarang ' . $new_status . '.'];
     }
 }
@@ -621,7 +665,12 @@ if($adminCsrfOk && isset($_POST['reset_reseller_password'])) {
     $new_pass = $_POST['new_password'] ?? '';
     if($new_pass !== '') {
         $hash = password_hash($new_pass, PASSWORD_DEFAULT);
+        $oldReseller = mysqli_fetch_assoc(mysqli_query($conn, "SELECT username FROM resellers WHERE id='$r_id' LIMIT 1"));
         mysqli_query($conn, "UPDATE resellers SET password='$hash', remember_selector=NULL, remember_hash=NULL, remember_expires=NULL WHERE id='$r_id'");
+        ark_log_audit('admin', 'admin', 'resellers', 'reset_password', $oldReseller ? ('@' . $oldReseller['username']) : ('Reseller #' . $r_id), [
+            'before' => 'password: [REDACTED]',
+            'after' => 'password: [REDACTED] (direset, sesi persisten dicabut)',
+        ]);
         $alert = ['type' => 'success', 'title' => 'Password direset', 'text' => 'Sesi persisten reseller ini ikut dicabut, minta login ulang.'];
     } else {
         $alert = ['type' => 'error', 'title' => 'Gagal', 'text' => 'Password baru tidak boleh kosong.'];
@@ -649,6 +698,22 @@ if($adminCsrfOk && isset($_POST['save_settings'])) {
         $texts['reseller_term_' . $i . '_body']  = $_POST['reseller_term_' . $i . '_body'] ?? '';
     }
 
+    // Catat perubahan setting untuk audit sebelum disimpan (nilai rahasia disensor).
+    $auditBefore = [];
+    $auditAfter = [];
+    foreach ($texts as $key => $val) {
+        $oldVal = (string)ark_setting($key, '');
+        $newVal = trim((string)$val);
+        if ($oldVal === $newVal) continue;
+        if (ark_is_sensitive_key($key)) {
+            $auditBefore[] = $key . ': [REDACTED]';
+            $auditAfter[] = $key . ': [REDACTED] (diubah)';
+        } else {
+            $auditBefore[] = $key . ': ' . mb_substr($oldVal, 0, 120);
+            $auditAfter[] = $key . ': ' . mb_substr($newVal, 0, 120);
+        }
+    }
+
     foreach ($texts as $key => $val) {
         ark_save_setting($key, trim((string)$val));
     }
@@ -656,6 +721,8 @@ if($adminCsrfOk && isset($_POST['save_settings'])) {
     // password admin disimpan sebagai hash, bukan teks biasa
     if ($openPass !== '') {
         ark_admin_pass_store(password_hash($openPass, PASSWORD_DEFAULT));
+        $auditBefore[] = 'admin_password: [REDACTED]';
+        $auditAfter[] = 'admin_password: [REDACTED] (diganti)';
     }
 
     // Jaga kompatibilitas setting lama (dipakai file cron yang tidak ikut deploy)
@@ -668,9 +735,18 @@ if($adminCsrfOk && isset($_POST['save_settings'])) {
         if(in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
             $logo_path = 'assets/logo_' . time() . '.' . $ext;
             if(move_uploaded_file($_FILES['logo_file']['tmp_name'], $logo_path)) {
+                $oldLogoValue = (string)ark_setting('web_logo', '');
                 ark_save_setting('web_logo', $logo_path);
+                $auditBefore[] = 'web_logo: ' . mb_substr($oldLogoValue, 0, 120);
+                $auditAfter[] = 'web_logo: ' . $logo_path;
             }
         }
+    }
+    if (!empty($auditBefore) || !empty($auditAfter)) {
+        ark_log_audit('admin', 'admin', 'settings', 'update', 'Setting Web', [
+            'before' => !empty($auditBefore) ? implode('; ', $auditBefore) : null,
+            'after' => !empty($auditAfter) ? implode('; ', $auditAfter) : null,
+        ]);
     }
     $alert = ['type' => 'success', 'title' => 'Tersimpan', 'text' => 'Semua setting, markup ganda, dan ketentuan reseller sudah diperbarui.'];
 }
@@ -687,14 +763,7 @@ if ($adminCsrfOk && isset($_POST['clear_logs'])) {
     mysqli_query($conn, "DELETE FROM system_logs");
     $alert = ['type' => 'success', 'title' => 'Log dibersihkan', 'text' => 'Semua catatan log sistem dihapus.'];
 }
-
-$systemLogs = [];
-try {
-    $q_logs = mysqli_query($conn, "SELECT * FROM system_logs ORDER BY id DESC LIMIT 100");
-    if ($q_logs) while ($row = mysqli_fetch_assoc($q_logs)) $systemLogs[] = $row;
-} catch (Throwable $e) {
-    error_log('admin system_logs: ' . $e->getMessage());
-}
+// Query & tampilan seluruh tab logs (5 sub-pill) ada di partial terpisah.
 
 // ============================================================
 // 4. DATA DASHBOARD & SEARCH
@@ -1613,53 +1682,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             </form>
         </div>
 
-        <div id="logs" class="tab-content hidden" role="tabpanel" aria-labelledby="tab-logs">
-            <div class="bg-[#1E1E20] border border-[#323236] p-4 sm:p-6">
-                <div class="flex items-start justify-between gap-3 flex-wrap mb-4">
-                    <div>
-                        <h2 class="text-lg font-bold border-b-2 border-[#323236] pb-2">Log Sistem</h2>
-                        <p class="text-[11px] font-bold text-[#A1A1AA] mt-2">Detail error asli dari API supplier (Arbakti/Premku), pembuatan QRIS, dan order. Isi ini tidak pernah ditampilkan ke pembeli.</p>
-                    </div>
-                    <?php if (!empty($systemLogs)): ?>
-                    <form method="post" onsubmit="return confirm('Hapus semua log sistem?')">
-                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
-                        <button name="clear_logs" class="bg-[#3a1414] border border-[#7f1d1d] text-[#FCA5A5] px-3 py-2 font-bold text-[10px]">Hapus Semua</button>
-                    </form>
-                    <?php endif; ?>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="rtable w-full text-xs">
-                        <thead>
-                            <tr>
-                                <th>Waktu</th><th>Kategori</th><th>Provider</th><th>Produk</th><th>WhatsApp</th><th>HTTP</th><th>Pesan</th><th>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        <?php foreach ($systemLogs as $logRow): ?>
-                            <tr>
-                                <td class="whitespace-nowrap"><?= htmlspecialchars((string)$logRow['created_at']) ?></td>
-                                <td><?= htmlspecialchars((string)$logRow['category']) ?></td>
-                                <td><?= htmlspecialchars((string)$logRow['provider']) ?></td>
-                                <td class="max-w-[180px] break-words"><?= htmlspecialchars((string)$logRow['product']) ?></td>
-                                <td class="whitespace-nowrap"><?= htmlspecialchars((string)$logRow['wa']) ?></td>
-                                <td><?= (int)$logRow['http_code'] ?></td>
-                                <td class="max-w-[420px] break-words text-[#FF9B86]"><?= htmlspecialchars((string)$logRow['message']) ?></td>
-                                <td>
-                                    <form method="post">
-                                        <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['admin_csrf']) ?>">
-                                        <button name="delete_log" value="<?= (int)$logRow['id'] ?>" class="bg-[#27272A] border border-[#323236] text-[#FF9B86] px-2 py-1 font-bold text-[10px]">Hapus</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                        <?php if (empty($systemLogs)): ?>
-                            <tr><td colspan="8" class="text-center text-[#9A9AA3] py-6">Belum ada log error.</td></tr>
-                        <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        <?php require __DIR__ . '/includes/admin_logs_tab.php'; ?>
 
     </div>
 

@@ -59,5 +59,23 @@ function ark_rl_hit(string $bucket, int $limit, int $window): bool
     flock($handle, LOCK_UN);
     fclose($handle);
 
+    // Catat pemblokiran ke Log Center (fail-safe, tidak mengubah keputusan allow/block).
+    if (!$allow) {
+        try {
+            if (!function_exists('ark_log_anomaly')) {
+                require_once __DIR__ . '/includes/log_center.php';
+            }
+            if (function_exists('ark_log_anomaly')) {
+                $type = $bucket === 'cek-pesanan' ? 'spam' : 'rate_limit';
+                ark_log_anomaly($type, $bucket, 'blocked', [
+                    'reason' => 'Terlalu banyak permintaan: batas ' . $limit . ' hit per ' . $window . ' detik terlampaui',
+                    'hit_count' => count($hits) . '/' . $limit,
+                ]);
+            }
+        } catch (Throwable $e) {
+            error_log('ratelimit log skipped: ' . $e->getMessage());
+        }
+    }
+
     return $allow;
 }

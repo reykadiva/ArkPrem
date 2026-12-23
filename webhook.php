@@ -144,6 +144,12 @@ $cfg = arb_cfg();
 $timestamp = trim((string)($_SERVER['HTTP_X_ARBAKTI_TIMESTAMP'] ?? ''));
 $signature = trim((string)($_SERVER['HTTP_X_ARBAKTI_SIGNATURE'] ?? ''));
 
+$data = is_array($body['data'] ?? null) ? $body['data'] : $body;
+$ref = '';
+foreach ([$body['ref_id'] ?? '', $body['reference_id'] ?? '', $data['ref_id'] ?? '', $data['reference_id'] ?? '', $data['id'] ?? ''] as $candidate) {
+    if (is_scalar($candidate) && trim((string)$candidate) !== '') { $ref = trim((string)$candidate); break; }
+}
+
 if ($cfg['secret'] === '' || !arb_verify_signature($raw, $timestamp, $signature, $cfg['secret'])) {
     arb_log('webhook', 'tolak ' . ($event !== '' ? $event : 'tanpa-event'), [
         'reason' => 'signature_invalid',
@@ -156,18 +162,24 @@ if ($cfg['secret'] === '' || !arb_verify_signature($raw, $timestamp, $signature,
     exit;
 }
 
-$data = is_array($body['data'] ?? null) ? $body['data'] : $body;
-$ref = '';
-foreach ([$body['ref_id'] ?? '', $body['reference_id'] ?? '', $data['ref_id'] ?? '', $data['reference_id'] ?? '', $data['id'] ?? ''] as $candidate) {
-    if (is_scalar($candidate) && trim((string)$candidate) !== '') { $ref = trim((string)$candidate); break; }
-}
-
 $fingerprint = arb_event_fingerprint($event, $ref, (string)($data['otp_code'] ?? ''));
 $claimed = arb_event_claim($fingerprint, $event, $ref, 1, $raw, 'diterima');
 if (!$claimed) {
+    ark_log_webhook('arbakti', $ref !== '' ? $ref : 'unknown', 0, 'duplicate', ['signature_valid' => true, 'http_code' => 200, 'reason' => 'Callback Arbakti duplikat (sudah diproses sebelumnya)', 'payload' => $body]);
     echo json_encode(['ok' => true, 'duplicate' => true]);
     exit;
 }
+
+// Deteksi non-blocking (hanya untuk log, tidak mengubah pemrosesan):
+// - transaksi lokal tidak ditemukan
+// - nominal yang dikirim supplier berbeda dengan amount_pay lokal
+$arbTrx = function_exists('arb_find_trx') ? arb_find_trx($ref, $data) : null;
+$arbAmount = $arbTrx ? (float)($arbTrx['amount_pay'] ?? 0) : 0.0;
+$arbProvidedAmount = null;
+foreach (['amount', 'total', 'price', 'nominal'] as $amountKey) {
+    if (isset($data[$amountKey]) && is_numeric($data[$amountKey])) { $arbProvidedAmount = (float)$data[$amountKey]; break; }
+}
+$arbAmountMismatch = ($arbTrx && $arbProvidedAmount !== null && abs($arbProvidedAmount - $arbAmount) > 0.01);
 
 echo json_encode(['ok' => true]);
 if (function_exists('fastcgi_finish_request')) {
@@ -184,3 +196,15 @@ arb_event_mark($fingerprint, !empty($result['ok']), (string)($result['note'] ?? 
 arb_log('webhook', $event . ' ' . (!empty($result['ok']) ? 'ok' : 'gagal') . ' ref=' . $ref, [
     'note' => $result['note'] ?? '',
 ]);
+
+$arbNote = (string)($result['note'] ?? '');
+$arbNeedsTrx = (bool)preg_match('/^(order|sosmed|manual)\./', $event);
+if (!$arbTrx && $arbNeedsTrx) {
+    ark_log_webhook('arbakti', $ref !== '' ? $ref : 'unknown', 0, 'invoice_not_found', ['signature_valid' => true, 'http_code' => 200, 'reason' => 'Transaksi lokal untuk ref tidak ditemukan' . ($arbNote !== '' ? ' (' . $arbNote . ')' : ''), 'payload' => $body]);
+} elseif (!$arbTrx) {
+    ark_log_webhook('arbakti', $ref !== '' ? $ref : 'unknown', 0, 'processed', ['signature_valid' => true, 'http_code' => 200, 'reason' => $arbNote !== '' ? $arbNote : 'Event dicatat tanpa transaksi lokal', 'payload' => $body]);
+} elseif ($arbAmountMismatch) {
+    ark_log_webhook('arbakti', (string)($arbTrx['trx_local'] ?? $ref), $arbAmount, 'amount_mismatch', ['signature_valid' => true, 'http_code' => 200, 'reason' => 'Nominal dikirim ' . $arbProvidedAmount . ' berbeda dengan tagihan lokal ' . $arbAmount . ($arbNote !== '' ? ' | catatan: ' . $arbNote : ''), 'payload' => $body]);
+} else {
+    ark_log_webhook('arbakti', (string)($arbTrx['trx_local'] ?? $ref), $arbAmount, !empty($result['ok']) ? 'processed' : 'failed', ['signature_valid' => true, 'http_code' => 200, 'reason' => $arbNote !== '' ? $arbNote : 'Proses webhook Arbakti selesai', 'payload' => $body]);
+}

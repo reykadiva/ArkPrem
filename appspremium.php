@@ -12,6 +12,7 @@ require 'config.php';
 require 'core.php';
 require_once __DIR__ . '/includes/manual_products.php';
 require_once __DIR__ . '/includes/premku/client.php';
+require_once __DIR__ . '/includes/log_center.php';
 
 
 // Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
@@ -40,19 +41,33 @@ if (!$is_reseller && isset($_GET['mode']) && $_GET['mode'] === 'buyer') {
 // ============================================================
 if(isset($_POST['action']) && $_POST['action'] == 'check_coupon') {
     header('Content-Type: application/json');
-    $code = mysqli_real_escape_string($conn, strtoupper(trim($_POST['code'])));
-    $total_belanja = (double)$_POST['total'];
+    $raw_coupon_code = strtoupper(trim((string)($_POST['code'] ?? '')));
+    $code = mysqli_real_escape_string($conn, $raw_coupon_code);
+    $total_belanja = (double)($_POST['total'] ?? 0);
     
     $q = mysqli_query($conn, "SELECT * FROM coupons WHERE code='$code' AND status='active' AND expired_at >= CURDATE() AND quota > 0");
     $coupon = mysqli_fetch_assoc($q);
     
     if($coupon) {
         if($total_belanja >= $coupon['min_order']) {
+            ark_log_anomaly('voucher', $raw_coupon_code, 'success', ['reason' => 'Voucher valid saat dicek: diskon ' . (int)$coupon['discount_percent'] . '%']);
             echo json_encode(['success' => true, 'data' => $coupon]);
         } else {
+            ark_log_anomaly('voucher', $raw_coupon_code, 'min_order_not_met', ['reason' => 'Minimal belanja Rp ' . number_format((float)$coupon['min_order'], 0, ',', '.') . ' belum terpenuhi (total Rp ' . number_format($total_belanja, 0, ',', '.') . ')']);
             echo json_encode(['success' => false, 'msg' => 'Gagal bro! Minimal order buat kupon ini Rp ' . number_format($coupon['min_order'])]);
         }
     } else {
+        $reasonCode = 'not_found';
+        $reasonText = 'Kode voucher tidak ditemukan';
+        $qAny = mysqli_query($conn, "SELECT * FROM coupons WHERE code='$code' LIMIT 1");
+        $anyCoupon = $qAny ? mysqli_fetch_assoc($qAny) : null;
+        if ($anyCoupon) {
+            if ((string)$anyCoupon['status'] !== 'active') { $reasonCode = 'inactive'; $reasonText = 'Voucher tidak aktif'; }
+            elseif ((string)$anyCoupon['expired_at'] < date('Y-m-d')) { $reasonCode = 'expired'; $reasonText = 'Voucher kedaluwarsa'; }
+            elseif ((int)$anyCoupon['quota'] <= 0) { $reasonCode = 'quota_exceeded'; $reasonText = 'Kuota voucher habis'; }
+            else { $reasonCode = 'invalid'; $reasonText = 'Voucher tidak valid'; }
+        }
+        ark_log_anomaly('voucher', $raw_coupon_code !== '' ? $raw_coupon_code : '-', $reasonCode, ['reason' => $reasonText]);
         echo json_encode(['success' => false, 'msg' => 'Kupon nggak valid, kuota habis, atau udah expired!']);
     }
     exit;
