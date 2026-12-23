@@ -582,7 +582,7 @@ $lcAnomalyResultMap = [
                                     $authIp = (string)($row['ip_address'] ?? '');
                                     $authDevice = ark_parse_user_agent($authUa);
                                     $authPwLen = max(0, (int)($row['password_length'] ?? 0));
-                                    $authAttempts = (string)($row['attempts'] ?? '');
+                                    $authAttempts = trim((string)($row['attempts'] ?? ''));
                                     $authDetail = [
                                         'title' => 'Detail Login & Keamanan',
                                         'subtitle' => 'Log #' . (int)($row['id'] ?? 0),
@@ -594,7 +594,7 @@ $lcAnomalyResultMap = [
                                             ['label' => 'IP', 'value' => $authIp, 'copy' => $authIp !== '', 'mono' => true],
                                             ['label' => 'Perangkat', 'value' => $authDevice],
                                             ['label' => 'Panjang Password', 'value' => $authPwLen . ' karakter (nilai tidak disimpan)'],
-                                            ['label' => 'Percobaan', 'value' => $authAttempts !== '' ? $authAttempts : '—'],
+                                            ['label' => 'Percobaan', 'value' => $authAttempts !== '' ? $authAttempts : '-'],
                                         ],
                                         'blocks' => [
                                             ['label' => 'User-Agent Lengkap', 'text' => $authUa !== '' ? $authUa : '(kosong)'],
@@ -610,7 +610,7 @@ $lcAnomalyResultMap = [
                                             <div class="font-bold break-all" style="font-family:ui-monospace,Menlo,Consolas,monospace;"><?= $lcEsc($authIp !== '' ? $authIp : '—') ?></div>
                                             <div class="text-[10px] text-[#9A9AA3] mt-0.5"><?= $lcEsc($authDevice) ?></div>
                                         </td>
-                                        <td class="align-top font-bold"><?= $lcEsc($authAttempts !== '' ? $authAttempts : '—') ?></td>
+                                        <td class="align-top font-bold"><?= $lcEsc($authAttempts !== '' ? $authAttempts : '-') ?></td>
                                         <td class="align-top">
                                             <button type="button" class="lc-detail-btn bg-[#27272A] border border-[#323236] text-[#5EEAD4] px-2 py-1 font-bold text-[10px]" data-detail="<?= $lcDetailAttr($authDetail) ?>">Detail</button>
                                         </td>
