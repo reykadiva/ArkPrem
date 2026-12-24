@@ -1901,6 +1901,17 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
         }
 
         function switchTab(tabId) {
+            const currentUrl = new URL(window.location);
+            if (tabId === 'logs' && currentUrl.searchParams.get('tab') !== 'logs') {
+                currentUrl.searchParams.set('tab', 'logs');
+                currentUrl.searchParams.delete('sub');
+                currentUrl.searchParams.delete('range');
+                currentUrl.searchParams.delete('q');
+                currentUrl.searchParams.delete('f');
+                currentUrl.searchParams.delete('pg');
+                window.location.assign(currentUrl.toString());
+                return;
+            }
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.remove('tab-active');

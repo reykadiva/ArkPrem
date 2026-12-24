@@ -16,7 +16,7 @@
  * ====================================================================
  */
 
-if (!isset($conn) || empty($_SESSION['admin_logged'])) {
+if ((string)($_GET['tab'] ?? '') !== 'logs' || !isset($conn) || empty($_SESSION['admin_logged'])) {
     return;
 }
 if (!function_exists('ark_log_cleanup')) {
@@ -54,22 +54,38 @@ $lcQuery = static function (string $sql, string $types = '', array $params = [])
         $stmt = mysqli_prepare($conn, $sql);
         if (!$stmt) {
             $out['error'] = (string)mysqli_error($conn);
+            error_log('Log Center query prepare failed: ' . $out['error']);
             return $out;
         }
-        if ($types !== '') {
+        $hasTypes = $types !== '';
+        $hasParams = count($params) > 0;
+        if ($hasTypes && $hasParams) {
+            if (strlen($types) !== count($params)) {
+                $out['error'] = 'Log Center query parameter types and values do not match.';
+                error_log($out['error']);
+                mysqli_stmt_close($stmt);
+                return $out;
+            }
             $refs = [];
             foreach ($params as $i => $v) {
                 $refs[$i] = &$params[$i];
             }
-            $bindArgs = array_merge([$stmt, $types], $refs);
+            $bindArgs = array_merge([$types], $refs);
             if (!call_user_func_array([$stmt, 'bind_param'], $bindArgs)) {
                 $out['error'] = (string)mysqli_stmt_error($stmt);
+                error_log('Log Center query bind failed: ' . $out['error']);
                 mysqli_stmt_close($stmt);
                 return $out;
             }
+        } elseif ($hasTypes !== $hasParams) {
+            $out['error'] = 'Log Center query parameter types and values do not match.';
+            error_log($out['error']);
+            mysqli_stmt_close($stmt);
+            return $out;
         }
         if (!mysqli_stmt_execute($stmt)) {
             $out['error'] = (string)mysqli_stmt_error($stmt);
+            error_log('Log Center query execute failed: ' . $out['error']);
             mysqli_stmt_close($stmt);
             return $out;
         }
@@ -84,6 +100,7 @@ $lcQuery = static function (string $sql, string $types = '', array $params = [])
         mysqli_stmt_close($stmt);
     } catch (Throwable $ex) {
         $out['error'] = $ex->getMessage();
+        error_log('Log Center query exception: ' . $out['error']);
     }
     return $out;
 };
@@ -91,8 +108,7 @@ $lcQuery = static function (string $sql, string $types = '', array $params = [])
 $lcIsMissingTableError = static function (string $err): bool {
     return stripos($err, "doesn't exist") !== false
         || stripos($err, 'Unknown table') !== false
-        || stripos($err, 'Base table or view not found') !== false
-        || stripos($err, 'Unknown column') !== false;
+        || stripos($err, 'Base table or view not found') !== false;
 };
 
 // --------------------------------------------------------------------
@@ -503,7 +519,7 @@ $lcAnomalyResultMap = [
                 </div>
                 <?php elseif ($lcLoadError !== ''): ?>
                 <div class="mb-4 p-4 text-xs font-semibold" style="background:#3A1B1B;border:1px solid #7F2C22;color:#FF9B86;border-radius:12px;">
-                    Gagal memuat log: <?= $lcEsc($lcShort($lcLoadError, 200)) ?>
+                    Gagal memuat data Log Center. Detail teknis sudah dicatat di server.
                 </div>
                 <?php endif; ?>
 
