@@ -143,6 +143,7 @@ $lcBadge = static function (string $text, string $tone = 'gray') use ($lcEsc): s
         'red'   => ['#FF9B86', '#3A1B1B', '#7F2C22'],
         'gray'  => ['#D4D4D8', '#27272A', '#3F3F46'],
         'blue'  => ['#93C5FD', '#172554', '#1E3A8A'],
+        'purple' => ['#D8B4FE', '#2A1D38', '#6B4A8A'],
     ];
     $t = $tones[$tone] ?? $tones['gray'];
     return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;line-height:1.55;white-space:nowrap;border:1px solid ' . $t[2] . ';background:' . $t[1] . ';color:' . $t[0] . ';">' . $lcEsc($text) . '</span>';
@@ -545,7 +546,7 @@ $lcAnomalyResultMap = [
                         <?php if (!$lcTableMissing && $lcLoadError === '' && !empty($lcRows)): ?>
                             <?php foreach ($lcRows as $row): ?>
                                 <?php [$lcFullTime, $lcRelTime] = $lcFmtTime($row['created_at'] ?? ''); ?>
-                                <?php $lcTimeCell = '<div class="whitespace-nowrap font-bold">' . $lcEsc($lcFullTime) . '</div><div class="text-[10px] text-[#9A9AA3] mt-0.5">' . $lcEsc($lcRelTime) . '</div>'; ?>
+                                <?php $lcTimeCell = '<div class="whitespace-nowrap font-bold">' . $lcEsc($lcFullTime) . '</div><div class="text-[11px] text-[#B4B6BD] mt-1">' . $lcEsc($lcRelTime) . '</div>'; ?>
 
                                 <?php if ($lcSub === 'error'): ?>
                                     <?php
@@ -619,12 +620,12 @@ $lcAnomalyResultMap = [
                                     ?>
                                     <tr>
                                         <td class="align-top"><?= $lcTimeCell ?></td>
-                                        <td class="align-top"><?= $lcBadge($authChannel === 'admin' ? 'Admin' : 'Reseller', $authChannel === 'admin' ? 'blue' : 'teal') ?></td>
+                                        <td class="align-top"><?= $lcBadge($authChannel === 'admin' ? 'Admin' : 'Reseller', $authChannel === 'admin' ? 'blue' : 'purple') ?></td>
                                         <td class="align-top max-w-[180px] break-words font-bold"><?= $lcEsc((string)($row['username'] ?? '')) ?></td>
                                         <td class="align-top"><?= $lcBadge($authStatusLabel, $authStatusTone) ?></td>
                                         <td class="align-top">
                                             <div class="font-bold break-all" style="font-family:ui-monospace,Menlo,Consolas,monospace;"><?= $lcEsc($authIp !== '' ? $authIp : '—') ?></div>
-                                            <div class="text-[10px] text-[#9A9AA3] mt-0.5"><?= $lcEsc($authDevice) ?></div>
+                                            <div class="text-[11px] text-[#B4B6BD] mt-1"><?= $lcEsc($authDevice) ?></div>
                                         </td>
                                         <td class="align-top font-bold"><?= $lcEsc($authAttempts !== '' ? $authAttempts : '-') ?></td>
                                         <td class="align-top">
@@ -715,7 +716,7 @@ $lcAnomalyResultMap = [
                                         <td class="align-top"><?= $lcTimeCell ?></td>
                                         <td class="align-top">
                                             <div class="flex items-center gap-1.5 flex-wrap">
-                                                <?= $lcBadge($auActor === 'admin' ? 'Admin' : 'Reseller', $auActor === 'admin' ? 'blue' : 'teal') ?>
+                                                <?= $lcBadge($auActor === 'admin' ? 'Admin' : 'Reseller', $auActor === 'admin' ? 'blue' : 'purple') ?>
                                                 <span class="font-bold break-all"><?= $lcEsc($auActorId) ?></span>
                                             </div>
                                         </td>
@@ -777,7 +778,7 @@ $lcAnomalyResultMap = [
                                         </td>
                                         <td class="align-top">
                                             <div class="font-bold break-all" style="font-family:ui-monospace,Menlo,Consolas,monospace;"><?= $lcEsc($anIp !== '' ? $anIp : '—') ?></div>
-                                            <div class="text-[10px] text-[#9A9AA3] mt-0.5"><?= $lcEsc($anDevice) ?></div>
+                                            <div class="text-[11px] text-[#B4B6BD] mt-1"><?= $lcEsc($anDevice) ?></div>
                                         </td>
                                         <td class="align-top font-bold whitespace-nowrap"><?= $lcEsc($anHits !== '' ? $anHits : '—') ?></td>
                                         <td class="align-top">
