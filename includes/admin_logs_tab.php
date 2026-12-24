@@ -526,7 +526,53 @@ $lcAnomalyResultMap = [
 
                 <!-- Tabel -->
                 <div class="overflow-x-auto">
-                    <table class="rtable w-full text-xs">
+                    <style>
+                        #logs .lc-log-table { width: 100%; min-width: 1040px; table-layout: auto; }
+                        #logs .lc-log-table th,
+                        #logs .lc-log-table td { padding-left: 12px !important; padding-right: 12px !important; text-align: left !important; vertical-align: middle !important; }
+                        #logs .lc-log-table th { white-space: nowrap; }
+                        #logs .lc-log-table--error th:nth-child(6),
+                        #logs .lc-log-table--error td:nth-child(6),
+                        #logs .lc-log-table--error th:nth-child(8),
+                        #logs .lc-log-table--error td:nth-child(8),
+                        #logs .lc-log-table--auth th:nth-child(6),
+                        #logs .lc-log-table--auth td:nth-child(6),
+                        #logs .lc-log-table--auth th:nth-child(7),
+                        #logs .lc-log-table--auth td:nth-child(7),
+                        #logs .lc-log-table--webhook th:nth-child(5),
+                        #logs .lc-log-table--webhook td:nth-child(5),
+                        #logs .lc-log-table--webhook th:nth-child(7),
+                        #logs .lc-log-table--webhook td:nth-child(7),
+                        #logs .lc-log-table--webhook th:nth-child(8),
+                        #logs .lc-log-table--webhook td:nth-child(8),
+                        #logs .lc-log-table--audit th:nth-child(7),
+                        #logs .lc-log-table--audit td:nth-child(7),
+                        #logs .lc-log-table--anomaly th:nth-child(6),
+                        #logs .lc-log-table--anomaly td:nth-child(6),
+                        #logs .lc-log-table--anomaly th:nth-child(7),
+                        #logs .lc-log-table--anomaly td:nth-child(7) { text-align: center !important; }
+                        #logs .lc-log-table--webhook th:nth-child(4),
+                        #logs .lc-log-table--webhook td:nth-child(4) { text-align: right !important; }
+                        @media (max-width: 1023px) {
+                            #logs .lc-log-table { min-width: 1040px !important; width: max-content !important; }
+                            #logs .lc-log-table thead { display: table-header-group !important; }
+                            #logs .lc-log-table tbody { display: table-row-group !important; }
+                            #logs .lc-log-table tbody tr { display: table-row !important; padding: 0 !important; }
+                            #logs .lc-log-table tbody td { display: table-cell !important; text-align: left !important; }
+                            #logs .lc-log-table--error tbody td:nth-child(6),
+                            #logs .lc-log-table--error tbody td:nth-child(8),
+                            #logs .lc-log-table--auth tbody td:nth-child(6),
+                            #logs .lc-log-table--auth tbody td:nth-child(7),
+                            #logs .lc-log-table--webhook tbody td:nth-child(5),
+                            #logs .lc-log-table--webhook tbody td:nth-child(7),
+                            #logs .lc-log-table--webhook tbody td:nth-child(8),
+                            #logs .lc-log-table--audit tbody td:nth-child(7),
+                            #logs .lc-log-table--anomaly tbody td:nth-child(6),
+                            #logs .lc-log-table--anomaly tbody td:nth-child(7) { text-align: center !important; }
+                            #logs .lc-log-table--webhook tbody td:nth-child(4) { text-align: right !important; }
+                        }
+                    </style>
+                    <table class="rtable lc-log-table lc-log-table--<?= $lcEsc($lcSub) ?> w-full text-xs">
                         <thead>
                             <tr>
                                 <?php if ($lcSub === 'error'): ?>
