@@ -415,6 +415,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$adminCsrfOk) {
     $alert = ['type' => 'error', 'title' => 'Sesi tidak valid', 'text' => 'Token keamanan tidak cocok. Muat ulang halaman lalu coba lagi.'];
 }
 
+if ($adminCsrfOk && (string)($_GET['tab'] ?? '') === 'wallet' && isset($_POST['wallet_adjust_balance'])) {
+    require_once __DIR__ . '/includes/wallet.php';
+    $rId = (int)($_POST['reseller_id'] ?? 0);
+    $direction = (string)($_POST['direction'] ?? '');
+    $amountRaw = trim((string)($_POST['amount'] ?? ''));
+    $reason = trim((string)($_POST['reason'] ?? ''));
+    if (!ark_wallet_schema_ready($conn)) {
+        $alert = ['type'=>'error','title'=>'Wallet belum siap','text'=>'Fitur saldo belum tersedia. Jalankan migrasi database terlebih dahulu.'];
+    } elseif ($rId < 1 || !in_array($direction, ['credit','debit'], true) || !preg_match('/^[0-9]+(?:\.[0-9]{1,2})?$/', $amountRaw) || !is_finite((float)$amountRaw) || (float)$amountRaw <= 0 || (float)$amountRaw > 1000000000 || mb_strlen($reason) < 3 || mb_strlen($reason) > 400) {
+        $alert = ['type'=>'error','title'=>'Koreksi ditolak','text'=>'Pilih reseller, isi nominal positif, jenis koreksi, dan alasan.'];
+    } else {
+        $actorType = $direction === 'credit' ? 'admin_credit' : 'admin_debit';
+        $ref = 'ADJ-' . date('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $result = $direction === 'credit'
+            ? ark_wallet_credit_atomic($conn, $rId, (float)$amountRaw, $actorType, 'admin_adjustment', $ref, $reason, 'admin', 'admin')
+            : ark_wallet_debit_atomic($conn, $rId, (float)$amountRaw, $actorType, 'admin_adjustment', $ref, $reason, 'admin', 'admin');
+        if (!empty($result['ok']) && ($result['status'] ?? '') !== 'already_processed') {
+            $actorStmt = mysqli_prepare($conn, 'SELECT username FROM resellers WHERE id=? LIMIT 1');
+            if ($actorStmt) {
+                mysqli_stmt_bind_param($actorStmt, 'i', $rId);
+                mysqli_stmt_execute($actorStmt);
+                $actorResult = mysqli_stmt_get_result($actorStmt);
+                $actor = $actorResult ? mysqli_fetch_assoc($actorResult) : null;
+                if ($actorResult) mysqli_free_result($actorResult);
+                mysqli_stmt_close($actorStmt);
+            } else {
+                $actor = null;
+            }
+            $actorName = $actor ? '@' . (string)$actor['username'] : 'Reseller #' . $rId;
+            ark_log_audit('admin', 'admin', 'resellers', 'wallet_adjust', $actorName, [
+                'before' => 'balance=' . (string)($result['balance_before'] ?? ''),
+                'after' => 'balance=' . (string)($result['balance_after'] ?? '') . ' | ' . $direction . ' ' . $amountRaw . ' | alasan=' . (function_exists('ark_censor_text') ? ark_censor_text($reason) : '[REDACTED]'),
+            ]);
+            $alert = ['type'=>'success','title'=>'Koreksi tersimpan','text'=>'Mutasi saldo tercatat dengan referensi ' . $ref . '.'];
+        } else {
+            $alert = ['type'=>'error','title'=>'Koreksi gagal','text'=>(string)($result['message'] ?? 'Mutasi saldo gagal diproses.')];
+        }
+    }
+    $_SESSION['admin_wallet_alert'] = $alert;
+    header('Location: admin.php?tab=wallet&wallet_sub=resellers', true, 303);
+    exit;
+}
+
 if($adminCsrfOk && isset($_POST['update_trx_status'])) {
     $trx_id = (int)$_POST['trx_id'];
     $allowed = ['WAITING', 'PAID', 'PROCESSING', 'COMPLETED', 'FAILED'];
@@ -974,6 +1017,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                 <button type="button" role="tab" onclick="switchTab('coupons')" id="tab-coupons" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Voucher Kupon</button>
                 <button type="button" role="tab" onclick="switchTab('settings')" id="tab-settings" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Setting Web</button>
                 <button type="button" role="tab" onclick="switchTab('logs')" id="tab-logs" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Log Sistem</button>
+                <button type="button" role="tab" onclick="switchTab('wallet')" id="tab-wallet" aria-selected="false" class="tab-btn shrink-0 px-3.5 sm:px-6 py-2 bg-[#1E1E20] brutal-border font-bold text-xs sm:text-sm whitespace-nowrap shadow-brutal-sm transition-colors">Deposit Reseller</button>
             </div>
         </div>
 
@@ -1683,6 +1727,13 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
         </div>
 
         <?php require __DIR__ . '/includes/admin_logs_tab.php'; ?>
+        <?php
+        if ((string)($_GET['tab'] ?? '') === 'wallet' && !empty($_SESSION['admin_wallet_alert']) && is_array($_SESSION['admin_wallet_alert'])) {
+            $alert = $_SESSION['admin_wallet_alert'];
+            unset($_SESSION['admin_wallet_alert']);
+        }
+        require __DIR__ . '/includes/admin_wallet_tab.php';
+        ?>
 
     </div>
 
@@ -1902,13 +1953,15 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
 
         function switchTab(tabId) {
             const currentUrl = new URL(window.location);
-            if (tabId === 'logs' && currentUrl.searchParams.get('tab') !== 'logs') {
-                currentUrl.searchParams.set('tab', 'logs');
-                currentUrl.searchParams.delete('sub');
-                currentUrl.searchParams.delete('range');
-                currentUrl.searchParams.delete('q');
-                currentUrl.searchParams.delete('f');
-                currentUrl.searchParams.delete('pg');
+            if (['logs', 'wallet'].indexOf(tabId) !== -1 && currentUrl.searchParams.get('tab') !== tabId) {
+                currentUrl.searchParams.set('tab', tabId);
+                if (tabId === 'logs') {
+                    currentUrl.searchParams.delete('sub');
+                    currentUrl.searchParams.delete('range');
+                    currentUrl.searchParams.delete('q');
+                    currentUrl.searchParams.delete('f');
+                    currentUrl.searchParams.delete('pg');
+                }
                 window.location.assign(currentUrl.toString());
                 return;
             }

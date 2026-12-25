@@ -263,6 +263,7 @@ foreach (ark_manual_catalog() as $mp) {
         <?php if ($is_reseller): ?>
         <div class="top-actions">
             <?= ark_head_badge('css', $current_reseller) ?>
+            <a class="top-tab" href="reseller_deposit.php" aria-label="Deposit saldo"><span class="top-label">Deposit</span></a>
             <?= ark_head_riwayat('css') ?>
             <form method="post" action="logout.php" style="display:contents">
                 <input type="hidden" name="csrf" value="<?= htmlspecialchars(ark_logout_csrf()) ?>">

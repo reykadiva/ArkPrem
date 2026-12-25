@@ -51,6 +51,9 @@ if ($isShopee) {
     $amount = (int)round((float)($data['amount'] ?? 0));
 
     $inv = $tid !== '' ? shopee_invoice_by_tid($tid) : null;
+    $depositInvoice = trim((string)($data['reference_id'] ?? ($data['invoice'] ?? ($_GET['invoice'] ?? ''))));
+    if ($depositInvoice === '' && preg_match('/\b(DEP-[A-Z0-9-]+)\b/i', (string)($data['description'] ?? ''), $depMatch)) $depositInvoice = strtoupper($depMatch[1]);
+    $explicitDepositRef = preg_match('/^DEP-/i', $depositInvoice) === 1;
     if ($inv) {
         // QRIS ShopeePay hanya untuk transaksi Arbakti (Top Up & Sosmed).
         $trxRow = arb_trx_by_ref((string)$inv['trx_local']);
@@ -61,7 +64,7 @@ if ($isShopee) {
             exit;
         }
     }
-    if (!$inv) {
+    if (!$inv && !$explicitDepositRef) {
         arb_log('webhook', 'shopee: transaksi tidak dikenal', ['tid' => $tid, 'body' => substr($raw, 0, 250)]);
         ark_log_webhook('shopee', $tid, 0, 'invoice_not_found', ['http_code' => 404, 'reason' => 'Invoice tidak ditemukan', 'payload' => $body]);
         http_response_code(404);
@@ -70,10 +73,20 @@ if ($isShopee) {
     }
 
     if (!shopee_verify_sign($tid, $status, $sign)) {
-        arb_log('webhook', 'shopee: sign salah', ['trx' => $inv['trx_local'], 'tid' => $tid, 'status' => $status]);
-        ark_log_webhook('shopee', (string)$inv['trx_local'], (float)$inv['amount'], 'signature_invalid', ['signature_valid' => false, 'http_code' => 401, 'reason' => 'Signature tidak valid', 'payload' => $body]);
+        $signRef = $inv ? (string)$inv['trx_local'] : ($depositInvoice !== '' ? $depositInvoice : $tid);
+        $signAmount = $inv ? (float)$inv['amount'] : 0.0;
+        arb_log('webhook', 'shopee: sign salah', ['trx' => $signRef, 'tid' => $tid, 'status' => $status]);
+        ark_log_webhook('shopee', $signRef, $signAmount, 'signature_invalid', ['signature_valid' => false, 'http_code' => 401, 'reason' => 'Signature tidak valid', 'payload' => $body]);
         http_response_code(401);
         echo json_encode(['ok' => false, 'error' => 'invalid_signature']);
+        exit;
+    }
+
+    // Deposit reseller punya tabel/idempotency sendiri; jangan masuk handler order lama.
+    if (!$inv && $explicitDepositRef) {
+        require_once __DIR__ . '/includes/wallet.php';
+        ark_wallet_process_verified_callback($conn, $data, $depositInvoice, $tid, $status);
+        echo json_encode(['ok' => true]);
         exit;
     }
 
