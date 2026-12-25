@@ -64,6 +64,7 @@ if (!function_exists('arb_fulfil')) {
      * Teruskan pesanan ke supplier setelah pembayaran masuk.
      */
     function arb_fulfil(array $trx) {
+        global $conn;
         $localRef = (string)$trx['trx_local'];
 
         if (($trx['status'] ?? '') === 'COMPLETED') {
@@ -75,6 +76,7 @@ if (!function_exists('arb_fulfil')) {
             $errMsg = trim((string)($res['error'] ?? 'Pesanan gagal dikirim ke Arbakti.'));
             $httpStatus = (int)($res['status'] ?? 0);
             $notFound = !empty($res['not_found']);
+            $definite = arb_order_failure_is_definite($res);
             $deactivated = 0;
             if ($notFound) {
                 // Produk sudah pasti dihapus di supplier: nonaktifkan lokal,
@@ -84,13 +86,24 @@ if (!function_exists('arb_fulfil')) {
                 $metaLine = 'ARB_META:' . json_encode(['type' => (string)($trx['arb_source'] ?? ''), 'error' => $publicMsg], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $accountData = $metaLine . "\n" . $publicMsg;
                 arb_trx_set_status($localRef, 'FAILED', $accountData, 'NOT_FOUND');
+            } elseif ($definite) {
+                $publicMsg = arb_public_order_error('');
+                $metaLine = 'ARB_META:' . json_encode(['type' => (string)($trx['arb_source'] ?? ''), 'error' => $publicMsg], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $accountData = $metaLine . "\n" . $publicMsg;
+                arb_trx_set_status($localRef, 'FAILED', $accountData, 'REJECTED');
             } else {
                 arb_trx_set_status($localRef, 'PROCESSING', null, 'ERROR');
+            }
+            $refund = null;
+            if ($definite && $conn && (string)($trx['payment_method'] ?? '') === 'wallet') {
+                require_once __DIR__ . '/../order_wallet.php';
+                $refund = ark_order_wallet_refund($conn, $trx, 'kegagalan pasti supplier');
             }
             arb_log('fulfil', 'gagal kirim pesanan ' . $localRef, [
                 'error' => $errMsg,
                 'http' => $httpStatus,
                 'not_found' => $notFound,
+                'definite' => $definite,
                 'deactivated' => $deactivated,
             ]);
             if (function_exists('ark_log_system')) {
@@ -110,7 +123,7 @@ if (!function_exists('arb_fulfil')) {
                     ],
                 ]);
             }
-            return ['ok' => false, 'note' => 'pesanan gagal dikirim: ' . $errMsg, 'http' => $httpStatus, 'not_found' => $notFound, 'deactivated' => $deactivated];
+            return ['ok' => false, 'note' => 'pesanan gagal dikirim: ' . $errMsg, 'http' => $httpStatus, 'not_found' => $notFound, 'definite' => $definite, 'deactivated' => $deactivated, 'refund' => $refund];
         }
 
         $data = is_array($res['data'] ?? null) ? $res['data'] : [];
@@ -152,6 +165,7 @@ if (!function_exists('arb_fulfil')) {
 
 if (!function_exists('arb_handle_topup')) {
     function arb_handle_topup($event, array $data, $ref) {
+        global $conn;
         $trx = arb_find_trx($ref, $data);
         if (!$trx) return ['ok' => true, 'note' => 'ref tidak dikenal'];
 
@@ -178,12 +192,20 @@ if (!function_exists('arb_handle_topup')) {
         $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $accountData = $metaLine . "\n" . $publicMsg;
         arb_trx_set_status($localRef, 'FAILED', $accountData, $supplierStatus !== '' ? $supplierStatus : 'Gagal');
+        if (arb_supplier_service_missing(['status' => 200, 'error' => $msg, 'raw' => (string)json_encode($data)])) {
+            arb_deactivate_product_for_trx($trx);
+        }
+        if ($conn && (string)($trx['payment_method'] ?? '') === 'wallet') {
+            require_once __DIR__ . '/../order_wallet.php';
+            ark_order_wallet_refund($conn, $trx, 'webhook gagal');
+        }
         return ['ok' => true, 'note' => 'topup gagal'];
     }
 }
 
 if (!function_exists('arb_handle_sosmed')) {
     function arb_handle_sosmed($event, array $data, $ref) {
+        global $conn;
         $trx = arb_find_trx($ref, $data);
         if (!$trx) return ['ok' => true, 'note' => 'ref sosmed tidak dikenal'];
         $localRef = (string)$trx['trx_local'];
@@ -205,10 +227,18 @@ if (!function_exists('arb_handle_sosmed')) {
             arb_trx_set_status($localRef, 'PROCESSING', $accountData, 'partial');
             return ['ok' => true, 'note' => 'sosmed partial'];
         }
-        $meta = ['type' => 'sosmed', 'error' => 'Pesanan sosmed gagal di provider.'];
+        $publicMsg = 'Pesanan tidak dapat diproses. Silakan hubungi admin ArkPrem.';
+        $meta = ['type' => 'sosmed', 'error' => $publicMsg];
         $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $accountData = $metaLine . "\n" . 'Pesanan sosmed gagal di provider.';
+        $accountData = $metaLine . "\n" . $publicMsg;
         arb_trx_set_status($localRef, 'FAILED', $accountData, 'failed');
+        if (arb_supplier_service_missing(['status' => 200, 'error' => (string)($data['message'] ?? ''), 'raw' => (string)json_encode($data)])) {
+            arb_deactivate_product_for_trx($trx);
+        }
+        if ($conn && (string)($trx['payment_method'] ?? '') === 'wallet') {
+            require_once __DIR__ . '/../order_wallet.php';
+            ark_order_wallet_refund($conn, $trx, 'webhook gagal');
+        }
         return ['ok' => true, 'note' => 'sosmed gagal'];
     }
 }

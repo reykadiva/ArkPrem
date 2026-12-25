@@ -13,10 +13,20 @@ if (!function_exists('shopee_invoice_find') || !isset($trx)) {
     exit;
 }
 
+$is_wallet_pay = ((string)($d['payment_method'] ?? '') === 'wallet');
 $shopee_inv = shopee_invoice_find($trx);
-if (!$shopee_inv) {
+if (!$shopee_inv && !$is_wallet_pay) {
     header('Location: index.php');
     exit;
+}
+if (!$shopee_inv) {
+    $shopee_inv = [
+        'status' => ((string)($d['status'] ?? '') === 'WAITING') ? 'pending' : 'paid',
+        'amount' => (int)($d['amount_pay'] ?? 0),
+        'fee' => 0,
+        'expired_at' => '',
+        'qr_string' => '',
+    ];
 }
 
 // Parse metadata Arbakti dari account_data
@@ -191,20 +201,28 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
                 </div>
             </div>
 
-            <?php if ($sp_paid || $completed): ?>
-            <div class="pay" style="margin-top:16px;border-color:rgba(14,149,148,.45);background:rgba(14,149,148,.10)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.5 12.5 9.7 17.7 19.5 7.5"/></svg>
-                <div>
-                    <b>Pembayaran diterima</b>
-                    <span>Pesanan diproses oleh sistem ArkPrem. Status diperbarui otomatis.</span>
-                </div>
-            </div>
-            <?php elseif ($sp_dead || $failed): ?>
+            <?php if ($failed || $sp_dead): ?>
             <div class="pay" style="margin-top:16px;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.6v5.6M12 16.6h.01"/></svg>
                 <div>
-                    <b><?= $sp_status === 'cancelled' ? 'Pesanan dibatalkan' : ($failed ? 'Pesanan gagal' : 'Tagihan kedaluwarsa') ?></b>
+                    <b><?= $is_wallet_pay && $failed ? 'Pesanan gagal' : ($sp_status === 'cancelled' ? 'Pesanan dibatalkan' : ($failed ? 'Pesanan gagal' : 'Tagihan kedaluwarsa')) ?></b>
                     <span><?= $failed && $textData !== '' ? htmlspecialchars($textData) : 'Silakan buat pesanan baru dari halaman layanan.' ?></span>
+                </div>
+            </div>
+            <?php elseif ($is_wallet_pay && $trx_status === 'WAITING'): ?>
+            <div class="pay" style="margin-top:16px;border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+                <div>
+                    <b>Menunggu konfirmasi saldo</b>
+                    <span>Status pesanan belum final. Muat ulang halaman atau hubungi admin ArkPrem.</span>
+                </div>
+            </div>
+            <?php elseif ($sp_paid || $completed): ?>
+            <div class="pay" style="margin-top:16px;border-color:rgba(14,149,148,.45);background:rgba(14,149,148,.10)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.5 12.5 9.7 17.7 19.5 7.5"/></svg>
+                <div>
+                    <b><?= $is_wallet_pay ? 'Pembayaran dengan Saldo Deposit diterima' : 'Pembayaran diterima' ?></b>
+                    <span>Pesanan diproses oleh sistem ArkPrem. Status diperbarui otomatis.</span>
                 </div>
             </div>
             <?php else: ?>
@@ -295,8 +313,8 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
             <?php endif; ?>
 
             <div class="inv-actions">
-                <button type="button" class="btn btn-primary" id="btnCheck">Cek Status Pembayaran</button>
-                <?php if (!$sp_paid && !$sp_dead && !$completed && !$failed): ?>
+                <button type="button" class="btn btn-primary" id="btnCheck"><?= $is_wallet_pay ? 'Cek Status Pesanan' : 'Cek Status Pembayaran' ?></button>
+                <?php if (!$sp_paid && !$sp_dead && !$completed && !$failed && !$is_wallet_pay): ?>
                 <button type="button" class="btn btn-ghost" id="btnCancel">Batalkan Pesanan</button>
                 <?php endif; ?>
             </div>
@@ -304,8 +322,13 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
 
             <div class="rule-divider rule-divider--gap" role="presentation" aria-hidden="true"></div>
             <p style="font-size:11.5px;color:var(--text-3);line-height:1.6">
+                <?php if ($is_wallet_pay): ?>
+                Pembayaran memakai Saldo Deposit. Status pesanan diperbarui otomatis dari sistem; tekan
+                Cek Status Pesanan beberapa saat lagi atau hubungi admin dengan nomor invoice di atas.
+                <?php else: ?>
                 Pembayaran diverifikasi lewat webhook resmi PG ShopeePay. Kalau status belum berubah padahal sudah bayar, tekan
                 Cek Status Pembayaran beberapa saat lagi atau hubungi admin dengan nomor invoice di atas.
+                <?php endif; ?>
             </p>
         </section>
 
@@ -313,7 +336,7 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
             <h2>Ringkasan</h2>
             <div class="steps" style="gap:8px">
                 <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Invoice</span><b class="mono" style="font-size:11.5px"><?= htmlspecialchars($trx) ?></b></div>
-                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Metode</span><b style="font-size:11.5px">QRIS ShopeePay</b></div>
+                <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Metode</span><b style="font-size:11.5px"><?= $is_wallet_pay ? 'Saldo Deposit' : 'QRIS ShopeePay' ?></b></div>
                 <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Nominal</span><b style="font-size:11.5px">Rp <?= number_format($totalPayment, 0, ',', '.') ?></b></div>
                 <div class="row-between"><span style="font-size:11.5px;color:var(--text-3)">Status</span><b style="font-size:11.5px"><?= htmlspecialchars($trx_label) ?></b></div>
                 <?php if ($arb_target !== '' && $is_owner): ?>
@@ -335,6 +358,7 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
     var note = document.getElementById('checkNote');
     var btnCheck = document.getElementById('btnCheck');
     var btnCancel = document.getElementById('btnCancel');
+    var walletPay = <?= $is_wallet_pay ? 'true' : 'false' ?>;
     var polling = true;
 
     function renderQr() {
@@ -365,6 +389,32 @@ $pill_class = $completed ? 'pill-ok' : ($failed ? 'pill-bad' : 'pill-wait');
 
     function check(silent) {
         if (btnCheck) btnCheck.disabled = true;
+        if (walletPay) {
+            if (note && !silent) note.textContent = 'Memeriksa status pesanan...';
+            fetch('pay.php?action=status_check&trx=' + encodeURIComponent(trx), { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.json(); })
+                .then(function (j) {
+                    if (!j || j.status === 'NOT_FOUND') throw new Error('gagal');
+                    if (j.status === 'COMPLETED') {
+                        setLabel('Selesai', 'pill-ok');
+                        if (note) note.textContent = 'Pesanan selesai. Memuat ulang invoice...';
+                        polling = false;
+                        setTimeout(function () { location.reload(); }, 900);
+                        return;
+                    }
+                    if (j.status === 'FAILED') {
+                        setLabel('Gagal', 'pill-bad');
+                        if (note) note.textContent = 'Pesanan gagal diproses. Memuat ulang invoice...';
+                        polling = false;
+                        setTimeout(function () { location.reload(); }, 900);
+                        return;
+                    }
+                    if (note && !silent) note.textContent = 'Pesanan masih diproses. Status akan diperbarui otomatis.';
+                })
+                .catch(function () { if (note && !silent) note.textContent = 'Gagal memeriksa status. Coba lagi.'; })
+                .finally(function () { if (btnCheck) btnCheck.disabled = false; });
+            return;
+        }
         if (note && !silent) note.textContent = 'Memeriksa status ke PG...';
         fetch('pay.php?ajax=shopee_status&trx=' + encodeURIComponent(trx), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); })

@@ -1086,6 +1086,8 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 if ($prod_label === '') $prod_label = $api_name_map[(int)$r['service_id']] ?? '';
                                 if ($prod_label === '') $prod_label = 'Produk #' . (int)$r['service_id'];
                                 $package_label = trim((string)($r['package_name'] ?? ''));
+                                $order_source_label = ($r['order_source'] ?? '') === 'web' ? 'Web' : ((($r['order_source'] ?? '') === 'api') ? 'API' : '');
+                                $payment_method_label = ($r['payment_method'] ?? '') === 'wallet' ? 'Saldo Deposit' : ((($r['payment_method'] ?? '') === 'qris') ? 'QRIS' : '');
                         ?>
                         <tr class="hover:bg-[#27272A] cursor-pointer transition-colors" onclick="openAdminInvoice('<?= htmlspecialchars((string)$r['trx_local'], ENT_QUOTES) ?>', <?= !empty($r['arb_source']) ? 'true' : 'false' ?>, event)">
                             <td class="px-5 py-4">
@@ -1109,6 +1111,8 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
                                 <div class="text-[10px] text-[#A1A1AA] font-bold mt-1 flex items-center gap-2">
                                     <span>ID <?= (int)$r['service_id'] ?></span>
                                     <span class="px-1.5 py-0.5 border border-[#323236] text-[9px]"><?= (($r['order_kind'] ?? 'automatic') === 'manual') ? 'Manual' : 'Automatic' ?></span>
+                                    <?php if ($order_source_label !== ''): ?><span class="px-1.5 py-0.5 border border-[#323236] text-[9px]">Sumber: <?= htmlspecialchars($order_source_label) ?></span><?php endif; ?>
+                                    <?php if ($payment_method_label !== ''): ?><span class="px-1.5 py-0.5 border border-[#0E9594]/40 text-[#5EEAD4] text-[9px]">Bayar: <?= htmlspecialchars($payment_method_label) ?></span><?php endif; ?>
                                     <?php if($package_label !== '' && strcasecmp($package_label, $prod_label) !== 0): ?>
                                     <span><?= htmlspecialchars($package_label) ?></span>
                                     <?php endif; ?>
@@ -1963,7 +1967,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
             const currentUrl = new URL(window.location);
             if (['logs', 'wallet'].indexOf(tabId) !== -1 && currentUrl.searchParams.get('tab') !== tabId) {
                 currentUrl.searchParams.set('tab', tabId);
-                if (tabId === 'logs') {
+                if (tabId === 'logs' || tabId === 'wallet') {
                     currentUrl.searchParams.delete('sub');
                     currentUrl.searchParams.delete('range');
                     currentUrl.searchParams.delete('q');

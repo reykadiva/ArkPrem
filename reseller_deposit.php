@@ -216,7 +216,7 @@ $webName = ark_setting('web_name', 'ArkPrem');
             <p class="eyebrow" id="walletBalanceTitle">Saldo Deposit Belanja</p>
             <p class="wallet-balance"><?= $balance === null ? 'Belum tersedia' : htmlspecialchars($money($balance), ENT_QUOTES, 'UTF-8') ?></p>
             <p class="wallet-note">Saldo ini hanya dapat digunakan untuk transaksi di ArkPrem, tidak dapat ditarik tunai, dan tidak dapat ditransfer antar akun.</p>
-            <div class="wallet-warning">Saldo belum digunakan untuk pembayaran order otomatis pada Fase 1A. Integrasi debit pembelian direncanakan pada fase berikutnya.</div>
+            <div class="wallet-warning">Saldo dapat digunakan untuk pembayaran order Top Up Game dan Sosmed Booster dengan metode Saldo Deposit. Saldo dipotong otomatis saat checkout dan dikembalikan otomatis bila pesanan gagal pasti.</div>
         </section>
         <section class="wallet-panel" aria-labelledby="depositCreateTitle">
             <h2 id="depositCreateTitle">Buat Deposit QRIS</h2>

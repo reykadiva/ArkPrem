@@ -202,6 +202,13 @@ foreach ($processing as $trx) {
         $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $accountData = $metaLine . "\n" . $msg;
         arb_trx_set_status($ref, 'FAILED', $accountData, $status !== '' ? $status : 'Gagal');
+        if (arb_supplier_service_missing(['status' => 200, 'error' => (string)($remote['message'] ?? ''), 'raw' => (string)json_encode($remote)])) {
+            arb_deactivate_product_for_trx($trx);
+        }
+        if ($conn && (string)($trx['payment_method'] ?? '') === 'wallet') {
+            require_once __DIR__ . '/includes/order_wallet.php';
+            ark_order_wallet_refund($conn, $trx, 'polling status gagal');
+        }
     }
     arb_cron_line('status supplier ' . $ref . ' -> ' . $map);
 }

@@ -38,6 +38,23 @@ if (!function_exists('ark_customer_account_message')) {
 
         // Status failed
         if ($status === 'FAILED') {
+            // Pesan refund saldo netral dari order wallet boleh ditampilkan apa adanya.
+            if (strpos($accountData, 'Saldo sudah dikembalikan') !== false) {
+                $refundText = $accountData;
+                if (strpos($refundText, 'ARB_META:') === 0) {
+                    $end = strpos($refundText, "\n");
+                    $refundText = $end !== false ? trim(substr($refundText, $end + 1)) : '';
+                }
+                if ($refundText !== ''
+                    && stripos($refundText, 'Arbakti') === false
+                    && stripos($refundText, 'Premku') === false
+                    && stripos($refundText, 'Service not found') === false
+                    && stripos($refundText, 'PG') === false
+                    && stripos($refundText, 'reference_id') === false
+                    && stripos($refundText, 'modal') === false) {
+                    return $refundText;
+                }
+            }
             // Jangan bocorkan pesan teknis: modal, harga, curl, HTTP code
             if (preg_match('/(PRICE GUARD|modal|pembayaran|selisih|curl|http|saldo|insufficient|balance)/i', $accountData)) {
                 return 'Pesanan tidak dapat diproses. Silakan hubungi admin jika butuh bantuan.';

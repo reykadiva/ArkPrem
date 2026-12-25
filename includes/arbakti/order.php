@@ -179,6 +179,32 @@ if (!function_exists('arb_public_order_error')) {
     }
 }
 
+if (!function_exists('arb_order_failure_is_definite')) {
+    /**
+     * Kegagalan pasti dari supplier yang tidak boleh di-retry:
+     * not_found, HTTP 400/404/422, atau balasan 2xx yang secara eksplisit
+     * menyatakan gagal. Timeout/jaringan/5xx/429/HTML ambigu = false.
+     */
+    function arb_order_failure_is_definite(array $res): bool {
+        if (!empty($res['not_found'])) return true;
+        $status = (int)($res['status'] ?? ($res['http'] ?? 0));
+        if (in_array($status, [400, 404, 422], true)) return true;
+        if ($status >= 200 && $status < 300) {
+            $raw = (string)($res['raw'] ?? '');
+            if ($raw !== '') {
+                $json = json_decode($raw, true);
+                if (is_array($json)) {
+                    if (array_key_exists('status', $json) && in_array($json['status'], [false, 0, 'false', 'error', 'failed', 'gagal'], true)) return true;
+                    if (array_key_exists('success', $json) && ($json['success'] === false || $json['success'] === 0)) return true;
+                    if (array_key_exists('ok', $json) && ($json['ok'] === false || $json['ok'] === 0)) return true;
+                    if (!empty($json['error']) && empty($json['data'])) return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+
 if (!function_exists('arb_place_order')) {
     /**
      * Kirim pesanan ke Arbakti sesuai sumber produk transaksi.

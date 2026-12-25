@@ -12,8 +12,12 @@ require __DIR__ . '/config.php';
 require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
 require_once __DIR__ . '/includes/manual_products.php';
+require_once __DIR__ . '/includes/order_wallet.php';
 
 arb_migrate();
+
+$orderCsrf = ark_order_csrf_token();
+$checkoutToken = ark_checkout_token();
 
 // Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
 // permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
@@ -192,6 +196,10 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
         $sellPer1000 = $sellOf($service);
         $min = max(1, (int)($service['min_qty'] ?? 1));
         $max = arb_sosmed_max($service['max_qty'] ?? 0);
+        $walletReady = $is_reseller && ark_order_wallet_ready($conn);
+        $walletBalance = $is_reseller ? ark_order_wallet_balance($conn, (int)($current_reseller['id'] ?? 0)) : null;
+        $walletPriceMin = (int)ceil($sellPer1000 * $min / 1000);
+        $walletEnough = $walletReady && $walletBalance !== null && ($walletBalance + 0.001) >= $walletPriceMin;
         $canon = arb_sosmed_allowed((string)$service['brand']);
         $svcServer = arb_sosmed_server_label($service['sosmed_server'] ?? '');
         $svcCat = trim((string)($service['sosmed_category'] ?? ''));
@@ -233,8 +241,13 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
             <form method="post" action="sosmed-order.php" id="smForm"
                   data-per1000="<?= htmlspecialchars((string)$sellPer1000) ?>"
                   data-min="<?= $min ?>" data-max="<?= $max ?>"
+                  data-wallet-ready="<?= $walletReady ? '1' : '0' ?>"
+                  data-wallet-balance="<?= $walletBalance !== null ? htmlspecialchars((string)$walletBalance, ENT_QUOTES, 'UTF-8') : '' ?>"
                   data-noat="<?= $noAt ? '1' : '' ?>"<?= $isComment ? ' data-comments="1"' : '' ?>>
                 <input type="hidden" name="product_id" value="<?= (int)$service['id'] ?>">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($orderCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="checkout_token" value="<?= htmlspecialchars($checkoutToken, ENT_QUOTES, 'UTF-8') ?>">
+                <?php if (!$is_reseller): ?><input type="hidden" name="payment_method" value="qris"><?php endif; ?>
 
                 <div class="form-row">
                     <label class="field-label" for="target"><?= htmlspecialchars($targetLabel) ?></label>
@@ -286,10 +299,30 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
                 </div>
 
                 <div class="form-row">
+                    <?php if ($is_reseller): ?>
+                    <p class="field-label">Metode Pembayaran</p>
+                    <div class="pay-methods" role="radiogroup" aria-label="Metode pembayaran">
+                        <label class="pay pay-choice">
+                            <input type="radio" name="payment_method" value="qris" id="smPayQris" checked>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 14v2M14 20h2M19 19h1"/></svg>
+                            <div><b>QRIS</b><span>Semua bank dan e-wallet. Kode bayar muncul di invoice.</span></div>
+                        </label>
+                        <label class="pay pay-choice<?= $walletEnough ? '' : ' is-disabled' ?>" id="smWalletChoice">
+                            <input type="radio" name="payment_method" value="wallet" id="smPayWallet"<?= $walletEnough ? '' : ' disabled' ?>>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7.5h18v11H3z"/><path d="M3 10.5h18M16.5 14.5h2"/><path d="M6 7.5V5.5h11l1 2"/></svg>
+                            <div>
+                                <b>Saldo Deposit</b>
+                                <span>Saldo Anda: Rp <?= number_format((float)($walletBalance ?? 0), 0, ',', '.') ?></span>
+                                <small id="smWalletNote"><?php if (!$walletReady): ?>Saldo Deposit belum tersedia untuk checkout ini.<?php elseif ($walletBalance === null): ?>Saldo belum dapat dibaca. Silakan coba beberapa saat lagi.<?php elseif (!$walletEnough): ?>Saldo kurang Rp <?= number_format(max(0, $walletPriceMin - (float)$walletBalance), 0, ',', '.') ?>.<?php else: ?>Potong saldo sesuai harga reseller, tanpa biaya layanan QRIS.<?php endif; ?></small>
+                            </div>
+                        </label>
+                    </div>
+                    <?php else: ?>
                     <div class="pay">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 14v2M14 20h2M19 19h1"/></svg>
                         <div><b>QRIS</b><span>Semua bank dan e-wallet. Kode bayar muncul di invoice.</span></div>
                     </div>
+                    <?php endif; ?>
                 </div>
 
                 <button type="submit" class="btn btn-primary" id="smBtn">Lanjut ke pembayaran</button>
@@ -306,10 +339,16 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
                 var target = document.getElementById('target');
                 var commentsEl = document.getElementById('comments');
                 var pills = Array.prototype.slice.call(document.querySelectorAll('.qty-pill'));
+                var walletRadio = document.getElementById('smPayWallet');
+                var qrisRadio = document.getElementById('smPayQris');
+                var walletChoice = document.getElementById('smWalletChoice');
+                var walletNote = document.getElementById('smWalletNote');
                 var per1000 = parseFloat(form.getAttribute('data-per1000')) || 0;
                 var min = parseInt(form.getAttribute('data-min'), 10) || 1;
                 var max = parseInt(form.getAttribute('data-max'), 10) || 0;
                 var noAt = form.getAttribute('data-noat') === '1';
+                var walletReady = form.getAttribute('data-wallet-ready') === '1';
+                var walletBalance = parseFloat(form.getAttribute('data-wallet-balance'));
                 var fmt = new Intl.NumberFormat('id-ID');
 
                 function total(qty) { return Math.ceil(per1000 * qty / 1000); }
@@ -324,6 +363,20 @@ $catalogUrl = function (array $over = []) use ($plat, $server, $category, $searc
                         helpEl.hidden = !bad;
                         helpEl.textContent = 'Jumlah harus antara ' + fmt.format(min)
                             + (max > 0 ? ' dan ' + fmt.format(max) : ' ke atas') + ' unit.';
+                    }
+                    if (walletRadio) {
+                        var totalNow = total(Math.max(qty, min));
+                        var hasBalance = isFinite(walletBalance);
+                        var enough = walletReady && hasBalance && (walletBalance + 0.001 >= totalNow);
+                        walletRadio.disabled = bad || !enough;
+                        if (walletChoice) walletChoice.classList.toggle('is-disabled', !enough);
+                        if (!enough && walletRadio.checked && qrisRadio) qrisRadio.checked = true;
+                        if (walletNote) {
+                            if (!walletReady) walletNote.textContent = 'Saldo Deposit belum tersedia untuk checkout ini.';
+                            else if (!hasBalance) walletNote.textContent = 'Saldo belum dapat dibaca. Silakan coba beberapa saat lagi.';
+                            else if (!enough) walletNote.textContent = 'Saldo kurang Rp ' + fmt.format(Math.max(0, totalNow - walletBalance)) + '.';
+                            else walletNote.textContent = 'Potong saldo sebesar Rp ' + fmt.format(totalNow) + ' tanpa biaya layanan QRIS.';
+                        }
                     }
                     pills.forEach(function (p) {
                         var v = parseInt(p.getAttribute('data-qty'), 10) || 0;

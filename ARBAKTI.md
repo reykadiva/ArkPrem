@@ -124,6 +124,7 @@ Pesanan ditolak hanya saat Arbakti menjawab jelas bahwa ID salah (HTTP 400, 404,
 - Sinkron per kategori memakai antrian batch file di `storage/` dan lock `storage/arbakti_sync.lock`; cron memakai `storage/arbakti_cron.lock`. Dua proses tidak boleh berjalan bersamaan.
 - Rekonsiliasi hanya menonaktifkan produk yang ID supplier-nya hilang bila respons HTTP 200, JSON valid, tidak kosong, semua batch selesai, dan jumlah item tidak turun lebih dari 50% dari baseline sukses. Tidak ada hard-delete.
 - Order yang menerima kegagalan pasti `Service not found` langsung menonaktifkan produk lokal, menghentikan retry, dan memakai pesan netral ArkPrem untuk pembeli.
+- Checkout web Top Up Game dan Sosmed Booster untuk reseller login punya opsi `Saldo Deposit`: harga reseller dan ketersediaan produk dibaca ulang dari DB saat submit, debit atomik `order_debit` dilakukan sebelum request supplier, dan token checkout unik mencegah order/debit ganda. Refund `refund` idempoten hanya untuk kegagalan pasti (not_found/HTTP 400/404/422/balasan 2xx eksplisit); timeout, jaringan, 5xx, 429, dan respons ambigu tetap `PROCESSING` untuk rekonsiliasi. Kolom `transactions.order_source`, `payment_method`, dan `checkout_token` memakai migrasi manual; tanpa kolom itu opsi saldo dinonaktifkan dan QRIS lama tetap berjalan.
 - Status terakhir cron dan setiap kategori disimpan di setting `arbakti_cron_status` / `arbakti_sync_status` dan ditampilkan di panel admin.
 
 ## Batas laju

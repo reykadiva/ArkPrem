@@ -79,6 +79,18 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'shopee_status') {
         echo json_encode(['ok' => false, 'error' => 'Metode pembayaran tidak sesuai.']);
         exit;
     }
+    if ((string)($dAjax['payment_method'] ?? '') === 'wallet') {
+        echo json_encode([
+            'ok' => true,
+            'status' => ((string)($dAjax['status'] ?? '') === 'WAITING') ? 'pending' : 'paid',
+            'trx_status' => (string)($dAjax['status'] ?? ''),
+            'account_data' => (string)($dAjax['account_data'] ?? ''),
+            'amount' => (int)($dAjax['amount_pay'] ?? 0),
+            'paid_now' => false,
+            'error' => '',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
 
     $sync = shopee_sync_status($trxAjax);
     $paidNow = false;
@@ -111,6 +123,10 @@ if (isset($_POST['action']) && $_POST['action'] === 'shopee_cancel') {
     $dCancel = ark_find_trx($trxCancel);
     if (!$dCancel || empty($dCancel['arb_source'])) {
         echo json_encode(['ok' => false, 'error' => 'Transaksi tidak ditemukan.']);
+        exit;
+    }
+    if ((string)($dCancel['payment_method'] ?? '') === 'wallet') {
+        echo json_encode(['ok' => false, 'error' => 'Pesanan dengan Saldo Deposit tidak dapat dibatalkan dari halaman ini.']);
         exit;
     }
     $resCancel = shopee_cancel($trxCancel);

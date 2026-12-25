@@ -14,8 +14,12 @@ require __DIR__ . '/includes/arbakti/init.php';
 require_once __DIR__ . '/includes/manual_products.php';
 require_once __DIR__ . '/includes/arbakti/groups.php';
 require_once __DIR__ . '/includes/topup_panel.php';
+require_once __DIR__ . '/includes/order_wallet.php';
 
 arb_migrate();
+
+$orderCsrf = ark_order_csrf_token();
+$checkoutToken = ark_checkout_token();
 
 // Halaman publik hanya membaca sesi. Kunci sesi dilepas lebih awal supaya
 // permintaan bersamaan tidak saling menunggu dan worker tidak menumpuk.
@@ -52,7 +56,7 @@ if (!function_exists('arb_note_text')) {
     /** Catatan kosong atau yang hanya mengulang nama produk tidak ditampilkan. */
     function arb_note_text($note, $name = '') {
         $note = trim((string)$note);
-        if ($note === '' || $note === '-' || $note === 'â€”') return '';
+        if ($note === '' || $note === '-' || $note === '—') return '';
         $name = trim((string)$name);
         if ($name !== '' && mb_strtolower($note) === mb_strtolower($name)) return '';
         return $note;
@@ -249,6 +253,10 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
 <?php elseif ($detail): ?>
     <?php
         $price = arb_row_price($detail, $price_col);
+        $walletReady = $is_reseller && ark_order_wallet_ready($conn);
+        $walletBalance = $is_reseller ? ark_order_wallet_balance($conn, (int)($reseller['id'] ?? 0)) : null;
+        $walletPrice = (int)$price;
+        $walletEnough = $walletReady && $walletBalance !== null && ($walletBalance + 0.001) >= $walletPrice;
         $spec = arb_idgame_spec((string)$detail['ext_id'], (string)$detail['brand'], (string)$detail['name']);
         $idCheck = !empty($spec['available']);
         $needZone = $idCheck && !empty($spec['has_zone']);
@@ -301,6 +309,9 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 <input type="hidden" name="sku" value="<?= htmlspecialchars($detail['ext_id']) ?>">
                 <input type="hidden" name="brand" value="<?= htmlspecialchars($brand) ?>">
                 <input type="hidden" name="region" value="<?= htmlspecialchars($region) ?>">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($orderCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="checkout_token" value="<?= htmlspecialchars($checkoutToken, ENT_QUOTES, 'UTF-8') ?>">
+                <?php if (!$is_reseller): ?><input type="hidden" name="payment_method" value="qris"><?php endif; ?>
 
                 <?php if (!empty($_GET['err'])): ?>
                 <p class="alert" style="margin:0 0 16px"><?= htmlspecialchars((string)$_GET['err']) ?></p>
@@ -395,6 +406,25 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                 </div>
 
                 <div class="form-row">
+                    <?php if ($is_reseller): ?>
+                    <p class="field-label">Metode Pembayaran</p>
+                    <div class="pay-methods" role="radiogroup" aria-label="Metode pembayaran">
+                        <label class="pay pay-choice">
+                            <input type="radio" name="payment_method" value="qris" checked>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 14v2M14 20h2M19 19h1"/></svg>
+                            <div><b>QRIS</b><span>Semua bank dan e-wallet. Kode bayar muncul di invoice setelah pesanan dibuat.</span></div>
+                        </label>
+                        <label class="pay pay-choice<?= $walletEnough ? '' : ' is-disabled' ?>">
+                            <input type="radio" name="payment_method" value="wallet"<?= $walletEnough ? '' : ' disabled' ?>>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7.5h18v11H3z"/><path d="M3 10.5h18M16.5 14.5h2"/><path d="M6 7.5V5.5h11l1 2"/></svg>
+                            <div>
+                                <b>Saldo Deposit</b>
+                                <span>Saldo Anda: Rp <?= number_format((float)($walletBalance ?? 0), 0, ',', '.') ?></span>
+                                <small><?php if (!$walletReady): ?>Saldo Deposit belum tersedia untuk checkout ini.<?php elseif ($walletBalance === null): ?>Saldo belum dapat dibaca. Silakan coba beberapa saat lagi.<?php elseif (!$walletEnough): ?>Saldo kurang Rp <?= number_format(max(0, $walletPrice - (float)$walletBalance), 0, ',', '.') ?>.<?php else: ?>Potong saldo sebesar Rp <?= number_format($walletPrice, 0, ',', '.') ?> tanpa biaya layanan QRIS.<?php endif; ?></small>
+                            </div>
+                        </label>
+                    </div>
+                    <?php else: ?>
                     <div class="pay">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 14v2M14 20h2M19 19h1"/></svg>
                         <div>
@@ -402,6 +432,7 @@ $region_label_active = $region_active !== '' ? arb_region_label($region_active) 
                             <span>Semua bank dan e-wallet. Kode bayar muncul di invoice setelah pesanan dibuat.</span>
                         </div>
                     </div>
+                    <?php endif; ?>
                 </div>
 
                 <?php if (!$idCheck): ?>
