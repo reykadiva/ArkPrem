@@ -75,7 +75,7 @@ if (!function_exists('arb_idgame_games')) {
             $hit = arb_cache_get($key);
             if (is_array($hit)) return ['ok' => true, 'error' => '', 'items' => $hit];
         }
-        $r = arb_get(arb_idgame_list_path());
+        $r = arb_get(arb_idgame_list_path(), [], 'topup');
         if (!$r['ok']) {
             return ['ok' => false, 'error' => $r['error'] ?: 'Daftar game tidak terbaca.', 'items' => []];
         }
@@ -472,7 +472,7 @@ if (!function_exists('arb_idgame_check')) {
         if ($legacy !== '') {
             $body = ['sku' => $sku, 'target' => $id];
             if ($zone !== '') $body['zone'] = $zone;
-            $r = arb_post($legacy, $body);
+            $r = arb_post($legacy, $body, 'topup');
             $out['raw'] = $r['data'];
             if (!$r['ok']) {
                 if ((int)$r['status'] === 429 || arb_idgame_busy((string)$r['error'])) $out['busy'] = true;
@@ -521,7 +521,7 @@ if (!function_exists('arb_idgame_check')) {
 
         $query = ['id' => $id];
         if ($zone !== '') $query['zone'] = $zone;
-        $r = arb_get('/api/v1/game/' . rawurlencode($slug), $query);
+        $r = arb_get('/api/v1/game/' . rawurlencode($slug), $query, 'topup');
         $out['raw'] = $r['data'];
 
         if (!$r['ok']) {

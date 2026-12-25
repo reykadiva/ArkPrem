@@ -118,6 +118,67 @@ if (!function_exists('arb_mark_paid')) {
 // ============================================================
 // PESANAN KE SUPPLIER
 // ============================================================
+if (!function_exists('arb_supplier_service_missing')) {
+    /**
+     * Kegagalan pasti bahwa layanan sudah tidak ada. 5xx/429/transport bukan
+     * bukti layanan dihapus, jadi produk tidak boleh dinonaktifkan.
+     */
+    function arb_supplier_service_missing(array $res) {
+        $status = (int)($res['status'] ?? 0);
+        $answered = ($status >= 200 && $status < 300) || in_array($status, [400, 404, 422], true);
+        if (!$answered) return false;
+        $text = (string)($res['error'] ?? '') . ' ' . (string)($res['raw'] ?? '');
+        return (bool)preg_match('/\b(?:service\s+not\s+found|service\s+does\s+not\s+exist|service\s+not\s+available|service\s+unavailable)\b|layanan\s+(?:tidak\s+ditemukan|tidak\s+tersedia|sudah\s+dihapus)/i', $text);
+    }
+}
+
+if (!function_exists('arb_deactivate_catalog_product')) {
+    /** Nonaktifkan produk lokal berdasarkan sumber + ext_id, tanpa hard-delete. */
+    function arb_deactivate_catalog_product($source, $extId) {
+        global $conn;
+        $source = strtolower(trim((string)$source));
+        $extId = trim((string)$extId);
+        if (!$conn || !in_array($source, ['topup', 'sosmed'], true) || $extId === '') return 0;
+        $src = mysqli_real_escape_string($conn, $source);
+        $ext = mysqli_real_escape_string($conn, $extId);
+        $q = mysqli_query($conn, "UPDATE arbakti_products SET status=0, stock=0 WHERE source='$src' AND ext_id='$ext' AND status=1");
+        return $q ? max(0, (int)mysqli_affected_rows($conn)) : 0;
+    }
+}
+
+if (!function_exists('arb_deactivate_product_for_trx')) {
+    function arb_deactivate_product_for_trx(array $trx) {
+        $source = strtolower(trim((string)($trx['arb_source'] ?? '')));
+        $extId = trim((string)($trx['arb_ext_id'] ?? ''));
+        if ($extId === '' && $source === 'sosmed') {
+            $meta = json_decode((string)($trx['arb_variant'] ?? ''), true);
+            if (is_array($meta) && !empty($meta['service'])) $extId = (string)$meta['service'];
+        }
+        $count = arb_deactivate_catalog_product($source, $extId);
+        if ($count > 0) {
+            arb_log('order', 'produk dinonaktifkan setelah service not found', [
+                'source' => $source,
+                'ext_id' => $extId,
+                'rows' => $count,
+                'trx' => (string)($trx['trx_local'] ?? ''),
+            ]);
+        }
+        return $count;
+    }
+}
+
+if (!function_exists('arb_public_order_error')) {
+    /** Pesan kegagalan untuk pembeli/reseller: netral ArkPrem, tanpa istilah supplier. */
+    function arb_public_order_error($message = '') {
+        $message = trim((string)$message);
+        $low = strtolower($message);
+        if ($message === '' || preg_match('/arbakti|service\s+not\s+found|not\s+found|tidak\s+ditemukan|sudah\s+dihapus|provider|supplier|saldo|curl|http\s+\d/i', $low)) {
+            return 'Layanan ini sedang tidak tersedia. Silakan hubungi admin ArkPrem.';
+        }
+        return $message;
+    }
+}
+
 if (!function_exists('arb_place_order')) {
     /**
      * Kirim pesanan ke Arbakti sesuai sumber produk transaksi.
@@ -131,7 +192,7 @@ if (!function_exists('arb_place_order')) {
         $amountPay = (int)($trx['amount_pay'] ?? 0);
 
         if ($source === '' || $ref === '') {
-            return ['ok' => false, 'error' => 'Transaksi belum dipetakan ke produk Arbakti.', 'ref' => '', 'data' => null];
+            return ['ok' => false, 'error' => 'Transaksi belum dipetakan ke produk Arbakti.', 'ref' => '', 'data' => null, 'status' => 0, 'raw' => '', 'not_found' => false];
         }
 
         // ============================================================
@@ -142,7 +203,7 @@ if (!function_exists('arb_place_order')) {
                 'sku' => (string)$trx['arb_ext_id'],
                 'target' => $target,
                 'ref_id' => $ref,
-            ]);
+            ], 'topup');
             if (!$r['ok']) {
                 // Deteksi duplicate reference ID
                 $errorLower = strtolower($r['error'] ?? '');
@@ -150,7 +211,7 @@ if (!function_exists('arb_place_order')) {
                     arb_log('order', 'Duplicate reference detected, checking existing order', ['ref' => $ref, 'source' => 'topup']);
 
                     // Query existing order status dari Arbakti
-                    $existing = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+                    $existing = arb_get('/api/v1/check-status', ['ref_id' => $ref], 'topup');
 
                     if (!empty($existing['ok'])) {
                         $existingData = is_array($existing['data']['data'] ?? null) ? $existing['data']['data'] : (is_array($existing['data']) ? $existing['data'] : null);
@@ -168,7 +229,7 @@ if (!function_exists('arb_place_order')) {
                             arb_trx_set_inv($ref, $existingRef);
 
                             // Return sukses dengan data existing order
-                            return ['ok' => true, 'error' => '', 'ref' => $existingRef, 'data' => $existingData];
+                            return ['ok' => true, 'error' => '', 'ref' => $existingRef, 'data' => $existingData, 'status' => (int)($existing['status'] ?? 0)];
                         }
                     }
 
@@ -180,11 +241,19 @@ if (!function_exists('arb_place_order')) {
                 }
 
                 // Fallback: return error seperti biasa
-                return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
+                return [
+                    'ok' => false,
+                    'error' => $r['error'],
+                    'ref' => '',
+                    'data' => null,
+                    'raw' => (string)($r['raw'] ?? ''),
+                    'status' => (int)($r['status'] ?? 0),
+                    'not_found' => arb_supplier_service_missing($r),
+                ];
             }
             $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
             $sRef = (string)($data['ref_id'] ?? ($data['order_id'] ?? ($data['id'] ?? $ref)));
-            return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data];
+            return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data, 'status' => (int)($r['status'] ?? 0)];
         }
 
         if ($source === 'sosmed') {
@@ -192,7 +261,7 @@ if (!function_exists('arb_place_order')) {
             $serviceId = (int)($meta['service'] ?? 0);
             if ($serviceId <= 0) $serviceId = (int)($trx['arb_ext_id'] ?? 0);
             if ($serviceId <= 0) {
-                return ['ok' => false, 'error' => 'Service ID sosmed tidak valid.', 'ref' => '', 'data' => null, 'raw' => ''];
+                return ['ok' => false, 'error' => 'Service ID sosmed tidak valid.', 'ref' => '', 'data' => null, 'raw' => '', 'status' => 0, 'not_found' => false];
             }
             $body = [
                 'service' => $serviceId,
@@ -204,7 +273,7 @@ if (!function_exists('arb_place_order')) {
             // Daftar komentar dari form disimpan di arb_note.
             $additional = (string)($meta['additional'] ?? ($meta['comments'] ?? ($trx['arb_note'] ?? '')));
             if (trim($additional) !== '') $body['additional'] = $additional;
-            $r = arb_post('/api/v1/sosmed/order', $body);
+            $r = arb_post('/api/v1/sosmed/order', $body, 'sosmed');
             if (!$r['ok']) {
                 // Deteksi duplicate reference ID
                 $errorLower = strtolower($r['error'] ?? '');
@@ -212,9 +281,9 @@ if (!function_exists('arb_place_order')) {
                     arb_log('order', 'Duplicate reference detected, checking existing order', ['ref' => $ref, 'source' => 'sosmed']);
 
                     // Query existing order status dari Arbakti (sosmed endpoint, fallback ke check-status)
-                    $existing = arb_get('/api/v1/sosmed/status', ['ref_id' => $ref]);
+                    $existing = arb_get('/api/v1/sosmed/status', ['ref_id' => $ref], 'sosmed');
                     if (empty($existing['ok']) && (int)($existing['status'] ?? 0) === 404) {
-                        $existing = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+                        $existing = arb_get('/api/v1/check-status', ['ref_id' => $ref], 'sosmed');
                     }
 
                     if (!empty($existing['ok'])) {
@@ -233,7 +302,7 @@ if (!function_exists('arb_place_order')) {
                             arb_trx_set_inv($ref, $existingRef);
 
                             // Return sukses dengan data existing order
-                            return ['ok' => true, 'error' => '', 'ref' => $existingRef, 'data' => $existingData];
+                            return ['ok' => true, 'error' => '', 'ref' => $existingRef, 'data' => $existingData, 'status' => (int)($existing['status'] ?? 0)];
                         }
                     }
 
@@ -245,14 +314,22 @@ if (!function_exists('arb_place_order')) {
                 }
 
                 // Fallback: return error seperti biasa
-                return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'data' => null, 'raw' => (string)($r['raw'] ?? '')];
+                return [
+                    'ok' => false,
+                    'error' => $r['error'],
+                    'ref' => '',
+                    'data' => null,
+                    'raw' => (string)($r['raw'] ?? ''),
+                    'status' => (int)($r['status'] ?? 0),
+                    'not_found' => arb_supplier_service_missing($r),
+                ];
             }
             $data = is_array($r['data']['data'] ?? null) ? $r['data']['data'] : [];
             $sRef = (string)($data['ref_id'] ?? ($data['order_id'] ?? ($data['id'] ?? $ref)));
-            return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data];
+            return ['ok' => true, 'error' => '', 'ref' => $sRef, 'data' => $data, 'status' => (int)($r['status'] ?? 0)];
         }
 
-        return ['ok' => false, 'error' => 'Sumber produk tidak dikenal: ' . $source, 'ref' => '', 'data' => null];
+        return ['ok' => false, 'error' => 'Sumber produk tidak dikenal: ' . $source, 'ref' => '', 'data' => null, 'status' => 0, 'not_found' => false];
     }
 }
 

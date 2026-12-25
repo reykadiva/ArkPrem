@@ -10,12 +10,12 @@
  */
 
 if (!function_exists('arb_whoami')) {
-    function arb_whoami() {
-        $r = arb_get('/api/v1/whoami');
+    function arb_whoami($scope = 'topup') {
+        $r = arb_get('/api/v1/whoami', [], $scope);
         if (!$r['ok'] || !is_array($r['data'])) {
-            return ['ok' => false, 'error' => $r['error'] ?: 'Gagal membaca profil.', 'data' => []];
+            return ['ok' => false, 'error' => $r['error'] ?: 'Gagal membaca profil.', 'data' => [], 'status' => (int)($r['status'] ?? 0)];
         }
-        return ['ok' => true, 'error' => '', 'data' => is_array($r['data']['data'] ?? null) ? $r['data']['data'] : $r['data']];
+        return ['ok' => true, 'error' => '', 'data' => is_array($r['data']['data'] ?? null) ? $r['data']['data'] : $r['data'], 'status' => (int)($r['status'] ?? 0)];
     }
 }
 

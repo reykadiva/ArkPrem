@@ -28,6 +28,7 @@ if (empty($_SESSION['admin_csrf'])) {
 }
 $csrf = (string)$_SESSION['admin_csrf'];
 $flash = [];
+$priceJob = null;
 
 function a2_mask($value) {
     $value = (string)$value;
@@ -58,32 +59,6 @@ function a2_recalc_item($id) {
     $res = round((float)$prices['reseller']);
     mysqli_query($conn, "UPDATE arbakti_products SET price_buyer=$buy, price_reseller=$res WHERE id=$id LIMIT 1");
 }
-function a2_recalc_catalog($brand = '') {
-    global $conn;
-    $where = $brand !== '' ? "WHERE UPPER(TRIM(brand))='" . a2_esc(strtoupper(trim($brand))) . "'" : '';
-    $q = mysqli_query($conn, "SELECT id, source, brand, price_modal, price_buyer, price_reseller, price_manual_reseller, price_manual_buyer FROM arbakti_products $where");
-    if (!$q) return 0;
-    $stmt = mysqli_prepare($conn, "UPDATE arbakti_products SET price_buyer=?, price_reseller=? WHERE id=? LIMIT 1");
-    if (!$stmt) return 0;
-    $updated = 0;
-    while ($row = mysqli_fetch_assoc($q)) {
-        $prices = ark_arbakti_prices((string)$row['source'], (string)$row['brand'], (float)$row['price_modal'], [
-            'reseller' => $row['price_manual_reseller'] !== null ? (float)$row['price_manual_reseller'] : null,
-            'buyer' => $row['price_manual_buyer'] !== null ? (float)$row['price_manual_buyer'] : null,
-        ]);
-        $buy = (float)round((float)$prices['buyer']);
-        $res = (float)round((float)$prices['reseller']);
-        if ($buy !== (float)$row['price_buyer'] || $res !== (float)$row['price_reseller']) {
-            $id = (int)$row['id'];
-            mysqli_stmt_bind_param($stmt, 'ddi', $buy, $res, $id);
-            mysqli_stmt_execute($stmt);
-            $updated++;
-        }
-    }
-    mysqli_stmt_close($stmt);
-    return $updated;
-}
-
 // ============================================================
 // AKSI
 // ============================================================
@@ -98,12 +73,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             while (ob_get_level()) ob_end_clean();
             header('Content-Type: application/json; charset=utf-8');
             try {
-                $result = arb_sync_prepare();
+                $source = strtolower(trim((string)($_POST['source'] ?? 'topup')));
+                $result = arb_sync_prepare($source, ['trigger' => 'manual']);
                 echo json_encode($result, JSON_UNESCAPED_UNICODE);
             } catch (Throwable $e) {
                 echo json_encode([
                     'ok' => false,
-                    'error' => 'PHP Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
+                    'error' => 'PHP Error: ' . arb_censor_error_text($e->getMessage())
                 ], JSON_UNESCAPED_UNICODE);
             }
             exit;
@@ -114,14 +90,32 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             while (ob_get_level()) ob_end_clean();
             header('Content-Type: application/json; charset=utf-8');
             try {
+                $source = strtolower(trim((string)($_POST['source'] ?? '')));
+                $token = (string)($_POST['token'] ?? '');
                 $batchIndex = (int)($_POST['batch'] ?? 0);
-                $result = arb_sync_batch($batchIndex);
+                $result = arb_sync_batch($source, $token, $batchIndex);
                 echo json_encode($result, JSON_UNESCAPED_UNICODE);
             } catch (Throwable $e) {
                 echo json_encode([
                     'ok' => false,
-                    'error' => 'PHP Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
+                    'error' => 'PHP Error: ' . arb_censor_error_text($e->getMessage())
                 ], JSON_UNESCAPED_UNICODE);
+            }
+            exit;
+        }
+
+        if ($action === 'price_recalc_batch') {
+            @ini_set('display_errors', '0');
+            while (ob_get_level()) ob_end_clean();
+            header('Content-Type: application/json; charset=utf-8');
+            try {
+                $afterId = (int)($_POST['after_id'] ?? 0);
+                $limit = (int)($_POST['limit'] ?? 200);
+                $brand = trim((string)($_POST['brand'] ?? ''));
+                $source = strtolower(trim((string)($_POST['source'] ?? '')));
+                echo json_encode(arb_price_recalc_batch($afterId, $limit, $brand, $source), JSON_UNESCAPED_UNICODE);
+            } catch (Throwable $e) {
+                echo json_encode(['ok' => false, 'error' => arb_censor_error_text($e->getMessage())], JSON_UNESCAPED_UNICODE);
             }
             exit;
         }
@@ -132,11 +126,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             ark_save_setting('arbakti_base', $base !== '' ? rtrim($base, '/') : ARB_DEFAULT_BASE);
             ark_save_setting('arbakti_timeout', (string)max(5, min(60, (int)($_POST['timeout'] ?? 25))));
             ark_save_setting('arbakti_idgame', isset($_POST['idgame']) ? '1' : '0');
-            foreach (['arbakti_api_key' => 'api', 'arbakti_secret' => 'secret'] as $key => $field) {
-                $value = trim((string)($_POST[$field] ?? ''));
-                if ($value !== '') ark_save_setting($key, $value);
-            }
-            if (!empty($_POST['clear_api'])) ark_save_setting('arbakti_api_key', '');
+            // Dua key toko; key lama arbakti_api_key tetap utuh sebagai fallback backend.
+            arb_apply_store_keys_post($_POST);
+            $secretValue = trim((string)($_POST['secret'] ?? ''));
+            if ($secretValue !== '') ark_save_setting('arbakti_secret', $secretValue);
             if (!empty($_POST['clear_secret'])) ark_save_setting('arbakti_secret', '');
 
             // QRIS ShopeePay Merchant (satu-satunya PG).
@@ -146,7 +139,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($shopeeBase !== '') ark_save_setting('shopee_pg_base', rtrim($shopeeBase, '/'));
             if (!empty($_POST['clear_shopee'])) ark_save_setting('shopee_pg_key', '');
             arb_cfg(true);
-            $flash[] = ['ok', 'Pengaturan API dan Payment Gateway disimpan.'];
+            $flash[] = ['ok', 'Pengaturan API dan Payment Gateway disimpan. Kunci lama tetap tersimpan sebagai fallback.'];
         }
 
         if ($action === 'price_global') {
@@ -156,8 +149,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             ark_save_setting('arbakti_markup_sosmed_buyer', (string)max(0, min(500, (float)($_POST['sosmed_buyer'] ?? 20))));
             $round = (string)($_POST['round'] ?? 'none');
             ark_save_setting('arbakti_round_topup', in_array($round, ['none', '100', '500'], true) ? $round : 'none');
-            $recalcCount = a2_recalc_catalog();
-            $flash[] = ['ok', 'Markup global disimpan dan ' . number_format($recalcCount) . ' harga produk katalog otomatis diperbarui (override manual tetap aman).'];
+            $flash[] = ['ok', 'Markup global disimpan. Penghitungan ulang harga dijalankan bertahap di browser agar tidak timeout.'];
+            $priceJob = ['brand' => '', 'source' => '', 'label' => 'semua katalog'];
         }
 
         if ($action === 'price_brand') {
@@ -176,8 +169,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     ];
                 }
                 ark_save_setting('arbakti_brand_rules', json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-                $recalcCount = a2_recalc_catalog($brand);
-                $flash[] = ['ok', 'Aturan markup untuk ' . $brand . ' disimpan dan ' . number_format($recalcCount) . ' harga produk katalog otomatis diperbarui.'];
+                $flash[] = ['ok', 'Aturan markup untuk ' . $brand . ' disimpan. Penghitungan ulang harga brand ini dijalankan bertahap.'];
+                $priceJob = ['brand' => $brand, 'source' => '', 'label' => 'brand ' . $brand];
             }
         }
 
@@ -204,11 +197,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
 
         if ($action === 'test') {
-            $who = arb_whoami();
-            if (!empty($who['ok'])) {
-                $flash[] = ['ok', 'Kunci produk & order valid: ' . (string)($who['data']['username'] ?? '-')];
-            } else {
-                $flash[] = ['err', 'Kunci produk gagal: ' . $who['error']];
+            foreach ([
+                'topup' => 'Topup Game',
+                'sosmed' => 'Sosmed Booster',
+            ] as $scope => $label) {
+                $info = arb_api_key_info($scope);
+                $keyLabel = 'API Key Toko - Produk & Order (' . $label . ')';
+                if (($info['key'] ?? '') === '') {
+                    $flash[] = ['err', $keyLabel . ' belum diisi.'];
+                    continue;
+                }
+                $via = ($info['source'] ?? '') === 'legacy' ? ' (fallback key lama)' : ' (key baru)';
+                $who = arb_whoami($scope);
+                if (!empty($who['ok'])) {
+                    $flash[] = ['ok', $keyLabel . ' valid' . $via . ': ' . (string)($who['data']['username'] ?? '-')];
+                } else {
+                    $flash[] = ['err', $keyLabel . ' gagal' . $via . ': ' . arb_censor_error_text((string)($who['error'] ?? 'Gagal membaca profil.'))];
+                }
             }
 
             $skey = function_exists('shopee_key') ? shopee_key() : '';
@@ -223,128 +228,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $flash[] = ['ok', 'Saldo Arbakti dimuat ulang.'];
         }
 
-        if ($action === 'sync_topup') {
-            set_time_limit(120);
-
-            $lockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 5) AS got");
-            $gotLock = $lockQ ? (int)(mysqli_fetch_assoc($lockQ)['got'] ?? 0) : 0;
-
-            try {
-                $syncResult = arb_sync_products(['topup']);
-            } finally {
-                if ($gotLock === 1) {
-                    @mysqli_query($conn, "SELECT RELEASE_LOCK('arkprem_arbakti_sync')");
-                }
-            }
-
-            $topupRes = $syncResult['topup'] ?? [];
-            $topupCount = !empty($topupRes['ok']) ? (int)($topupRes['total'] ?? 0) : 0;
-
-            if (empty($topupRes['ok'])) {
-                $flash[] = ['err', 'Sinkron Top Up gagal: ' . (string)($topupRes['error'] ?? 'balasan tidak dikenal')];
-            }
-
-            mysqli_query($conn, "UPDATE arbakti_products
-                                SET price_manual_reseller = NULL, price_manual_buyer = NULL
-                                WHERE source='topup' AND (price_manual_reseller < price_modal OR price_manual_buyer < price_modal)");
-            $cleared = mysqli_affected_rows($conn);
-
-            $fixed = 0;
-            $qFix = mysqli_query($conn, "SELECT * FROM arbakti_products
-                                        WHERE source='topup' AND (price_reseller < price_modal OR price_buyer < price_modal)
-                                        LIMIT 500");
-            if ($qFix) {
-                while ($row = mysqli_fetch_assoc($qFix)) {
-                    $modal = (float)$row['price_modal'];
-                    if ($modal <= 0) continue;
-
-                    $over = [
-                        'reseller' => $row['price_manual_reseller'] !== null ? (float)$row['price_manual_reseller'] : null,
-                        'buyer' => $row['price_manual_buyer'] !== null ? (float)$row['price_manual_buyer'] : null
-                    ];
-
-                    $prices = ark_arbakti_prices($row['source'], (string)$row['brand'], $modal, $over);
-                    $reseller = round((float)$prices['reseller']);
-                    $buyer = round((float)$prices['buyer']);
-
-                    if ($reseller < $modal) $reseller = ceil($modal * 1.05);
-                    if ($buyer < $modal) $buyer = ceil($modal * 1.10);
-                    if ($buyer < $reseller) $buyer = ceil($reseller * 1.05);
-
-                    $id = (int)$row['id'];
-                    mysqli_query($conn, "UPDATE arbakti_products
-                                        SET price_reseller=$reseller, price_buyer=$buyer
-                                        WHERE id=$id LIMIT 1");
-                    $fixed++;
-                }
-            }
-
-            $flash[] = ['ok', 'Sinkronisasi Top Up selesai: ' . number_format($topupCount) . ' produk diperbarui, ' .
-                        number_format($cleared) . ' override invalid dibersihkan, ' .
-                        number_format($fixed) . ' produk diperbaiki.'];
-        }
-
-        if ($action === 'sync_sosmed') {
-            @ini_set('memory_limit', '512M');
-            set_time_limit(180);
-
-            $lockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 5) AS got");
-            $gotLock = $lockQ ? (int)(mysqli_fetch_assoc($lockQ)['got'] ?? 0) : 0;
-
-            try {
-                $syncResult = arb_sync_products(['sosmed']);
-            } finally {
-                if ($gotLock === 1) {
-                    @mysqli_query($conn, "SELECT RELEASE_LOCK('arkprem_arbakti_sync')");
-                }
-            }
-
-            $sosmedRes = $syncResult['sosmed'] ?? [];
-            $sosmedCount = !empty($sosmedRes['ok']) ? (int)($sosmedRes['total'] ?? 0) : 0;
-
-            if (empty($sosmedRes['ok'])) {
-                $flash[] = ['err', 'Sinkron Sosmed gagal: ' . (string)($sosmedRes['error'] ?? 'balasan tidak dikenal')];
-            }
-
-            mysqli_query($conn, "UPDATE arbakti_products
-                                SET price_manual_reseller = NULL, price_manual_buyer = NULL
-                                WHERE source='sosmed' AND (price_manual_reseller < price_modal OR price_manual_buyer < price_modal)");
-            $cleared = mysqli_affected_rows($conn);
-
-            $fixed = 0;
-            $qFix = mysqli_query($conn, "SELECT * FROM arbakti_products
-                                        WHERE source='sosmed' AND (price_reseller < price_modal OR price_buyer < price_modal)
-                                        LIMIT 500");
-            if ($qFix) {
-                while ($row = mysqli_fetch_assoc($qFix)) {
-                    $modal = (float)$row['price_modal'];
-                    if ($modal <= 0) continue;
-
-                    $over = [
-                        'reseller' => $row['price_manual_reseller'] !== null ? (float)$row['price_manual_reseller'] : null,
-                        'buyer' => $row['price_manual_buyer'] !== null ? (float)$row['price_manual_buyer'] : null
-                    ];
-
-                    $prices = ark_arbakti_prices($row['source'], (string)$row['brand'], $modal, $over);
-                    $reseller = round((float)$prices['reseller']);
-                    $buyer = round((float)$prices['buyer']);
-
-                    if ($reseller < $modal) $reseller = ceil($modal * 1.05);
-                    if ($buyer < $modal) $buyer = ceil($modal * 1.10);
-                    if ($buyer < $reseller) $buyer = ceil($reseller * 1.05);
-
-                    $id = (int)$row['id'];
-                    mysqli_query($conn, "UPDATE arbakti_products
-                                        SET price_reseller=$reseller, price_buyer=$buyer
-                                        WHERE id=$id LIMIT 1");
-                    $fixed++;
-                }
-            }
-
-            $flash[] = ['ok', 'Sinkronisasi Sosmed selesai: ' . number_format($sosmedCount) . ' layanan diperbarui, ' .
-                        number_format($cleared) . ' override invalid dibersihkan, ' .
-                        number_format($fixed) . ' produk diperbaiki.'];
-        }
     }
 }
 
@@ -364,6 +247,11 @@ $cfg = arb_cfg(true);
 $shopeeKeyVal = function_exists('shopee_key') ? shopee_key() : '';
 $shopeeCallback = function_exists('shopee_callback_url') ? shopee_callback_url() : '';
 $shopeeBaseVal = trim((string)ark_setting('shopee_pg_base', 'https://arbakti.id'));
+$cronStatus = arb_cron_status_get();
+$manualSyncStatus = arb_sync_status_all();
+$syncQuota = arb_sync_quota_peek();
+$activeSync = arb_sync_active_get();
+$nokosLocalStats = $tab === 'katalog' ? arb_nokos_local_stats() : null;
 // Sesi admin sudah selesai membaca data, kunci dilepas supaya AJAX tidak antre.
 if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 $pricing = ark_arbakti_pricing();
@@ -501,7 +389,8 @@ try {
 $arbaktiBalance = 0;
 $arbaktiBalanceError = '';
 try {
-    $whoami = arb_whoami();
+    $balanceScope = (arb_api_key_info('topup')['key'] ?? '') !== '' ? 'topup' : 'sosmed';
+    $whoami = arb_whoami($balanceScope);
     if (!empty($whoami['ok']) && is_array($whoami['data'])) {
         // Coba berbagai kemungkinan path balance
         if (isset($whoami['data']['balance'])) {
@@ -692,16 +581,72 @@ $tabLabels = [
         <section class="card p-4 md:p-5">
             <div class="flex items-start justify-between gap-3 flex-wrap">
                 <div>
-                    <h2 class="text-sm font-extrabold">Sinkronisasi Katalog Manual</h2>
-                    <p class="text-[11px] text-[#9A9AA4] mt-1">Tarik katalog terbaru dari Arbakti API, bersihkan override invalid, dan perbaiki semua harga yang di bawah modal.</p>
+                    <h2 class="text-sm font-extrabold">Sinkronisasi Katalog per Kategori</h2>
+                    <p class="text-[11px] text-[#9A9AA4] mt-1">Upsert dibatch agar aman timeout. Produk Nokos/OTP dilewati sebelum masuk database. Produk yang hilang hanya dinonaktifkan bila respons lengkap, HTTP 200, valid, dan tidak terpotong.</p>
                 </div>
             </div>
-            <div class="mt-3">
-                <button type="button" id="btnSyncAll" class="btn btn-primary w-full sm:w-auto" onclick="startBatchSync()">
-                    <svg class="inline w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                    Sinkronkan Semua Katalog (~42.000 data, proses bertahap)
+            <div class="grid gap-2 sm:grid-cols-2 mt-3">
+                <button type="button" id="btnSyncTopup" class="btn btn-primary w-full" onclick="startBatchSync('topup')">
+                    <i class="fa-solid fa-gamepad text-[11px]"></i> Sync Top Up Game
                 </button>
-                <p class="text-[10.5px] text-[#FDBA74] mt-2">Proses bertahap per 2.000 data. Popup progres akan muncul dan berjalan otomatis sampai selesai.</p>
+                <button type="button" id="btnSyncSosmed" class="btn btn-primary w-full" onclick="startBatchSync('sosmed')">
+                    <i class="fa-solid fa-share-nodes text-[11px]"></i> Sync Sosmed Booster
+                </button>
+            </div>
+            <p class="text-[10.5px] text-[#FDBA74] mt-2">Satu kategori satu request. Upsert bertahap per <?= (int)arb_sync_batch_size() ?> baris; tombol tidak mengirim field harga massal sehingga aman dari max_input_vars.</p>
+
+            <div class="mt-4 rounded-xl border border-[#323236] bg-[#1B1B1E] p-3 text-[11px]">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 class="text-[12px] font-extrabold text-white">Status Eksekusi Cron &amp; Sinkron</h3>
+                    <span class="pill <?= !empty($activeSync) ? 'pill-warn' : 'pill-ok' ?>"><?= !empty($activeSync) ? 'Sinkron berjalan' : 'Siap' ?></span>
+                </div>
+                <?php if (empty($cronStatus) && empty($manualSyncStatus)): ?>
+                <p class="text-[#9A9AA4] mt-2">Belum ada catatan eksekusi. Jalankan <code>php cron_arbakti.php</code> dari CLI atau tekan salah satu tombol sync.</p>
+                <?php else: ?>
+                    <?php if (!empty($cronStatus)): ?>
+                    <div class="mt-2 text-[#E4E4E7]">
+                        <span class="text-[#9A9AA4]">Cron terakhir:</span>
+                        <strong><?= htmlspecialchars((string)($cronStatus['finished_at'] ?? ($cronStatus['started_at'] ?? '-'))) ?></strong>
+                        · status <strong><?= htmlspecialchars((string)($cronStatus['status'] ?? '-')) ?></strong>
+                        <?php if (!empty($cronStatus['error'])): ?>
+                        · <span class="text-[#FCA5A5]"><?= htmlspecialchars((string)$cronStatus['error']) ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+                    <div class="mt-2 space-y-1.5">
+                    <?php
+                    $srcLabels = ['topup' => 'Top Up Game', 'sosmed' => 'Sosmed Booster'];
+                    foreach ($srcLabels as $srcKey => $srcLabel):
+                        $st = $manualSyncStatus[$srcKey] ?? null;
+                        if (empty($st) && isset($cronStatus['categories'][$srcKey]) && is_array($cronStatus['categories'][$srcKey])) $st = $cronStatus['categories'][$srcKey];
+                        if (!is_array($st)) continue;
+                    ?>
+                        <div class="rounded-lg bg-[#151517] border border-[#2A2A2E] px-3 py-2">
+                            <div class="font-bold text-[#E4E4E7]"><?= htmlspecialchars($srcLabel) ?>
+                                <span class="pill <?= !empty($st['ok']) ? 'pill-ok' : 'pill-bad' ?> ml-1"><?= !empty($st['ok']) ? 'OK' : 'Gagal' ?></span>
+                            </div>
+                            <div class="text-[#9A9AA4] mt-0.5">
+                                <?= htmlspecialchars((string)($st['finished_at'] ?? ($st['at'] ?? '-'))) ?>
+                                · HTTP <?= (int)($st['http'] ?? 0) ?>
+                                · ditarik <?= (int)($st['pulled'] ?? 0) ?>
+                                · baru <?= (int)($st['inserted'] ?? 0) ?>
+                                · diperbarui <?= (int)($st['updated'] ?? 0) ?>
+                                · dinonaktifkan <?= (int)($st['deactivated'] ?? 0) ?>
+                                · Nokos dilewati <?= (int)($st['nokos_skipped'] ?? 0) ?>
+                            </div>
+                            <?php if (!empty($st['error'])): ?><div class="text-[#FCA5A5] mt-0.5"><?= htmlspecialchars((string)$st['error']) ?></div><?php endif; ?>
+                            <?php if (!empty($st['warning'])): ?><div class="text-[#FDBA74] mt-0.5"><?= htmlspecialchars((string)$st['warning']) ?></div><?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+                <div class="mt-2 text-[#9A9AA4] leading-relaxed">
+                    Kuota sinkron hari ini: <strong class="text-[#E4E4E7]"><?= (int)($syncQuota['total'] ?? 0) ?>/<?= (int)($syncQuota['limit'] ?? 0) ?></strong> request (sisa <?= (int)($syncQuota['remaining'] ?? 0) ?>).
+                    <?php if (is_array($nokosLocalStats) && !empty($nokosLocalStats['ok'])): ?>
+                    <br>Sisa data Nokos lokal: <strong class="text-[#E4E4E7]"><?= (int)$nokosLocalStats['total'] ?></strong> baris (<?= (int)$nokosLocalStats['active'] ?> masih aktif). Data tidak dihapus otomatis.
+                    <?php endif; ?>
+                    <br>Jadwal cron cPanel aman: <code>0 3,15 * * *</code> (2x sehari = 4 request sinkron/hari, di bawah kuota 10). Sinkron juga dibatasi internal 12 jam dan maksimal <?= (int)($syncQuota['limit'] ?? 8) ?> request/hari.
+                </div>
             </div>
         </section>
 
@@ -711,7 +656,12 @@ $tabLabels = [
                     <h2 class="text-sm font-extrabold">Lapis 1 · Global Default Markup &amp; Pembulatan</h2>
                     <p class="text-[11px] text-[#9A9AA4] mt-1">Berlaku untuk semua produk yang tidak punya aturan brand atau override item.</p>
                 </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-ghost !py-1.5 !px-2.5 !text-[11px]" onclick="startPriceRecalc('', 'topup')">Hitung Ulang Harga Top Up</button>
+                    <button type="button" class="btn btn-ghost !py-1.5 !px-2.5 !text-[11px]" onclick="startPriceRecalc('', 'sosmed')">Hitung Ulang Harga Sosmed</button>
+                </div>
             </div>
+            <p id="priceRecalcStatus" class="text-[11px] text-[#9A9AA4] mt-2" role="status" aria-live="polite"></p>
             <form method="post" class="grid grid-cols-2 lg:grid-cols-6 gap-3 mt-4">
                 <input type="hidden" name="csrf" value="<?= $csrf ?>">
                 <input type="hidden" name="action" value="price_global">
@@ -879,27 +829,24 @@ $tabLabels = [
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <section class="card p-4 md:p-5">
                 <h2 class="text-sm font-extrabold">Integrasi Arbakti</h2>
-                <p class="text-[11px] text-[#9A9AA4] mt-1">Kunci produk &amp; order dipakai saat pesanan Top Up dan Sosmed dikirim ke Arbakti. Saldo modal Arbakti yang terpakai.</p>
+                <p class="text-[11px] text-[#9A9AA4] mt-1">Dua API Key Toko dipisah per kategori. Top Up Game, order Top Up, dan Cek ID memakai key Topup Game; Sosmed Booster memakai key Sosmed Booster. Key lama tetap menjadi fallback backend tanpa ditampilkan di form.</p>
                 <label class="flex items-center justify-between gap-3 bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2 mt-3">
                     <span class="text-[12px] font-bold">Aktifkan Integrasi Arbakti</span>
                     <span class="switch"><input type="checkbox" name="enabled" <?= $cfg['enabled'] ? 'checked' : '' ?>><span></span></span>
                 </label>
                 <div class="mt-3"><label class="text-[10px] font-bold text-[#9A9AA4]">Base URL API</label><input class="field mt-1" name="base" value="<?= htmlspecialchars($cfg['base']) ?>"></div>
-                <?php foreach ([
-                    'api' => ['API Key Produk &amp; Order', $cfg['api_key']],
-                    'secret' => ['Webhook Secret Status Pesanan', $cfg['secret']],
-                ] as $field => $info): ?>
+                <?= arb_render_store_key_inputs() ?>
                 <div class="mt-3">
-                    <label class="text-[10px] font-bold text-[#9A9AA4]"><?= $info[0] ?></label>
+                    <label class="text-[10px] font-bold text-[#9A9AA4]">Webhook Secret Status Pesanan</label>
                     <div class="flex gap-2 mt-1">
-                        <input class="field cred-input" type="password" name="<?= $field ?>" data-field="<?= $field ?>"
-                               value="<?= htmlspecialchars($info[1]) ?>" placeholder="Belum diisi" autocomplete="new-password">
-                        <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="<?= $field ?>" aria-label="Tampilkan <?= strip_tags($info[0]) ?>">
+                        <input class="field cred-input" type="password" name="secret" data-field="secret"
+                               value="" placeholder="<?= $cfg['secret'] !== '' ? 'Terpasang, kosongkan jika tidak ingin mengubah' : 'Belum diisi' ?>" autocomplete="new-password">
+                        <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="secret" aria-label="Tampilkan Webhook Secret Status Pesanan">
                             <i class="fa-solid fa-eye text-[11px]"></i>
                         </button>
                     </div>
+                    <label class="flex items-center gap-2 mt-2 text-[10.5px] text-[#9A9AA4]"><input type="checkbox" name="clear_secret" value="1"> Kosongkan webhook secret tersimpan</label>
                 </div>
-                <?php endforeach; ?>
                 <div class="grid grid-cols-2 gap-2 mt-3">
                     <div><label class="text-[10px] font-bold text-[#9A9AA4]">Timeout API (detik)</label><input class="field mt-1" type="number" name="timeout" value="<?= (int)$cfg['timeout'] ?>"></div>
                     <label class="col-span-2 flex items-center justify-between gap-2 bg-[#1B1B1E] border border-[#323236] rounded-xl px-3 py-2">
@@ -916,7 +863,7 @@ $tabLabels = [
                     <label class="text-[10px] font-bold text-[#9A9AA4]">API Key PG ShopeePay Merchant</label>
                     <div class="flex gap-2 mt-1">
                         <input class="field cred-input" type="password" name="shopee_pg_key" data-field="shopee_pg_key"
-                               value="<?= htmlspecialchars($shopeeKeyVal) ?>" placeholder="ARB-..." autocomplete="new-password">
+                               value="" placeholder="<?= $shopeeKeyVal !== '' ? 'Terpasang, kosongkan jika tidak ingin mengubah' : 'Belum diisi' ?>" autocomplete="new-password">
                         <button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="shopee_pg_key" aria-label="Tampilkan API Key ShopeePay">
                             <i class="fa-solid fa-eye text-[11px]"></i>
                         </button>
@@ -946,14 +893,21 @@ $tabLabels = [
         <section class="card p-4 md:p-5">
             <h2 class="text-sm font-extrabold">Status Integrasi</h2>
             <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
-                <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Kunci produk &amp; order Arbakti</span><span class="pill <?= $cfg['api_key'] !== '' ? 'pill-ok' : 'pill-bad' ?>"><?= $cfg['api_key'] !== '' ? 'Terpasang' : 'Kosong' ?></span></div>
+                <?php foreach ([
+                    'topup' => 'API Key Toko - Produk & Order (Topup Game)',
+                    'sosmed' => 'API Key Toko - Produk & Order (Sosmed Booster)',
+                ] as $keyScope => $keyLabel):
+                    $keyInfo = arb_api_key_info($keyScope);
+                ?>
+                <div class="flex items-center justify-between gap-2"><span class="text-[#9A9AA4]"><?= $keyLabel ?></span><span class="pill <?= arb_key_status_pill($keyInfo) ?> whitespace-nowrap"><?= arb_key_status_label($keyInfo) ?></span></div>
+                <?php endforeach; ?>
                 <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">API Key ShopeePay</span><span class="pill <?= $shopeeKeyVal !== '' ? 'pill-ok' : 'pill-bad' ?>"><?= $shopeeKeyVal !== '' ? 'Terpasang' : 'Kosong' ?></span></div>
                 <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Webhook secret status pesanan</span><span class="pill <?= $cfg['secret'] !== '' ? 'pill-ok' : 'pill-warn' ?>"><?= $cfg['secret'] !== '' ? 'Terpasang' : 'Belum' ?></span></div>
                 <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Metode pembayaran</span><span class="pill pill-ok">QRIS ShopeePay</span></div>
                 <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Cek ID wajib</span><span class="pill <?= ark_setting('arbakti_idgame', '0') === '1' ? 'pill-ok' : 'pill-warn' ?>"><?= ark_setting('arbakti_idgame', '0') === '1' ? 'Aktif' : 'Nonaktif' ?></span></div>
                 <div class="flex items-center justify-between"><span class="text-[#9A9AA4]">Base URL PG</span><span class="text-[11px] mono"><?= htmlspecialchars($shopeeBaseVal) ?></span></div>
             </div>
-            <p class="text-[11px] text-[#9A9AA4] mt-4 leading-relaxed">Kunci disimpan di tabel settings dan hanya ditampilkan tersamarkan. Kosongkan isian kalau tidak ingin mengubah nilai lama.</p>
+            <p class="text-[11px] text-[#9A9AA4] mt-4 leading-relaxed">Kunci disimpan di tabel settings dan tidak pernah dicetak ke HTML. Kosongkan isian kalau tidak ingin mengubah nilai lama. Tes Koneksi menguji key Topup Game dan Sosmed Booster secara terpisah.</p>
             <div class="flex flex-wrap gap-2 mt-4">
                 <button class="btn btn-primary">Simpan Pengaturan</button>
                 <button type="submit" name="action" value="test" class="btn btn-ghost">Tes Koneksi</button>
@@ -1062,225 +1016,196 @@ function copyFrom(id, btn) {
     });
 })();
 
-// ---------- Batch Sync ----------
-function startBatchSync() {
-    var modal = document.getElementById('syncModal');
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'syncModal';
-        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
-        modal.innerHTML = '<div style="background:#1E1E20;border:1px solid #323236;border-radius:16px;max-width:800px;width:100%;max-height:90vh;overflow:auto;padding:20px;">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">' +
-            '<h3 style="font-size:14px;font-weight:800;color:#fff;">Sinkronisasi Katalog Bertahap</h3>' +
-            '<button onclick="closeSyncModal()" style="background:#232327;border:1px solid #34343A;color:#E4E4E7;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">Tutup</button>' +
-            '</div>' +
-            '<div id="syncSummary" style="background:#151517;border:1px solid #34343A;border-radius:12px;padding:12px;margin-bottom:16px;font-size:12px;color:#9A9AA4;"></div>' +
-            '<div style="margin-bottom:16px;">' +
-            '<div style="background:#151517;border-radius:8px;height:24px;overflow:hidden;border:1px solid #34343A;">' +
-            '<div id="syncProgress" style="background:linear-gradient(90deg,#0E9594,#12b3b2);height:100%;width:0%;transition:width 0.3s;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#08201f;"></div>' +
-            '</div>' +
-            '</div>' +
-            '<div style="overflow-x:auto;">' +
-            '<table style="width:100%;border-collapse:collapse;font-size:11px;">' +
-            '<thead><tr style="border-bottom:1px solid #323236;">' +
-            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Kloter</th>' +
-            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Rentang Data</th>' +
-            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Baru</th>' +
-            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Diperbarui</th>' +
-            '<th style="text-align:right;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Durasi</th>' +
-            '<th style="text-align:left;padding:8px;font-size:10px;text-transform:uppercase;color:#9A9AA4;">Status</th>' +
-            '</tr></thead>' +
-            '<tbody id="syncTableBody"></tbody>' +
-            '</table>' +
-            '</div>' +
-            '</div>';
-        document.body.appendChild(modal);
-    }
-    modal.style.display = 'flex';
-    document.getElementById('syncSummary').innerHTML = '<div style="text-align:center;padding:20px;"><i class="fa-solid fa-spinner fa-spin" style="font-size:20px;color:#0E9594;"></i><p style="margin-top:8px;color:#9A9AA4;">Mempersiapkan data katalog...</p></div>';
-    document.getElementById('syncProgress').style.width = '0%';
-    document.getElementById('syncProgress').textContent = '';
-    document.getElementById('syncTableBody').innerHTML = '';
+// ---------- Batch Sync per kategori ----------
+var ADMIN_CSRF = <?= json_encode((string)$csrf) ?>;
+var syncModalEl = null;
 
-    fetch('admin_arbakti.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'csrf=<?= htmlspecialchars($csrf, ENT_QUOTES) ?>&action=sync_prepare'
-    })
-    .then(r => {
-        if (!r.ok) {
-            return r.text().then(text => {
-                throw new Error('HTTP ' + r.status + ': ' + text.substring(0, 200));
-            });
-        }
-        return r.text().then(text => {
-            try {
-                return JSON.parse(text);
-            } catch (e) {
-                throw new Error('Invalid JSON response: ' + text.substring(0, 200));
-            }
-        });
-    })
-    .then(data => {
-        if (!data.ok) {
-            document.getElementById('syncSummary').innerHTML = '<div style="color:#FCA5A5;"><strong>Error:</strong> ' + (data.error || 'Gagal mempersiapkan data') + '</div>';
-            return;
-        }
-
-        window.syncStats = {
-            totalInserted: 0,
-            totalUpdated: 0,
-            totalCleaned: 0,
-            totalPurged: 0,
-            startTime: Date.now(),
-            prepareData: data
-        };
-
-        var hasErrors = data.errors && data.errors.length > 0;
-        var hasSosmedIssue = data.sosmed === 0 || (hasErrors && data.errors.some(function(e) { return e.indexOf('Sosmed:') === 0; }));
-
-        var summaryHtml = '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px;">';
-        summaryHtml += '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Lolos Filter</div><div style="font-size:16px;font-weight:800;color:#5EEAD4;margin-top:2px;">' + data.total.toLocaleString('id-ID') + ' item</div></div>';
-        summaryHtml += '<div><div style="font-size:10px;color:#9A9AA4;text-transform:uppercase;">Total Kloter</div><div style="font-size:16px;font-weight:800;color:#E4E4E7;margin-top:2px;">' + data.batches + ' × 2.000</div></div>';
-        summaryHtml += '</div>';
-        summaryHtml += '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:11px;">';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Top Up API:</span> <strong style="color:#FCD34D;">' + data.raw_topup.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">mentah</span></div>';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Top Up Lolos:</span> <strong style="color:#5EEAD4;">' + data.topup.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">(' + data.skipped_topup.toLocaleString('id-ID') + ' dilewati)</span></div>';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Sosmed API:</span> <strong style="color:' + (data.sosmed > 0 ? '#FCD34D' : '#FCA5A5') + ';">' + data.raw_sosmed.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">mentah</span></div>';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Sosmed Lolos:</span> <strong style="color:' + (data.sosmed > 0 ? '#5EEAD4' : '#FCA5A5') + ';">' + data.sosmed.toLocaleString('id-ID') + '</strong> <span style="color:#9A9AA4;">(' + data.skipped_sosmed.toLocaleString('id-ID') + ' dilewati)</span></div>';
-        summaryHtml += '</div>';
-
-        document.getElementById('syncSummary').innerHTML = summaryHtml;
-
-        if (hasSosmedIssue) {
-            var errorHtml = '<div style="background:#3a1414;border:1px solid #7f1d1d;border-radius:12px;padding:12px;margin-top:16px;"><div style="font-size:12px;font-weight:800;color:#FCA5A5;margin-bottom:8px;"><i class="fa-solid fa-triangle-exclamation"></i> Peringatan: Data Sosmed Gagal Dimuat</div>';
-            if (hasErrors) {
-                errorHtml += '<div style="font-size:11px;color:#FCA5A5;line-height:1.5;">';
-                data.errors.forEach(function(err) {
-                    if (err.indexOf('Sosmed:') === 0) {
-                        errorHtml += '<div style="margin-top:4px;">' + err + '</div>';
-                    }
-                });
-                errorHtml += '</div>';
-            } else {
-                errorHtml += '<div style="font-size:11px;color:#FCA5A5;">Tidak ada layanan Sosmed yang berhasil dibaca dari API Arbakti.</div>';
-            }
-            errorHtml += '<div style="font-size:10px;color:#FDBA74;margin-top:8px;">Proses sinkronisasi akan dilanjutkan hanya dengan data Top Up yang berhasil dimuat.</div></div>';
-            document.getElementById('syncSummary').insertAdjacentHTML('beforeend', errorHtml);
-        }
-
-        var tbody = document.getElementById('syncTableBody');
-        tbody.innerHTML = '';
-        for (var i = 0; i < data.batches; i++) {
-            var start = i * data.batch_size + 1;
-            var end = Math.min((i + 1) * data.batch_size, data.total);
-            var row = tbody.insertRow();
-            row.id = 'batch-row-' + i;
-            row.style.borderBottom = '1px solid #26262A';
-            row.innerHTML =
-                '<td style="padding:8px;color:#E4E4E7;font-weight:700;">' + (i + 1) + '</td>' +
-                '<td style="padding:8px;color:#9A9AA4;">Data ' + start.toLocaleString('id-ID') + ' – ' + end.toLocaleString('id-ID') + '</td>' +
-                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-new-' + i + '">—</td>' +
-                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-updated-' + i + '">—</td>' +
-                '<td style="padding:8px;text-align:right;color:#9A9AA4;" id="batch-duration-' + i + '">—</td>' +
-                '<td style="padding:8px;" id="batch-status-' + i + '"><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(161,161,170,.12);color:#A1A1AA;border:1px solid rgba(161,161,170,.35);">Menunggu</span></td>';
-        }
-        processBatch(0, data.batches);
-    })
-    .catch(err => {
-        document.getElementById('syncSummary').innerHTML = '<div style="color:#FCA5A5;"><strong>Error:</strong> ' + err.message + '</div>';
+function setSyncButtons(disabled) {
+    ['btnSyncTopup', 'btnSyncSosmed'].forEach(function (id) {
+        var b = document.getElementById(id);
+        if (b) b.disabled = !!disabled;
     });
 }
 
-function processBatch(index, total) {
-    if (index >= total) {
-        document.getElementById('syncProgress').style.width = '100%';
-        document.getElementById('syncProgress').textContent = '100%';
+function ensureSyncModal() {
+    if (syncModalEl) return syncModalEl;
+    syncModalEl = document.createElement('div');
+    syncModalEl.id = 'syncModal';
+    syncModalEl.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#1E1E20;border:1px solid #323236;border-radius:16px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:20px;';
+    var head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;';
+    var title = document.createElement('h3');
+    title.textContent = 'Sinkronisasi Katalog Bertahap';
+    title.style.cssText = 'font-size:14px;font-weight:800;color:#fff;';
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn btn-ghost !py-1.5 !px-3 !text-[11px]';
+    close.textContent = 'Tutup';
+    close.addEventListener('click', closeSyncModal);
+    head.appendChild(title);
+    head.appendChild(close);
+    var summary = document.createElement('div');
+    summary.id = 'syncSummary';
+    summary.style.cssText = 'background:#151517;border:1px solid #34343A;border-radius:12px;padding:12px;margin-bottom:14px;font-size:12px;color:#9A9AA4;line-height:1.6;white-space:pre-line;';
+    var barOuter = document.createElement('div');
+    barOuter.style.cssText = 'background:#151517;border:1px solid #34343A;border-radius:8px;height:24px;overflow:hidden;margin-bottom:14px;';
+    var bar = document.createElement('div');
+    bar.id = 'syncProgress';
+    bar.style.cssText = 'background:#0E9594;height:100%;width:0%;transition:width .25s;color:#08201f;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;';
+    barOuter.appendChild(bar);
+    var detail = document.createElement('div');
+    detail.id = 'syncDetail';
+    detail.style.cssText = 'font-size:11px;color:#9A9AA4;line-height:1.6;white-space:pre-line;';
+    box.appendChild(head);
+    box.appendChild(summary);
+    box.appendChild(barOuter);
+    box.appendChild(detail);
+    syncModalEl.appendChild(box);
+    document.body.appendChild(syncModalEl);
+    return syncModalEl;
+}
 
-        var totalTime = ((Date.now() - window.syncStats.startTime) / 1000).toFixed(1);
-        var summaryHtml = '<div style="background:#0a2e2d;border:1px solid #0E9594;border-radius:12px;padding:16px;margin-top:16px;">';
-        summaryHtml += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;"><i class="fa-solid fa-circle-check" style="font-size:20px;color:#5EEAD4;"></i><div style="font-size:14px;font-weight:800;color:#5EEAD4;">Sinkronisasi Selesai</div></div>';
-        summaryHtml += '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:11px;">';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Item Baru:</span> <strong style="color:#5EEAD4;">' + window.syncStats.totalInserted.toLocaleString('id-ID') + '</strong></div>';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Item Diperbarui:</span> <strong style="color:#FCD34D;">' + window.syncStats.totalUpdated.toLocaleString('id-ID') + '</strong></div>';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Override Dibersihkan:</span> <strong style="color:#FDBA74;">' + window.syncStats.totalCleaned.toLocaleString('id-ID') + '</strong></div>';
-        summaryHtml += '<div style="background:#151517;border:1px solid #34343A;border-radius:8px;padding:8px;"><span style="color:#9A9AA4;">Item Dihapus:</span> <strong style="color:#FCA5A5;">' + window.syncStats.totalPurged.toLocaleString('id-ID') + '</strong></div>';
-        summaryHtml += '</div>';
-        summaryHtml += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid #34343A;font-size:11px;color:#9A9AA4;">Total waktu eksekusi: <strong style="color:#E4E4E7;">' + totalTime + ' detik</strong></div>';
-        summaryHtml += '<div style="display:flex;gap:8px;margin-top:12px;">';
-        summaryHtml += '<button onclick="closeSyncModal()" style="flex:1;background:#232327;border:1px solid #34343A;color:#E4E4E7;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">Tutup</button>';
-        summaryHtml += '<button onclick="location.reload()" style="flex:1;background:#0E9594;border:1px solid #0E9594;color:#08201f;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">Muat Ulang Halaman</button>';
-        summaryHtml += '</div></div>';
-        document.getElementById('syncSummary').insertAdjacentHTML('beforeend', summaryHtml);
-        return;
-    }
-
-    var statusCell = document.getElementById('batch-status-' + index);
-    var newCell = document.getElementById('batch-new-' + index);
-    var updatedCell = document.getElementById('batch-updated-' + index);
-    var durationCell = document.getElementById('batch-duration-' + index);
-
-    statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(14,149,148,.14);color:#5EEAD4;border:1px solid rgba(14,149,148,.4);"><i class="fa-solid fa-spinner fa-spin"></i>Memproses</span>';
-
-    var startTime = Date.now();
-
-    fetch('admin_arbakti.php', {
+function syncPost(params) {
+    return fetch('admin_arbakti.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'csrf=<?= htmlspecialchars($csrf, ENT_QUOTES) ?>&action=sync_batch&batch=' + index
-    })
-    .then(r => {
-        if (!r.ok) {
-            return r.text().then(text => {
-                throw new Error('HTTP ' + r.status + ': ' + text.substring(0, 200));
-            });
-        }
-        return r.text().then(text => {
-            try {
-                return JSON.parse(text);
-            } catch (e) {
-                throw new Error('Invalid JSON response: ' + text.substring(0, 200));
-            }
+        body: new URLSearchParams(params).toString()
+    }).then(function (r) {
+        return r.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (e) {}
+            if (!r.ok) throw new Error('HTTP ' + r.status + ': ' + (data && data.error ? data.error : text.substring(0, 200)));
+            if (!data) throw new Error('Respons server bukan JSON: ' + text.substring(0, 200));
+            return data;
         });
-    })
-    .then(data => {
-        var duration = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
-        durationCell.textContent = duration;
-
-        if (!data.ok) {
-            statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(248,113,113,.12);color:#FCA5A5;border:1px solid rgba(248,113,113,.35);">Gagal</span>';
-            newCell.innerHTML = '<span style="color:#FCA5A5;">' + (data.error || 'Error') + '</span>';
-            return;
-        }
-
-        window.syncStats.totalInserted += data.inserted;
-        window.syncStats.totalUpdated += data.updated;
-        if (data.overrides_cleaned) window.syncStats.totalCleaned += data.overrides_cleaned;
-        if (data.purged) window.syncStats.totalPurged += data.purged;
-
-        newCell.textContent = data.inserted.toLocaleString('id-ID');
-        updatedCell.textContent = data.updated.toLocaleString('id-ID');
-        statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(14,149,148,.14);color:#5EEAD4;border:1px solid rgba(14,149,148,.4);"><i class="fa-solid fa-check"></i>Selesai</span>';
-
-        var progress = Math.round(((index + 1) / total) * 100);
-        document.getElementById('syncProgress').style.width = progress + '%';
-        document.getElementById('syncProgress').textContent = progress + '%';
-
-        processBatch(index + 1, total);
-    })
-    .catch(err => {
-        var duration = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
-        durationCell.textContent = duration;
-        statusCell.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(248,113,113,.12);color:#FCA5A5;border:1px solid rgba(248,113,113,.35);">Error</span>';
-        newCell.innerHTML = '<span style="color:#FCA5A5;">' + err.message + '</span>';
     });
+}
+
+function syncFail(message) {
+    var summary = document.getElementById('syncSummary');
+    if (summary) summary.textContent = 'Gagal: ' + message;
+    setSyncButtons(false);
+}
+
+function startBatchSync(source) {
+    var modal = ensureSyncModal();
+    modal.style.display = 'flex';
+    setSyncButtons(true);
+    document.getElementById('syncProgress').style.width = '0%';
+    document.getElementById('syncProgress').textContent = '';
+    document.getElementById('syncSummary').textContent = 'Mempersiapkan data ' + (source === 'sosmed' ? 'Sosmed Booster' : 'Top Up Game') + '...';
+    document.getElementById('syncDetail').textContent = '';
+    syncPost({ csrf: ADMIN_CSRF, action: 'sync_prepare', source: source })
+        .then(function (data) {
+            if (!data.ok) { syncFail(data.error || 'Gagal mempersiapkan sinkron.'); return; }
+            window.syncStats = {
+                source: source,
+                label: data.label || source,
+                token: data.token,
+                totalBatches: data.batch_count || 0,
+                completed: 0,
+                inserted: 0,
+                updated: 0,
+                startedAt: Date.now()
+            };
+            var lines = [
+                'Kategori: ' + window.syncStats.label,
+                'HTTP: ' + data.http + ' · Ditarik: ' + Number(data.pulled || 0).toLocaleString('id-ID') + ' · Lolos filter: ' + Number(data.prepared || 0).toLocaleString('id-ID'),
+                'Nokos dilewati: ' + Number(data.nokos_skipped || 0).toLocaleString('id-ID') + ' · Filtered: ' + Number(data.filtered_skipped || 0).toLocaleString('id-ID') + ' · Invalid: ' + Number(data.invalid_skipped || 0).toLocaleString('id-ID'),
+                'Batch: ' + window.syncStats.totalBatches + ' × ' + Number(data.batch_size || 0).toLocaleString('id-ID') + ' baris'
+            ];
+            if (data.warning) lines.push('Peringatan: ' + data.warning);
+            document.getElementById('syncSummary').textContent = lines.join('\n');
+            if (window.syncStats.totalBatches <= 0) { syncFail('Tidak ada batch untuk diproses.'); return; }
+            processBatch(0);
+        })
+        .catch(function (err) { syncFail(err.message || String(err)); });
+}
+
+function processBatch(index) {
+    var stats = window.syncStats;
+    if (!stats) return;
+    if (index >= stats.totalBatches) { finishSync(null); return; }
+    var progress = Math.round((index / stats.totalBatches) * 100);
+    document.getElementById('syncProgress').style.width = progress + '%';
+    document.getElementById('syncProgress').textContent = progress + '%';
+    document.getElementById('syncDetail').textContent = 'Memproses batch ' + (index + 1) + ' / ' + stats.totalBatches + '...';
+    syncPost({ csrf: ADMIN_CSRF, action: 'sync_batch', source: stats.source, token: stats.token, batch: index })
+        .then(function (data) {
+            if (!data.ok) { syncFail(data.error || 'Batch gagal diproses.'); return; }
+            stats.inserted += Number(data.batch_inserted || 0);
+            stats.updated += Number(data.batch_updated || 0);
+            stats.completed = Number(data.completed || (index + 1));
+            var pct = Math.round((stats.completed / stats.totalBatches) * 100);
+            document.getElementById('syncProgress').style.width = pct + '%';
+            document.getElementById('syncProgress').textContent = pct + '%';
+            document.getElementById('syncDetail').textContent = 'Batch ' + (index + 1) + ' selesai · baru ' + stats.inserted.toLocaleString('id-ID') + ' · diperbarui ' + stats.updated.toLocaleString('id-ID');
+            if (data.is_last) finishSync(data.final || null);
+            else processBatch(index + 1);
+        })
+        .catch(function (err) { syncFail(err.message || String(err)); });
+}
+
+function finishSync(final) {
+    var stats = window.syncStats || { inserted: 0, updated: 0 };
+    document.getElementById('syncProgress').style.width = '100%';
+    document.getElementById('syncProgress').textContent = '100%';
+    var elapsed = stats.startedAt ? ((Date.now() - stats.startedAt) / 1000).toFixed(1) : '0';
+    var lines = ['Sinkronisasi selesai dalam ' + elapsed + ' detik.'];
+    if (final) {
+        lines.push('HTTP: ' + final.http + ' · Ditarik: ' + Number(final.pulled || 0).toLocaleString('id-ID') + ' · Baru: ' + Number(final.inserted || 0).toLocaleString('id-ID') + ' · Diperbarui: ' + Number(final.updated || 0).toLocaleString('id-ID'));
+        lines.push('Dinonaktifkan: ' + Number(final.deactivated || 0).toLocaleString('id-ID') + ' · Rekonsiliasi: ' + (final.reconciled ? 'berjalan' : 'dilewati') + ' · Nokos dilewati: ' + Number(final.nokos_skipped || 0).toLocaleString('id-ID'));
+        if (final.warning) lines.push('Peringatan: ' + final.warning);
+        if (final.error) lines.push('Error: ' + final.error);
+    }
+    lines.push('Muat ulang halaman untuk melihat ringkasan terbaru.');
+    document.getElementById('syncSummary').textContent = lines.join('\n');
+    document.getElementById('syncDetail').textContent = '';
+    setSyncButtons(false);
 }
 
 function closeSyncModal() {
-    var modal = document.getElementById('syncModal');
-    if (modal) modal.style.display = 'none';
+    if (syncModalEl) syncModalEl.style.display = 'none';
 }
 
+// ---------- Hitung ulang harga bertahap ----------
+function startPriceRecalc(brand, source) {
+    var statusEl = document.getElementById('priceRecalcStatus');
+    var afterId = 0, scanned = 0, updated = 0, guard = 0;
+    var scopeLabel = brand ? ('brand ' + brand) : (source === 'sosmed' ? 'Sosmed' : (source === 'topup' ? 'Top Up' : 'semua katalog'));
+    function step() {
+        syncPost({
+            csrf: ADMIN_CSRF,
+            action: 'price_recalc_batch',
+            after_id: afterId,
+            limit: 200,
+            brand: brand || '',
+            source: source || ''
+        }).then(function (j) {
+            if (!j || !j.ok) throw new Error((j && j.error) ? j.error : 'Gagal menghitung ulang harga.');
+            scanned += Number(j.scanned || 0);
+            updated += Number(j.updated || 0);
+            afterId = Number(j.next_id || afterId);
+            if (statusEl) statusEl.textContent = 'Menghitung ulang harga ' + scopeLabel + ': ' + scanned.toLocaleString('id-ID') + ' diperiksa, ' + updated.toLocaleString('id-ID') + ' diperbarui...';
+            if (j.done) {
+                if (statusEl) statusEl.textContent = 'Hitung ulang harga ' + scopeLabel + ' selesai: ' + scanned.toLocaleString('id-ID') + ' diperiksa, ' + updated.toLocaleString('id-ID') + ' diperbarui.';
+                return;
+            }
+            guard++;
+            if (guard > 5000) throw new Error('Terlalu banyak batch harga.');
+            step();
+        }).catch(function (err) {
+            if (statusEl) statusEl.textContent = 'Gagal hitung ulang harga: ' + (err.message || String(err));
+        });
+    }
+    step();
+}
+
+<?php if (is_array($priceJob)): ?>
+startPriceRecalc(<?= json_encode((string)$priceJob['brand'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>, <?= json_encode((string)$priceJob['source'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>);
+<?php endif; ?>
 </script>
 </body>
 </html>

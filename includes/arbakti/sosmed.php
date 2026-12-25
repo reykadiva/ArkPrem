@@ -17,58 +17,41 @@ if (!function_exists('arb_sosmed_services')) {
     function arb_sosmed_services($refresh = false) {
         @ini_set('memory_limit', '512M');
 
-        $maxAttempts = 3;
-        $r = null;
-        $lastError = '';
+        // Satu request per sync. Retry berlapis di sini sempat melipatgandakan
+        // pemakaian kuota ketika supplier membalas 429/5xx.
+        $r = arb_get('/api/v1/sosmed/services', [], 'sosmed', 120, ['attempts' => 1]);
 
-        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            $r = arb_get('/api/v1/sosmed/services', [], 'api', 120);
-
-            if ($r['ok']) {
-                break;
-            }
-
-            $status = $r['status'] ?? 0;
-            $isRetryable = ($status === 502 || $status === 503 || $status === 504 || $status === 0);
-
-            if ($isRetryable && $attempt < $maxAttempts) {
-                arb_log('sosmed', 'arb_get failed, retrying', [
-                    'attempt' => $attempt,
-                    'status' => $status,
-                    'error' => $r['error']
-                ]);
-                sleep(3);
-                continue;
-            }
-
-            break;
-        }
-
-        if (!$r['ok']) {
+        if (empty($r['ok'])) {
             $errDetail = 'HTTP ' . ($r['status'] ?? 0) . ': ' . ($r['error'] ?: 'Layanan sosmed tidak terbaca.');
             if (!empty($r['raw'])) {
                 $errDetail .= ' | Raw preview: ' . mb_substr($r['raw'], 0, 300);
             }
-            arb_log('sosmed', 'arb_get failed after ' . $maxAttempts . ' attempts', [
+            arb_log('sosmed', 'arb_get failed', [
                 'status' => $r['status'] ?? 0,
                 'error' => $r['error'],
                 'raw_size' => isset($r['raw']) ? strlen($r['raw']) : 0,
                 'raw_preview' => isset($r['raw']) ? substr($r['raw'], 0, 500) : ''
             ]);
-            return ['ok' => false, 'error' => $errDetail, 'items' => []];
+            return ['ok' => false, 'error' => $errDetail, 'items' => [], 'status' => (int)($r['status'] ?? 0), 'raw_count' => 0];
         }
 
-        $rows = arb_rows_from($r['data'], ['data', 'services', 'items', 'result', 'payload', 'list', 'response']);
+        $dataPayload = $r['data'] ?? null;
+        $rawPreviewSize = isset($r['raw']) ? strlen((string)$r['raw']) : 0;
+        $status = (int)($r['status'] ?? 0);
+        unset($r);
+        $rows = arb_rows_from($dataPayload, ['data', 'services', 'items', 'result', 'payload', 'list', 'response']);
+        $rawCount = count($rows);
+        unset($dataPayload);
 
         // Log struktur saat rows kosong tetapi HTTP sukses
-        if (empty($rows) && is_array($r['data'])) {
-            $hint = function_exists('arb_shape_hint') ? arb_shape_hint($r['data']) : json_encode(array_keys($r['data']));
+        if (empty($rows) && is_array($dataPayload)) {
+            $hint = function_exists('arb_shape_hint') ? arb_shape_hint($dataPayload) : json_encode(array_keys($dataPayload));
             arb_log('sosmed', 'arb_rows_from return kosong, struktur tidak match', [
                 'shape_hint' => $hint,
-                'data_keys' => array_keys($r['data']),
-                'raw_size' => isset($r['raw']) ? strlen($r['raw']) : 0
+                'data_keys' => array_keys($dataPayload),
+                'raw_size' => $rawPreviewSize
             ]);
-            return ['ok' => false, 'error' => 'Struktur JSON tidak dikenali: ' . $hint . ' | HTTP ' . ($r['status'] ?? 200), 'items' => []];
+            return ['ok' => false, 'error' => 'Struktur JSON tidak dikenali: ' . $hint . ' | HTTP ' . ($status ?: 200), 'items' => [], 'status' => $status, 'raw_count' => $rawCount];
         }
 
         $items = [];
@@ -100,7 +83,8 @@ if (!function_exists('arb_sosmed_services')) {
                 'note' => (string)($row['description'] ?? $row['desc'] ?? ''),
             ];
         }
-        return ['ok' => true, 'error' => '', 'items' => $items];
+        unset($rows);
+        return ['ok' => true, 'error' => '', 'items' => $items, 'status' => $status, 'raw_count' => $rawCount];
     }
 }
 
@@ -238,22 +222,23 @@ if (!function_exists('arb_sosmed_asset')) {
 }
 
 if (!function_exists('arb_sosmed_purge_extra')) {
-    /** Hapus layanan sosmed yang platformnya tidak dijual. */
+    /** Nonaktifkan layanan sosmed yang platformnya tidak dijual, tanpa hapus riwayat. */
     function arb_sosmed_purge_extra() {
         global $conn;
         if (!$conn) return 0;
-        $q = mysqli_query($conn, "SELECT id, brand FROM arbakti_products WHERE source='sosmed'");
+        $q = mysqli_query($conn, "SELECT id, brand, status FROM arbakti_products WHERE source='sosmed'");
         if (!$q) return 0;
         $ids = [];
         while ($r = mysqli_fetch_assoc($q)) {
-            if (arb_sosmed_allowed($r['brand']) === '') $ids[] = (int)$r['id'];
+            if (arb_sosmed_allowed($r['brand']) === '' && (int)($r['status'] ?? 1) === 1) $ids[] = (int)$r['id'];
         }
-        $deleted = 0;
+        $disabled = 0;
         foreach (array_chunk($ids, 500) as $chunk) {
-            mysqli_query($conn, "DELETE FROM arbakti_products WHERE id IN (" . implode(',', $chunk) . ")");
-            $deleted += count($chunk);
+            if (mysqli_query($conn, "UPDATE arbakti_products SET status=0, stock=0 WHERE id IN (" . implode(',', $chunk) . ")")) {
+                $disabled += count($chunk);
+            }
         }
-        return $deleted;
+        return $disabled;
     }
 }
 
@@ -264,6 +249,10 @@ if (!function_exists('arb_sosmed_sync')) {
      */
     function arb_sosmed_sync() {
         global $conn;
+        if (function_exists('arb_sync_products')) {
+            $res = arb_sync_products(['sosmed']);
+            return $res['sosmed'] ?? ['ok' => false, 'error' => 'Sinkron sosmed gagal.', 'total' => 0, 'inserted' => 0, 'updated' => 0];
+        }
         @set_time_limit(0);
         @ini_set('memory_limit', '512M');
         @ignore_user_abort(true);
@@ -384,7 +373,7 @@ if (!function_exists('arb_sosmed_pick')) {
         global $conn;
         $productId = (int)$productId;
         if ($productId <= 0 || !$conn) return null;
-        $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$productId AND source='sosmed' LIMIT 1");
+        $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$productId AND source='sosmed' AND status=1 LIMIT 1");
         $row = $q ? mysqli_fetch_assoc($q) : null;
         if ($row && arb_sosmed_allowed($row['brand']) === '') return null;
         return $row;

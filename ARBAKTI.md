@@ -35,7 +35,9 @@ Semua kunci disimpan di tabel `settings`, bukan di berkas repo. Isi lewat `admin
 | --- | --- |
 | `arbakti_enabled` | `1` untuk mengaktifkan |
 | `arbakti_base` | `https://arbakti.id` |
-| `arbakti_api_key` | kunci produk & order (header `x-apikey`) |
+| `arbakti_api_key_topup` | API Key Toko - Produk & Order (Topup Game): sync/order Top Up dan Cek ID |
+| `arbakti_api_key_sosmed` | API Key Toko - Produk & Order (Sosmed Booster): sync/order Sosmed |
+| `arbakti_api_key` | key lama; fallback backend diam-diam saat key baru kosong, tidak ditampilkan di form |
 | `arbakti_pg_key` | kunci payment gateway (header `x-api-key`) |
 | `arbakti_secret` | signing secret webhook |
 | `arbakti_channel` | `QRIS`, `VIRTUAL_ACCOUNT`, `EWALLET`, `RETAIL_OUTLET` |
@@ -70,8 +72,8 @@ Gambar katalog ada di `assets/games/<slug>.webp`, dipetakan lewat `arb_game_cove
 2. Isi base URL, kunci produk & order, kunci payment gateway, dan signing secret. Simpan.
 3. Tekan **Uji koneksi**. Harus muncul nama akun, saldo PG, dan jumlah channel.
 4. Salin URL webhook dari panel, tempel di halaman Webhook Setting Arbakti.
-5. Tekan **Sinkron produk** untuk menarik top up game, nomor kosong, dan sosmed.
-6. Pasang cron tiap 5 menit: `php /path/public_html/cron_arbakti.php`.
+5. Tekan **Sync Top Up Game** dan **Sync Sosmed Booster** secara terpisah. Upsert berjalan bertahap per batch, bukan satu query raksasa.
+6. Pasang cron `0 3,15 * * *` (2x sehari) atau `0 3,11,19 * * *` (3x sehari): `php /path/public_html/cron_arbakti.php`. Sinkron katalog juga dibatasi internal 12 jam dan maksimal 8 request sinkron/hari.
 
 IP server hosting harus sudah masuk whitelist Arbakti, kalau tidak semua request dibalas 403.
 
@@ -82,7 +84,7 @@ IP server hosting harus sudah masuk whitelist Arbakti, kalau tidak semua request
 3. Halaman `pay.php?trx=...` menampilkan QRIS atau nomor VA beserta hitung mundur.
 4. Pembeli membayar. Arbakti mengirim `payment.succeeded` ke `webhook.php`.
 5. Webhook diverifikasi, transaksi jadi `PAID`, lalu pesanan dikirim ke supplier.
-6. Status akhir masuk lewat `order.success`/`order.failed`, `otp.received`, atau `sosmed.success`, hasilnya tampil di invoice.
+6. Status akhir masuk lewat `order.success`/`order.failed` atau `sosmed.success`; event Nokos/OTP tidak lagi diproses. Hasilnya tampil di invoice.
 
 ## Penarikan saldo
 
@@ -114,9 +116,18 @@ Pesanan ditolak hanya saat Arbakti menjawab jelas bahwa ID salah (HTTP 400, 404,
 | `withdrawal.succeeded`, `withdrawal.failed` | Status penarikan di `arbakti_withdrawals` |
 | `deposit.*`, `report.*` | Dicatat tanpa aksi lokal |
 
+## Sinkron katalog, Nokos, dan rekonsiliasi
+
+- Katalog hanya Top Up Game (`/api/v1/products`) dan Sosmed Booster (`/api/v1/sosmed/services`). Tidak ada request Nokos/OTP maupun `/api/v3/*` di repo ini.
+- Produk Nokos/OTP dibuang sebelum upsert. Data Nokos lama di `arbakti_products` dilaporkan dan dinonaktifkan tanpa hard-delete.
+- Sinkron per kategori memakai antrian batch file di `storage/` dan lock `storage/arbakti_sync.lock`; cron memakai `storage/arbakti_cron.lock`. Dua proses tidak boleh berjalan bersamaan.
+- Rekonsiliasi hanya menonaktifkan produk yang ID supplier-nya hilang bila respons HTTP 200, JSON valid, tidak kosong, semua batch selesai, dan jumlah item tidak turun lebih dari 50% dari baseline sukses. Tidak ada hard-delete.
+- Order yang menerima kegagalan pasti `Service not found` langsung menonaktifkan produk lokal, menghentikan retry, dan memakai pesan netral ArkPrem untuk pembeli.
+- Status terakhir cron dan setiap kategori disimpan di setting `arbakti_cron_status` / `arbakti_sync_status` dan ditampilkan di panel admin.
+
 ## Batas laju
 
-Arbakti menghitung batas laju per akun. Request yang dibalas 429 atau 5xx diulang sampai tiga kali dengan jeda naik (sekitar 0,9 detik lalu 1,8 detik untuk 429). Sinkron katalog hanya memanggil satu endpoint per sumber. Daftar negara dan operator diambil saat halaman dibuka lalu disimpan di `arbakti_cache` selama 15 menit, jadi tidak ada ledakan request saat sinkron.
+Arbakti menghitung batas laju per akun. Sinkron katalog hanya satu request per kategori, tanpa fallback endpoint kedua dan tanpa retry 429/5xx berlapis. Kuota sinkron harian dibatasi setting `arbakti_sync_daily_limit` (default 8 request/hari) dan interval sukses `arbakti_sync_interval` (default 43200 detik = 12 jam). Rekomendasi jadwal aman di cPanel adalah 2x sehari (`0 3,15 * * *`), yang berarti 4 request sinkron/hari untuk dua kategori.
 
 ## Keamanan
 
@@ -129,6 +140,6 @@ Arbakti menghitung batas laju per akun. Request yang dibalas 429 atau 5xx diulan
 
 ## Batasan saat ini
 
-- Kunci Arbakti harus punya cakupan `topup` dan `sosmed`. Kalau sinkron menghasilkan nol baris, panel menampilkan bentuk balasan API supaya cepat dilacak.
+- Key Topup Game dan key Sosmed Booster diatur terpisah; jika salah satu kosong, backend memakai `arbakti_api_key` lama sebagai fallback.
 - Platform sosmed diambil dari `platform_name` (cadangan `category_name`) yang dikirim Arbakti, bukan ditebak dari nama layanan.
 - Penarikan saldo langsung diproses Arbakti; status akhir tetap mengikuti persetujuan di sisi mereka.

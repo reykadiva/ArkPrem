@@ -8,7 +8,7 @@
  *   - tandai transaksi yang tagihannya kedaluwarsa
  *   - sinkron katalog produk berkala
  *
- * Jalankan lewat cron hosting, contoh tiap 5 menit:
+ * Jalankan lewat cron hosting, jadwal aman 2-3x sehari (contoh 0 3,15 * * *):
  *   php /home/user/public_html/cron_arbakti.php
  * ====================================================================
  */
@@ -23,9 +23,10 @@ require __DIR__ . '/core.php';
 require __DIR__ . '/includes/arbakti/init.php';
 arb_migrate();
 
-$lockFile = __DIR__ . '/_cron_arbakti.lock';
-$lock = @fopen($lockFile, 'c');
-if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+$lockFile = ARB_ROOT . '/storage/arbakti_cron.lock';
+$lock = arb_cron_lock_acquire($lockFile);
+if (!$lock) {
+    arb_log('cron', 'dilewati: proses cron lain masih berjalan');
     echo "cron lain masih berjalan\n";
     exit;
 }
@@ -37,14 +38,26 @@ function arb_cron_line($msg) {
 $cfg = arb_cfg();
 if (!$cfg['enabled']) {
     arb_cron_line('Arbakti nonaktif, cron dilewati.');
-    flock($lock, LOCK_UN);
-    fclose($lock);
+    arb_cron_status_set([
+        'status' => 'disabled',
+        'started_at' => date('Y-m-d H:i:s'),
+        'finished_at' => date('Y-m-d H:i:s'),
+        'duration_ms' => 0,
+        'categories' => [],
+        'error' => 'Integrasi Arbakti nonaktif.',
+    ]);
+    arb_cron_lock_release($lock);
     exit;
 }
 
 $checked = 0;
 $synced = 0;
 $failed = 0;
+$runStarted = microtime(true);
+$runStartedAt = date('Y-m-d H:i:s');
+$syncRun = [];
+$retryAttempted = 0;
+$retryExhausted = 0;
 
 // ------------------------------------------------------------
 // 1. Invoice QRIS ShopeePay yang masih pending: sinkron status
@@ -113,11 +126,13 @@ if ($retryCutoff === '') {
              LIMIT 1"
         );
         if (mysqli_affected_rows($conn) !== 1) continue;
+        $retryAttempted++;
         $rTrx['status'] = 'PROCESSING';
         $ret = arb_fulfil($rTrx);
 
         // Jika retry gagal dan sudah mencapai batas maksimal (akan jadi 4 setelah increment)
         if (empty($ret['ok']) && $currentRetryCount >= 3) {
+            $retryExhausted++;
             mysqli_query($conn, "UPDATE transactions SET supplier_status='RETRY_EXHAUSTED' WHERE trx_local='$rRefEsc' LIMIT 1");
             if (function_exists('ark_log_system')) {
                 ark_log_system('Arbakti - Retry Exhausted', 'Transaksi gagal setelah 4x retry: ' . ($ret['note'] ?? 'tidak ada catatan'), [
@@ -149,12 +164,12 @@ foreach ($processing as $trx) {
     $ref = (string)$trx['trx_local'];
     $src = (string)($trx['arb_source'] ?? '');
     if ($src === 'sosmed') {
-        $res = arb_get('/api/v1/sosmed/status', ['ref_id' => $ref]);
+        $res = arb_get('/api/v1/sosmed/status', ['ref_id' => $ref], 'sosmed');
         if (empty($res['ok']) && (int)($res['status'] ?? 0) === 404) {
-            $res = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+            $res = arb_get('/api/v1/check-status', ['ref_id' => $ref], 'sosmed');
         }
     } else {
-        $res = arb_get('/api/v1/check-status', ['ref_id' => $ref]);
+        $res = arb_get('/api/v1/check-status', ['ref_id' => $ref], 'topup');
     }
     if (empty($res['ok'])) continue;
     $remote = is_array($res['data']['data'] ?? null) ? $res['data']['data'] : (is_array($res['data']) ? $res['data'] : null);
@@ -182,52 +197,65 @@ foreach ($processing as $trx) {
 
         arb_trx_set_status($ref, 'COMPLETED', $accountData, $status !== '' ? $status : 'Sukses');
     } else {
-        $msg = trim((string)($remote['message'] ?? 'Transaksi tidak dapat diproses.'));
-        $meta = ['type' => $src, 'error' => $msg !== '' ? $msg : 'Transaksi tidak dapat diproses.'];
+        $msg = arb_public_order_error((string)($remote['message'] ?? 'Transaksi tidak dapat diproses.'));
+        $meta = ['type' => $src, 'error' => $msg];
         $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi tidak dapat diproses.');
+        $accountData = $metaLine . "\n" . $msg;
         arb_trx_set_status($ref, 'FAILED', $accountData, $status !== '' ? $status : 'Gagal');
     }
     arb_cron_line('status supplier ' . $ref . ' -> ' . $map);
 }
 
 // ------------------------------------------------------------
-// 3. Sinkron katalog per sumber maksimal tiap 5 menit
+// 3. Sinkron katalog per kategori dengan interval aman kuota
 // ------------------------------------------------------------
 $needSources = [];
+$syncInterval = arb_sync_interval_seconds();
 foreach (['topup', 'sosmed'] as $source) {
     $q = mysqli_query($conn, "SELECT created_at FROM arbakti_syncs WHERE source='" . mysqli_real_escape_string($conn, $source) . "' AND ok=1 ORDER BY id DESC LIMIT 1");
     $lastSync = $q ? (mysqli_fetch_assoc($q)['created_at'] ?? null) : null;
-    if (!$lastSync || (time() - strtotime($lastSync)) >= 300) {
+    if (!$lastSync || (time() - strtotime($lastSync)) >= $syncInterval) {
         $needSources[] = $source;
     }
 }
 $syncedTopup = 0;
 $syncedSosmed = 0;
 if (!empty($needSources)) {
-    $syncLockQ = @mysqli_query($conn, "SELECT GET_LOCK('arkprem_arbakti_sync', 0) AS got");
-    $gotSyncLock = $syncLockQ ? (int)(mysqli_fetch_assoc($syncLockQ)['got'] ?? 0) : 0;
-    if ($gotSyncLock === 1) {
-        try {
-            $syncRes = arb_sync_products($needSources);
-            foreach ($syncRes as $source => $row) {
-                if (!empty($row['ok'])) {
-                    $cnt = (int)($row['total'] ?? 0);
-                    $synced += $cnt;
-                    if ($source === 'topup') $syncedTopup = $cnt;
-                    if ($source === 'sosmed') $syncedSosmed = $cnt;
-                    arb_cron_line('sinkron ' . $source . ': ' . $cnt . ' baris');
-                } else {
-                    arb_cron_line('sinkron ' . $source . ' gagal: ' . (string)($row['error'] ?? 'balasan tidak dikenal'));
-                }
-            }
-            arb_cron_line('total sinkron katalog: ' . $synced . ' (topup=' . $syncedTopup . ', sosmed=' . $syncedSosmed . ')');
-        } finally {
-            @mysqli_query($conn, "SELECT RELEASE_LOCK('arkprem_arbakti_sync')");
+    $syncRes = arb_sync_products($needSources, ['trigger' => 'cron']);
+    foreach (['topup', 'sosmed'] as $source) {
+        $row = $syncRes[$source] ?? null;
+        if (!in_array($source, $needSources, true)) {
+            $lastStatus = arb_sync_status_get($source);
+            $row = is_array($lastStatus) ? array_merge($lastStatus, ['skipped' => true, 'message' => 'Belum waktunya sinkron (interval ' . round($syncInterval / 3600, 1) . ' jam).']) : [
+                'ok' => true, 'skipped' => true, 'http' => 0, 'pulled' => 0, 'prepared' => 0, 'inserted' => 0,
+                'updated' => 0, 'deactivated' => 0, 'message' => 'Belum waktunya sinkron.',
+            ];
+            $syncRun[$source] = $row;
+            continue;
         }
-    } else {
-        arb_cron_line('sinkron katalog dilewati: proses sync lain sedang berjalan.');
+        if (!is_array($row)) $row = ['ok' => false, 'error' => 'Sinkron tidak mengembalikan hasil.', 'http' => 0, 'pulled' => 0, 'inserted' => 0, 'updated' => 0, 'deactivated' => 0, 'prepared' => 0];
+        $syncRun[$source] = $row;
+        if (!empty($row['ok'])) {
+            $cnt = (int)($row['prepared'] ?? ($row['total'] ?? 0));
+            $synced += $cnt;
+            if ($source === 'topup') $syncedTopup = $cnt;
+            if ($source === 'sosmed') $syncedSosmed = $cnt;
+            arb_cron_line('sinkron ' . $source . ': HTTP ' . (int)($row['http'] ?? 0) . ', ditarik ' . (int)($row['pulled'] ?? 0) . ', ' . $cnt . ' diproses, ' . (int)($row['updated'] ?? 0) . ' diperbarui, ' . (int)($row['deactivated'] ?? 0) . ' dinonaktifkan, ' . (int)($row['nokos_skipped'] ?? 0) . ' Nokos dilewati');
+            if (!empty($row['warning'])) arb_cron_line('peringatan ' . $source . ': ' . (string)$row['warning']);
+        } else {
+            arb_cron_line('sinkron ' . $source . ' gagal: HTTP ' . (int)($row['http'] ?? 0) . ' ' . (string)($row['error'] ?? 'balasan tidak dikenal'));
+        }
     }
+    arb_cron_line('total sinkron katalog: ' . $synced . ' (topup=' . $syncedTopup . ', sosmed=' . $syncedSosmed . ')');
+} else {
+    foreach (['topup', 'sosmed'] as $source) {
+        $syncRun[$source] = [
+            'ok' => true, 'skipped' => true, 'http' => 0, 'pulled' => 0, 'prepared' => 0, 'inserted' => 0,
+            'updated' => 0, 'deactivated' => 0, 'nokos_skipped' => 0,
+            'message' => 'Belum waktunya sinkron (interval ' . round($syncInterval / 3600, 1) . ' jam).',
+        ];
+    }
+    arb_cron_line('sinkron katalog dilewati: interval aman ' . round($syncInterval / 3600, 1) . ' jam belum tercapai.');
 }
 
 // ------------------------------------------------------------
@@ -282,5 +310,31 @@ if ($fixCount > 0) {
 
 arb_cron_line('selesai. tagihan dicek=' . $checked . ' produk=' . $synced . ' gagal=' . $failed . ' dibersihkan=' . $cleared . ' diperbaiki=' . $fixCount);
 
-flock($lock, LOCK_UN);
-fclose($lock);
+$anySyncFail = false;
+$anySyncWarning = false;
+$syncErrors = [];
+foreach ($syncRun as $row) {
+    if (empty($row['ok'])) { $anySyncFail = true; $syncErrors[] = (string)($row['error'] ?? 'Sinkron gagal.'); }
+    if (!empty($row['warning'])) { $anySyncWarning = true; $syncErrors[] = (string)$row['warning']; }
+}
+$overall = $anySyncFail ? ($synced > 0 ? 'partial' : 'error') : ($anySyncWarning ? 'partial' : 'ok');
+$cronRun = [
+    'status' => $overall,
+    'started_at' => $runStartedAt,
+    'finished_at' => date('Y-m-d H:i:s'),
+    'duration_ms' => max(0, (int)round((microtime(true) - $runStarted) * 1000)),
+    'payment_checked' => (int)$checked,
+    'payment_failed' => (int)$failed,
+    'retries_attempted' => (int)$retryAttempted,
+    'retry_exhausted' => (int)$retryExhausted,
+    'overrides_cleared' => (int)$cleared,
+    'prices_fixed' => (int)$fixCount,
+    'categories' => $syncRun,
+    'error' => arb_censor_error_text(implode(' | ', $syncErrors), 500),
+];
+arb_cron_status_set($cronRun);
+arb_log('cron', 'selesai', [
+    'status' => $overall, 'payment_checked' => $checked, 'retries' => $retryAttempted,
+    'synced' => $synced, 'cleared' => $cleared, 'fixed' => $fixCount, 'error' => $cronRun['error'],
+]);
+arb_cron_lock_release($lock);

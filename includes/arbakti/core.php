@@ -23,9 +23,16 @@ if (!function_exists('arb_cfg')) {
         if ($fresh || $cfg === null) {
             $base = rtrim((string)ark_setting('arbakti_base', ARB_DEFAULT_BASE), '/');
             if ($base === '') $base = ARB_DEFAULT_BASE;
+            $legacyKey = trim((string)ark_setting('arbakti_api_key', ''));
+            $topupKey = trim((string)ark_setting('arbakti_api_key_topup', ''));
+            $sosmedKey = trim((string)ark_setting('arbakti_api_key_sosmed', ''));
             $cfg = [
                 'base'      => $base,
-                'api_key'   => trim((string)ark_setting('arbakti_api_key', '')),
+                'api_key'   => $legacyKey,
+                'api_key_topup_new' => $topupKey,
+                'api_key_sosmed_new' => $sosmedKey,
+                'api_key_topup' => $topupKey !== '' ? $topupKey : $legacyKey,
+                'api_key_sosmed' => $sosmedKey !== '' ? $sosmedKey : $legacyKey,
                 'secret'    => trim((string)ark_setting('arbakti_secret', '')),
                 'enabled'   => ark_setting('arbakti_enabled', '0') === '1',
                 'markup'    => (float)ark_setting('arbakti_markup', (string)PROFIT_MARKUP),
@@ -41,7 +48,123 @@ if (!function_exists('arb_cfg')) {
 if (!function_exists('arb_ready')) {
     function arb_ready() {
         $c = arb_cfg();
-        return $c['enabled'] && $c['api_key'] !== '';
+        return $c['enabled'] && ($c['api_key_topup'] !== '' || $c['api_key_sosmed'] !== '');
+    }
+}
+
+if (!function_exists('arb_key_scope')) {
+    /** Scope kunci produk & order: topup atau sosmed. */
+    function arb_key_scope($scope) {
+        return strtolower(trim((string)$scope)) === 'sosmed' ? 'sosmed' : 'topup';
+    }
+}
+
+if (!function_exists('arb_api_key_info')) {
+    /**
+     * Kunci efektif per scope beserta sumbernya. Key lama tidak pernah
+     * ditampilkan ke form, hanya menjadi fallback backend saat key baru kosong.
+     *
+     * @return array{key:string,source:string,status:string,scope:string}
+     */
+    function arb_api_key_info($scope = 'topup') {
+        $scope = arb_key_scope($scope);
+        $c = arb_cfg();
+        $newKey = $scope === 'sosmed' ? (string)$c['api_key_sosmed_new'] : (string)$c['api_key_topup_new'];
+        $legacyKey = (string)$c['api_key'];
+        if ($newKey !== '') {
+            return ['key' => $newKey, 'source' => 'new', 'status' => 'installed', 'scope' => $scope];
+        }
+        if ($legacyKey !== '') {
+            return ['key' => $legacyKey, 'source' => 'legacy', 'status' => 'fallback', 'scope' => $scope];
+        }
+        return ['key' => '', 'source' => 'none', 'status' => 'empty', 'scope' => $scope];
+    }
+}
+
+if (!function_exists('arb_key_status_label')) {
+    function arb_key_status_label(array $info) {
+        $status = (string)($info['status'] ?? '');
+        if ($status === 'installed') return 'Terpasang';
+        if ($status === 'fallback') return 'Fallback key lama';
+        return 'Kosong';
+    }
+}
+
+if (!function_exists('arb_key_status_pill')) {
+    function arb_key_status_pill(array $info) {
+        $status = (string)($info['status'] ?? '');
+        if ($status === 'installed') return 'pill-ok';
+        if ($status === 'fallback') return 'pill-warn';
+        return 'pill-bad';
+    }
+}
+
+if (!function_exists('arb_apply_store_keys_post')) {
+    /**
+     * Terapkan dua key toko dari POST admin. Key lama sengaja tidak disentuh.
+     * Field kosong berarti nilai tersimpan dipertahankan.
+     */
+    function arb_apply_store_keys_post(array $post) {
+        $saved = [];
+        $map = [
+            'topup_api_key' => ['arbakti_api_key_topup', 'clear_topup_api'],
+            'sosmed_api_key' => ['arbakti_api_key_sosmed', 'clear_sosmed_api'],
+        ];
+        foreach ($map as $field => $target) {
+            [$setting, $clearField] = $target;
+            $value = trim((string)($post[$field] ?? ''));
+            if ($value !== '') {
+                ark_save_setting($setting, $value);
+                $saved[$field] = 'updated';
+            }
+            if (!empty($post[$clearField])) {
+                ark_save_setting($setting, '');
+                $saved[$field] = 'cleared';
+            }
+        }
+        arb_cfg(true);
+        return $saved;
+    }
+}
+
+if (!function_exists('arb_render_store_key_inputs')) {
+    /**
+     * Dua input key toko untuk form Integrasi Arbakti. Nilai tersimpan tidak
+     * pernah dicetak ke HTML; placeholder hanya memberi tahu statusnya.
+     */
+    function arb_render_store_key_inputs() {
+        $fields = [
+            'topup_api_key' => [
+                'label' => 'API Key Toko - Produk & Order (Topup Game)',
+                'scope' => 'topup',
+                'clear' => 'clear_topup_api',
+                'clear_label' => 'Kosongkan API Key Toko - Produk & Order (Topup Game)',
+            ],
+            'sosmed_api_key' => [
+                'label' => 'API Key Toko - Produk & Order (Sosmed Booster)',
+                'scope' => 'sosmed',
+                'clear' => 'clear_sosmed_api',
+                'clear_label' => 'Kosongkan API Key Toko - Produk & Order (Sosmed Booster)',
+            ],
+        ];
+        $html = '';
+        foreach ($fields as $name => $f) {
+            $info = arb_api_key_info($f['scope']);
+            $isSet = ($info['key'] ?? '') !== '';
+            $placeholder = $isSet ? 'Terpasang, kosongkan jika tidak ingin mengubah' : 'Belum diisi';
+            $inputId = 'field-' . $name;
+            $html .= '<div class="mt-3">'
+                . '<label for="' . $inputId . '" class="text-[10px] font-bold text-[#9A9AA4]">' . $f['label'] . '</label>'
+                . '<div class="flex gap-2 mt-1">'
+                . '<input id="' . $inputId . '" class="field cred-input" type="password" name="' . $name . '" data-field="' . $name . '"'
+                . ' value="" placeholder="' . htmlspecialchars($placeholder, ENT_QUOTES) . '" autocomplete="new-password">'
+                . '<button type="button" class="btn btn-ghost !px-2.5 cred-toggle" data-target="' . $name . '" aria-label="Tampilkan ' . htmlspecialchars($f['label'], ENT_QUOTES) . '">'
+                . '<i class="fa-solid fa-eye text-[11px]"></i></button>'
+                . '</div>'
+                . '<label class="flex items-center gap-2 mt-2 text-[10.5px] text-[#9A9AA4]"><input type="checkbox" name="' . $f['clear'] . '" value="1"> ' . $f['clear_label'] . '</label>'
+                . '</div>';
+        }
+        return $html;
     }
 }
 
@@ -187,19 +310,31 @@ if (!function_exists('arb_request')) {
      * @param string $method GET|POST|PATCH|DELETE
      * @param string $path   path lengkap, mis. /api/v1/products
      * @param array|null $body
-     * @param string $auth   'api' (x-apikey) atau 'pg' (x-api-key)
+     * @param string $auth   'topup'|'api' untuk Topup Game/ID game, 'sosmed' untuk Sosmed Booster
+     * @param array $options attempts (1-3), dipakai sync agar tidak memperbanyak request kuota
      * @return array{ok:bool,status:int,data:mixed,error:string,raw:string,request_id:string}
      */
-    function arb_request($method, $path, $body = null, $auth = 'api', array $query = [], $timeoutOverride = null) {
+    function arb_request($method, $path, $body = null, $auth = 'api', array $query = [], $timeoutOverride = null, array $options = []) {
         $c = arb_cfg();
-        $key = $c['api_key'];
+        $authNorm = strtolower(trim((string)$auth));
+        if ($authNorm === 'sosmed') {
+            $keyInfo = arb_api_key_info('sosmed');
+        } elseif ($authNorm === 'topup' || $authNorm === 'api') {
+            $keyInfo = arb_api_key_info('topup');
+        } else {
+            // Kompatibilitas pemanggil lama. Alur PG ShopeePay berada di includes/shopee.php.
+            $keyInfo = ['key' => (string)$c['api_key'], 'source' => 'legacy', 'status' => (string)$c['api_key'] !== '' ? 'fallback' : 'empty', 'scope' => $authNorm];
+        }
+        $key = (string)($keyInfo['key'] ?? '');
         $reqTimeout = $timeoutOverride !== null ? max(5, min(120, (int)$timeoutOverride)) : (int)$c['timeout'];
         $out = ['ok' => false, 'status' => 0, 'data' => null, 'error' => '', 'raw' => '', 'request_id' => ''];
 
         if ($key === '') {
-            $out['error'] = 'Kunci produk & order Arbakti belum diisi.';
+            $label = ($keyInfo['scope'] ?? 'topup') === 'sosmed' ? 'Sosmed Booster' : 'Topup Game';
+            $out['error'] = 'API Key Toko - Produk & Order (' . $label . ') belum diisi.';
             return $out;
         }
+        $maxAttempts = max(1, min(3, (int)($options['attempts'] ?? 3)));
 
         $url = $c['base'] . $path;
         if (!empty($query)) $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query($query);
@@ -220,7 +355,7 @@ if (!function_exists('arb_request')) {
         $raw = false;
         $status = 0;
         $curlErr = '';
-        for ($attempt = 1; $attempt <= 3; $attempt++) {
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
             if ($payload !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
@@ -243,7 +378,7 @@ if (!function_exists('arb_request')) {
 
             $timedOut = ($curlErrno === CURLE_OPERATION_TIMEDOUT);
             $worthRetry = !$timedOut && ($raw === false || $raw === '' || $status === 429 || $status >= 500);
-            if (!$worthRetry || $attempt === 3) break;
+            if (!$worthRetry || $attempt === $maxAttempts) break;
             arb_log('http', $method . ' ' . $path . ' diulang', ['attempt' => $attempt, 'status' => $status]);
             usleep(($status === 429 ? 900000 : 350000) * $attempt);
         }
@@ -301,10 +436,50 @@ if (!function_exists('arb_request')) {
 }
 
 if (!function_exists('arb_get')) {
-    function arb_get($path, array $query = [], $auth = 'api', $timeoutOverride = null) { return arb_request('GET', $path, null, $auth, $query, $timeoutOverride); }
+    function arb_get($path, array $query = [], $auth = 'api', $timeoutOverride = null, array $options = []) { return arb_request('GET', $path, null, $auth, $query, $timeoutOverride, $options); }
 }
 if (!function_exists('arb_post')) {
-    function arb_post($path, array $body = [], $auth = 'api') { return arb_request('POST', $path, $body, $auth); }
+    function arb_post($path, array $body = [], $auth = 'api', array $options = []) { return arb_request('POST', $path, $body, $auth, [], null, $options); }
+}
+
+if (!function_exists('arb_cron_lock_acquire')) {
+    /** Lock file non-blocking untuk mencegah dua proses cron/pekerja berjalan bersamaan. */
+    function arb_cron_lock_acquire($path) {
+        $dir = dirname((string)$path);
+        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        $fp = @fopen((string)$path, 'c');
+        if (!$fp) return false;
+        if (!@flock($fp, LOCK_EX | LOCK_NB)) {
+            @fclose($fp);
+            return false;
+        }
+        return $fp;
+    }
+}
+
+if (!function_exists('arb_cron_lock_release')) {
+    function arb_cron_lock_release($fp) {
+        if (!is_resource($fp)) return;
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+}
+
+if (!function_exists('arb_censor_error_text')) {
+    /** Sensor token/secret dari pesan error sebelum disimpan ke status/log ringkas. */
+    function arb_censor_error_text($text, $limit = 300) {
+        $text = trim((string)$text);
+        if ($text === '') return '';
+        $text = preg_replace('/[\r\n\t]+/', ' ', $text);
+        $text = (string)preg_replace(
+            '/((?:x[-_]?apikey|x[-_]?api[-_]?key|api[_-]?key|apikey|secret|token|signature|password|authorization)\s*[:=]\s*)("[^"]*"|\'[^\']*\'|[^\s,;]+)/i',
+            '$1[REDACTED]',
+            $text
+        );
+        $text = (string)preg_replace('/\b(?:ARB-[A-Za-z0-9_-]{8,})\b/', '[REDACTED]', $text);
+        $text = trim($text);
+        return function_exists('mb_substr') ? mb_substr($text, 0, $limit) : substr($text, 0, $limit);
+    }
 }
 
 // ============================================================

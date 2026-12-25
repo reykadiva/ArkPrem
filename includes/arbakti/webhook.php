@@ -73,22 +73,44 @@ if (!function_exists('arb_fulfil')) {
         $res = arb_place_order($trx);
         if (empty($res['ok'])) {
             $errMsg = trim((string)($res['error'] ?? 'Pesanan gagal dikirim ke Arbakti.'));
-            arb_trx_set_status($localRef, 'PROCESSING', null, 'ERROR');
-            arb_log('fulfil', 'gagal kirim pesanan ' . $localRef, ['error' => $errMsg]);
+            $httpStatus = (int)($res['status'] ?? 0);
+            $notFound = !empty($res['not_found']);
+            $deactivated = 0;
+            if ($notFound) {
+                // Produk sudah pasti dihapus di supplier: nonaktifkan lokal,
+                // hentikan retry, dan tampilkan pesan netral ArkPrem ke pembeli.
+                $deactivated = arb_deactivate_product_for_trx($trx);
+                $publicMsg = 'Layanan ini sedang tidak tersedia. Silakan hubungi admin ArkPrem.';
+                $metaLine = 'ARB_META:' . json_encode(['type' => (string)($trx['arb_source'] ?? ''), 'error' => $publicMsg], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $accountData = $metaLine . "\n" . $publicMsg;
+                arb_trx_set_status($localRef, 'FAILED', $accountData, 'NOT_FOUND');
+            } else {
+                arb_trx_set_status($localRef, 'PROCESSING', null, 'ERROR');
+            }
+            arb_log('fulfil', 'gagal kirim pesanan ' . $localRef, [
+                'error' => $errMsg,
+                'http' => $httpStatus,
+                'not_found' => $notFound,
+                'deactivated' => $deactivated,
+            ]);
             if (function_exists('ark_log_system')) {
                 ark_log_system('Arbakti - Order', $errMsg, [
                     'provider' => 'Arbakti',
                     'event' => 'order.create',
                     'product' => (string)($trx['product_name'] ?? ''),
                     'wa' => (string)($trx['target_wa'] ?? ''),
+                    'http' => $httpStatus,
                     'extra' => [
                         'trx' => $localRef,
                         'source' => (string)($trx['arb_source'] ?? ''),
+                        'http_status' => $httpStatus,
+                        'not_found' => $notFound ? 1 : 0,
+                        'deactivated' => $deactivated,
                         'raw' => substr((string)($res['raw'] ?? ''), 0, 500),
                     ],
                 ]);
             }
-            return ['ok' => false, 'note' => 'pesanan gagal dikirim: ' . $errMsg];
+            return ['ok' => false, 'note' => 'pesanan gagal dikirim: ' . $errMsg, 'http' => $httpStatus, 'not_found' => $notFound, 'deactivated' => $deactivated];
         }
 
         $data = is_array($res['data'] ?? null) ? $res['data'] : [];
@@ -151,9 +173,10 @@ if (!function_exists('arb_handle_topup')) {
             return ['ok' => true, 'note' => 'topup sukses'];
         }
 
-        $meta = ['type' => 'topup', 'error' => $msg !== '' ? $msg : 'Transaksi tidak dapat diproses.'];
+        $publicMsg = arb_public_order_error($msg);
+        $meta = ['type' => 'topup', 'error' => $publicMsg];
         $metaLine = 'ARB_META:' . json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $accountData = $metaLine . "\n" . ($msg !== '' ? $msg : 'Transaksi tidak dapat diproses.');
+        $accountData = $metaLine . "\n" . $publicMsg;
         arb_trx_set_status($localRef, 'FAILED', $accountData, $supplierStatus !== '' ? $supplierStatus : 'Gagal');
         return ['ok' => true, 'note' => 'topup gagal'];
     }
