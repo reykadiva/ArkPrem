@@ -177,6 +177,169 @@ if (!function_exists('ark_wallet_compensate_provider_invoice')) {
     }
 }
 
+if (!function_exists('ark_wallet_provider_number')) {
+    function ark_wallet_provider_number($value): ?float {
+        if (is_int($value) || is_float($value)) {
+            $number = (float)$value;
+            return is_finite($number) ? $number : null;
+        }
+        if (is_string($value)) {
+            $text = trim($value);
+            if ($text !== '' && is_numeric($text)) {
+                $number = (float)$text;
+                return is_finite($number) ? $number : null;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('ark_wallet_provider_keys')) {
+    function ark_wallet_provider_keys(array $value): array {
+        $keys = [];
+        foreach (array_keys($value) as $key) {
+            $safe = preg_replace('/[^A-Za-z0-9_.-]/', '?', substr((string)$key, 0, 48));
+            if (is_string($safe) && $safe !== '') $keys[] = $safe;
+            if (count($keys) >= 48) break;
+        }
+        return $keys;
+    }
+}
+
+if (!function_exists('ark_wallet_provider_sources')) {
+    function ark_wallet_provider_sources(array $pg): array {
+        $sources = [];
+        if (is_array($pg['data'] ?? null)) $sources[] = $pg['data'];
+        $raw = json_decode((string)($pg['raw'] ?? ''), true);
+        if (is_array($raw)) {
+            if (is_array($raw['data'] ?? null)) $sources[] = $raw['data'];
+            $sources[] = $raw;
+        }
+        $expanded = [];
+        foreach ($sources as $source) {
+            $expanded[] = $source;
+            foreach (['payment', 'invoice', 'transaction', 'result', 'data'] as $wrap) {
+                if (is_array($source[$wrap] ?? null)) $expanded[] = $source[$wrap];
+            }
+        }
+        return $expanded;
+    }
+}
+
+if (!function_exists('ark_wallet_provider_find')) {
+    function ark_wallet_provider_find(array $sources, array $keys) {
+        foreach ($sources as $source) {
+            foreach ($keys as $key) {
+                if (array_key_exists($key, $source) && $source[$key] !== null && $source[$key] !== '') return $source[$key];
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('ark_wallet_provider_text')) {
+    function ark_wallet_provider_text($value, int $max = 120): ?string {
+        if (is_bool($value)) return $value ? 'true' : 'false';
+        if (!is_scalar($value)) return null;
+        $text = (string)$value;
+        if (trim($text) === '') return null;
+        $text = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $text) ?? '';
+        $text = preg_replace('/\s+/', ' ', $text) ?? '';
+        if (function_exists('ark_censor_text')) $text = (string)ark_censor_text($text);
+        $text = preg_replace('/\b(api[\s_-]*key|apikey|signature|sign|secret|token|password|bearer)\b["\']?\s*[:=]\s*["\']?[^\s,;"\']+/i', '$1:[REDACTED]', $text) ?? '';
+        $text = preg_replace('/000201[^\s]+/i', '[QR_REDACTED]', $text) ?? '';
+        return mb_substr($text, 0, max(1, $max));
+    }
+}
+
+if (!function_exists('ark_wallet_provider_has')) {
+    function ark_wallet_provider_has(array $sources, array $keys): bool {
+        foreach ($sources as $source) {
+            foreach ($keys as $key) {
+                if (!array_key_exists($key, $source)) continue;
+                $value = $source[$key];
+                if (is_array($value)) {
+                    if (count($value) > 0) return true;
+                } elseif (is_scalar($value) && trim((string)$value) !== '') {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+
+if (!function_exists('ark_wallet_provider_qr_fields')) {
+    function ark_wallet_provider_qr_fields(array $sources): array {
+        $qrRaw = ark_wallet_provider_find($sources, ['qr_string', 'qrString', 'qr_payload', 'qrPayload', 'qr_code', 'qrCode', 'qr']);
+        $urlRaw = ark_wallet_provider_find($sources, ['paymentUrl', 'payment_url', 'paymentURL', 'payUrl', 'pay_url', 'checkoutUrl', 'checkout_url', 'qr_url', 'qrUrl', 'qr_image', 'qrImage', 'url', 'link']);
+        if (is_array($qrRaw)) {
+            $nested = [$qrRaw];
+            foreach ($qrRaw as $part) if (is_array($part)) $nested[] = $part;
+            $qrRaw = ark_wallet_provider_find($nested, ['string', 'qr_string', 'qrString', 'payload', 'data', 'code', 'qr']);
+            if ($urlRaw === null || $urlRaw === '') $urlRaw = ark_wallet_provider_find($nested, ['url', 'link', 'paymentUrl', 'payment_url', 'checkoutUrl', 'checkout_url', 'qr_url', 'qrUrl', 'qr_image', 'qrImage']);
+        }
+        $qr = is_scalar($qrRaw) ? trim((string)$qrRaw) : '';
+        $url = is_scalar($urlRaw) ? trim((string)$urlRaw) : '';
+        if ($url !== '' && !preg_match('#^https://#i', $url)) $url = '';
+        if ($qr !== '' && preg_match('#^https://#i', $qr)) {
+            if ($url === '') $url = $qr;
+            $qr = '';
+        }
+        return [$qr, $url];
+    }
+}
+
+if (!function_exists('ark_wallet_provider_txid')) {
+    function ark_wallet_provider_txid(array $sources): string {
+        $primary = ark_wallet_provider_find($sources, ['transactionId', 'transaction_id', 'trxId', 'trx_id']);
+        if (is_scalar($primary) && trim((string)$primary) !== '') return trim((string)$primary);
+        $fallback = ark_wallet_provider_find($sources, ['reference_id', 'referenceId', 'ref', 'ref_id']);
+        if (!is_scalar($fallback)) return '';
+        $fallback = trim((string)$fallback);
+        if ($fallback === '' || preg_match('/^DEP-/i', $fallback)) return '';
+        return $fallback;
+    }
+}
+
+if (!function_exists('ark_wallet_log_provider_failure')) {
+    function ark_wallet_log_provider_failure(string $operation, array $pg, string $reason, array $context = []): void {
+        $sources = ark_wallet_provider_sources($pg);
+        $data = is_array($pg['data'] ?? null) ? $pg['data'] : [];
+        $raw = json_decode((string)($pg['raw'] ?? ''), true);
+        $safeContext = [];
+        foreach ($context as $key => $value) {
+            if (is_int($value) || is_float($value) || is_bool($value) || $value === null) $safeContext[$key] = $value;
+            elseif (is_string($value)) $safeContext[$key] = ark_wallet_provider_text($value, 96);
+        }
+        $messageValue = ark_wallet_provider_find($sources, ['message', 'msg']);
+        $errorValue = ark_wallet_provider_find($sources, ['error', 'errorMessage', 'error_message']);
+        if ($errorValue === null && isset($pg['error']) && is_scalar($pg['error'])) $errorValue = $pg['error'];
+        $payload = [
+            'op' => $operation,
+            'reason' => $reason,
+            'http' => (int)($pg['http'] ?? 0),
+            'ok' => array_key_exists('ok', $pg) ? (bool)$pg['ok'] : null,
+            'top_keys' => is_array($raw) ? ark_wallet_provider_keys($raw) : [],
+            'data_keys' => ark_wallet_provider_keys($data),
+            'amount' => ark_wallet_provider_number(ark_wallet_provider_find($sources, ['totalAmount', 'total_amount', 'payAmount', 'pay_amount', 'amount'])),
+            'baseAmount' => ark_wallet_provider_number(ark_wallet_provider_find($sources, ['baseAmount', 'base_amount', 'base'])),
+            'fee' => ark_wallet_provider_number(ark_wallet_provider_find($sources, ['fee', 'pgFee', 'providerFee', 'provider_fee', 'pg_fee', 'gatewayFee', 'gateway_fee'])),
+            'status' => ark_wallet_provider_text(ark_wallet_provider_find($sources, ['status', 'paymentStatus', 'payment_status']), 60),
+            'code' => ark_wallet_provider_text(ark_wallet_provider_find($sources, ['code', 'statusCode', 'status_code']), 60),
+            'ok_field' => ark_wallet_provider_text(ark_wallet_provider_find($sources, ['ok', 'success']), 30),
+            'has_ref' => ark_wallet_provider_has($sources, ['transactionId', 'transaction_id', 'reference_id', 'referenceId', 'ref', 'ref_id']),
+            'has_qr' => ark_wallet_provider_has($sources, ['qr_string', 'qrString', 'qr_payload', 'qrPayload', 'qr_code', 'qrCode', 'qr']),
+            'has_url' => ark_wallet_provider_has($sources, ['paymentUrl', 'payment_url', 'paymentURL', 'payUrl', 'pay_url', 'checkoutUrl', 'checkout_url', 'qr_url', 'qrUrl', 'qr_image', 'qrImage', 'url', 'link']),
+            'has_expires_at' => ark_wallet_provider_has($sources, ['expiredAt', 'expired_at', 'expiresAt', 'expires_at', 'expiry', 'expire_at']),
+            'message' => ark_wallet_provider_text($messageValue, 160),
+            'error' => ark_wallet_provider_text($errorValue, 160),
+            'context' => $safeContext,
+        ];
+        error_log('ark_wallet provider diagnostic ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+}
+
 if (!function_exists('ark_wallet_bind_execute')) {
     /** Prepared execution using OOP MySQLi; the type signature is always argument one. */
     function ark_wallet_bind_execute(mysqli $conn, string $sql, string $types = '', array $params = []): array {
@@ -316,40 +479,91 @@ if (!function_exists('ark_wallet_create_deposit')) {
         if (!is_string($callbackUrl) || $callbackUrl === '') return ['ok'=>false,'status'=>'callback_url_unavailable','message'=>'URL callback HTTPS tidak dapat divalidasi. Hubungi admin.'];
         if (!function_exists('shopee_request')) require_once __DIR__ . '/shopee.php';
         $pg = shopee_request('/api/v1/payment/shopee/create', ['amount'=>(int)$calc['total_pay'],'description'=>'Deposit reseller ' . $invoiceCode,'callbackUrl'=>$callbackUrl]);
-        if (empty($pg['ok'])) return ['ok'=>false,'status'=>'provider_error','message'=>(string)($pg['error'] ?? 'PG menolak pembuatan QRIS.')];
+        if (empty($pg['ok'])) {
+            ark_wallet_log_provider_failure('create',$pg,'provider_http_error',['invoice_code'=>$invoiceCode,'requested_base'=>(int)$calc['total_pay']]);
+            return ['ok'=>false,'status'=>'provider_error','message'=>(string)($pg['error'] ?? 'PG menolak pembuatan QRIS.')];
+        }
         $data = is_array($pg['data'] ?? null) ? $pg['data'] : [];
-        $transactionId = trim((string)($data['transactionId'] ?? ''));
-        $reportedAmount = isset($data['amount']) && is_numeric($data['amount']) ? (float)$data['amount'] : (float)$calc['total_pay'];
-        $status = function_exists('shopee_status_norm') ? shopee_status_norm($data['status'] ?? 'pending') : 'pending';
-        $qr = (string)($data['qr_string'] ?? '');
-        $paymentUrl = (string)($data['paymentUrl'] ?? ($data['payment_url'] ?? ($data['url'] ?? '')));
-        if ($paymentUrl !== '' && !preg_match('#^https://#i', $paymentUrl)) $paymentUrl = '';
-        $reportedBaseRaw=$data['baseAmount'] ?? ($data['base_amount'] ?? null);
-        $reportedBase=is_numeric($reportedBaseRaw)?(float)$reportedBaseRaw:(float)$calc['total_pay'];
-        $providerFeeRaw=$data['fee'] ?? 0;
-        $providerFee=is_numeric($providerFeeRaw)?max(0,(float)$providerFeeRaw):0.0;
-        $baseMatchesRequest=abs($reportedBase-(float)$calc['total_pay'])<=0.001;
-        $amountContractValid=$baseMatchesRequest && $reportedAmount>0 && $reportedAmount >= (float)$calc['total_pay'] && abs($reportedAmount-((float)$calc['total_pay']+$providerFee))<=0.001;
+        $sources = ark_wallet_provider_sources($pg);
+        $requestedBase = (int)$calc['total_pay'];
+        $transactionId = ark_wallet_provider_txid($sources);
+        $reportedBaseRaw = ark_wallet_provider_find($sources, ['baseAmount','base_amount','base']);
+        $reportedBase = $reportedBaseRaw === null ? (float)$requestedBase : ark_wallet_provider_number($reportedBaseRaw);
+        $providerFeeRaw = ark_wallet_provider_find($sources, ['fee','pgFee','providerFee','provider_fee','pg_fee','gatewayFee','gateway_fee']);
+        $providerFee = $providerFeeRaw === null ? 0.0 : ark_wallet_provider_number($providerFeeRaw);
+        $reportedAmountRaw = ark_wallet_provider_find($sources, ['totalAmount','total_amount','payAmount','pay_amount','amount']);
+        $reportedAmount = ark_wallet_provider_number($reportedAmountRaw);
+        $amountDerived = false;
+        if ($reportedAmount === null && $reportedAmountRaw === null && $reportedBase !== null && $providerFee !== null) {
+            $reportedAmount = round($reportedBase + $providerFee, 2);
+            $amountDerived = true;
+        }
+        $statusRaw = ark_wallet_provider_find($sources, ['status','paymentStatus','payment_status']);
+        $statusInput = is_scalar($statusRaw) ? $statusRaw : 'pending';
+        $status = function_exists('shopee_status_norm') ? shopee_status_norm($statusInput) : strtolower(trim((string)$statusInput));
+        [$qr, $paymentUrl] = ark_wallet_provider_qr_fields($sources);
+        $baseOk = $reportedBase !== null && abs($reportedBase - (float)$requestedBase) <= 0.01;
+        $amountOk = $reportedAmount !== null && $reportedAmount > 0 && $reportedAmount + 0.001 >= (float)$requestedBase;
+        $feeOk = $providerFee !== null && $providerFee >= 0;
+        $statusOk = in_array($status, ['pending','paid'], true);
         if ($transactionId === '') {
+            ark_wallet_log_provider_failure('create',$pg,'missing_transaction_id',['invoice_code'=>$invoiceCode,'requested_base'=>$requestedBase,'reported_base'=>$reportedBase,'reported_amount'=>$reportedAmount,'reported_fee'=>$providerFee,'normalized_status'=>$status]);
             error_log('ShopeePay create returned no transactionId for '.$invoiceCode.'; remote payment cannot be canceled automatically.');
             return ['ok'=>false,'status'=>'provider_invalid_response','message'=>'PG tidak mengirim ID transaksi. Hubungi admin sebelum mencoba kembali.'];
         }
-        if (!$amountContractValid || !in_array($status,['pending','paid'],true) || ($qr === '' && $paymentUrl === '')) {
-            ark_wallet_compensate_provider_invoice($transactionId,$invoiceCode,'provider response amount/status/QR mismatch');
+        if (!$baseOk || !$amountOk || !$feeOk || !$statusOk) {
+            $reasons = [];
+            if (!$baseOk) $reasons[] = 'base_mismatch_or_invalid';
+            if (!$amountOk) $reasons[] = 'amount_missing_or_invalid';
+            if (!$feeOk) $reasons[] = 'fee_invalid';
+            if (!$statusOk) $reasons[] = 'status_not_payable';
+            ark_wallet_log_provider_failure('create',$pg,implode(',',$reasons),['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId,'requested_base'=>$requestedBase,'reported_base'=>$reportedBase,'reported_amount'=>$reportedAmount,'reported_fee'=>$providerFee,'normalized_status'=>$status]);
+            ark_wallet_compensate_provider_invoice($transactionId,$invoiceCode,'provider response validation failed: '.implode(',',$reasons));
             return ['ok'=>false,'status'=>'provider_invalid_response','message'=>'Respons QRIS PG tidak lengkap atau nominal tidak cocok.'];
         }
-        $rawExpiry = trim((string)($data['expiredAt'] ?? ''));
-        $expiryTs = $rawExpiry !== '' ? strtotime($rawExpiry) : time() + 900;
-        if ($expiryTs === false || $expiryTs <= time()) {
+        if ($amountDerived) {
+            ark_wallet_log_provider_failure('create',$pg,'amount_derived_from_base_and_fee',['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId,'requested_base'=>$requestedBase,'derived_amount'=>$reportedAmount,'reported_fee'=>$providerFee]);
+        }
+        if ($qr === '' && $paymentUrl === '') {
+            ark_wallet_log_provider_failure('create',$pg,'qr_missing_status_refresh',['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId,'normalized_status'=>$status]);
+            $statusPg = shopee_request('/api/v1/payment/shopee/status', ['transactionId'=>$transactionId]);
+            if (!empty($statusPg['ok'])) {
+                [$qrRefresh, $urlRefresh] = ark_wallet_provider_qr_fields(ark_wallet_provider_sources($statusPg));
+                if ($qrRefresh !== '' || $urlRefresh !== '') {
+                    $qr = $qrRefresh;
+                    $paymentUrl = $urlRefresh;
+                } else {
+                    ark_wallet_log_provider_failure('status',$statusPg,'qr_still_missing',['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId]);
+                }
+            } else {
+                ark_wallet_log_provider_failure('status',$statusPg,'qr_refresh_http_error',['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId]);
+            }
+        }
+        $rawExpiry = trim((string)(ark_wallet_provider_find($sources, ['expiredAt','expired_at','expiresAt','expires_at','expiry','expire_at']) ?? ''));
+        if ($rawExpiry === '') {
+            $expiryTs = time() + 900;
+        } else {
+            $expiryTs = strtotime($rawExpiry);
+            if ($expiryTs === false) {
+                ark_wallet_log_provider_failure('create',$pg,'expiry_parse_failed',['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId,'expires_at'=>$rawExpiry]);
+                $expiryTs = time() + 900;
+            } elseif ($expiryTs <= time()) {
+                ark_wallet_log_provider_failure('create',$pg,'expiry_not_future',['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId,'expires_at'=>$rawExpiry]);
+                ark_wallet_compensate_provider_invoice($transactionId,$invoiceCode,'provider expiry already past');
+                return ['ok'=>false,'status'=>'provider_invalid_expiry','message'=>'Masa berlaku QRIS dari PG tidak valid.'];
+            }
+        }
+        if ($expiryTs <= time()) {
             ark_wallet_compensate_provider_invoice($transactionId,$invoiceCode,'provider expiry invalid');
             return ['ok'=>false,'status'=>'provider_invalid_expiry','message'=>'Masa berlaku QRIS dari PG tidak valid.'];
         }
         $expiry = date('Y-m-d H:i:s', $expiryTs);
-        $providerFeeAmount=(float)$providerFee;
-        $combinedFee=round((float)$calc['fee']+$providerFeeAmount,2);
         $actualTotal=round((float)$reportedAmount,2);
+        $combinedFee=round(max(0.0, $actualTotal - (float)$calc['amount']), 2);
+        $addedProviderFee=round(max(0.0, $actualTotal - (float)$requestedBase), 2);
         $insert = ark_wallet_bind_execute($conn, 'INSERT INTO reseller_deposits (reseller_id,invoice_code,amount,fee,total_pay,provider,provider_ref,qr_payload,payment_url,status,expires_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', 'isdddssssssss', [$resellerId,$invoiceCode,$calc['amount'],$combinedFee,$actualTotal,ARK_WALLET_PROVIDER,$transactionId,$qr,$paymentUrl,'pending',$expiry,date('Y-m-d H:i:s'),date('Y-m-d H:i:s')]);
         if (!$insert['ok']) {
+            ark_wallet_log_provider_failure('create',$pg,'local_persist_failed',['invoice_code'=>$invoiceCode,'transaction_id'=>$transactionId,'db_error'=>$insert['error']]);
             error_log('ark_wallet_create_deposit insert failed: ' . $insert['error']);
             ark_wallet_compensate_provider_invoice($transactionId,$invoiceCode,'local persistence failed');
             return ['ok'=>false,'status'=>'database_error','message'=>'Invoice QRIS tidak dapat disimpan. Coba lagi.'];
@@ -358,7 +572,7 @@ if (!function_exists('ark_wallet_create_deposit')) {
             $settlement=ark_wallet_settle_deposit_paid($conn,$invoiceCode,$actualTotal,$transactionId,'create_response');
             if (empty($settlement['ok'])) return ['ok'=>false,'status'=>$settlement['status']??'failed','message'=>$settlement['message']??'Pembayaran terdeteksi tetapi saldo belum terverifikasi.','invoice_code'=>$invoiceCode];
         }
-        return ['ok'=>true,'status'=>$status,'message'=>'Invoice deposit berhasil dibuat.','invoice_code'=>$invoiceCode,'provider_ref'=>$transactionId,'amount'=>$calc['amount'],'fee'=>$combinedFee,'service_fee'=>$calc['fee'],'provider_fee'=>$providerFeeAmount,'total_pay'=>$actualTotal,'qr_payload'=>$qr,'payment_url'=>$paymentUrl,'expires_at'=>$expiry,'callback_url'=>$callbackUrl];
+        return ['ok'=>true,'status'=>$status,'message'=>'Invoice deposit berhasil dibuat.','invoice_code'=>$invoiceCode,'provider_ref'=>$transactionId,'amount'=>$calc['amount'],'fee'=>$combinedFee,'service_fee'=>$calc['fee'],'provider_fee'=>$addedProviderFee,'total_pay'=>$actualTotal,'qr_payload'=>$qr,'payment_url'=>$paymentUrl,'expires_at'=>$expiry,'callback_url'=>$callbackUrl];
     }
 }
 
@@ -371,17 +585,44 @@ if (!function_exists('ark_wallet_check_deposit_status')) {
         if ((string)$deposit['status'] !== 'pending') return ['ok'=>true,'status'=>(string)$deposit['status'],'message'=>'Invoice tidak lagi pending.','deposit'=>$deposit];
         if (!function_exists('shopee_request')) require_once __DIR__ . '/shopee.php';
         $pg = shopee_request('/api/v1/payment/shopee/status', ['transactionId'=>(string)$deposit['provider_ref']]);
-        if (empty($pg['ok'])) return ['ok'=>false,'status'=>'provider_error','message'=>'Status QRIS belum dapat diperiksa. Coba lagi.'];
-        $data = is_array($pg['data'] ?? null) ? $pg['data'] : [];
-        $providerStatus = function_exists('shopee_status_norm') ? shopee_status_norm($data['status'] ?? 'pending') : 'pending';
+        if (empty($pg['ok'])) {
+            ark_wallet_log_provider_failure('status',$pg,'provider_http_error',['invoice_code'=>$invoiceCode,'transaction_id'=>(string)$deposit['provider_ref']]);
+            return ['ok'=>false,'status'=>'provider_error','message'=>'Status QRIS belum dapat diperiksa. Coba lagi.'];
+        }
+        $sources = ark_wallet_provider_sources($pg);
+        $statusRaw = ark_wallet_provider_find($sources, ['status','paymentStatus','payment_status']);
+        if ($statusRaw === null || !is_scalar($statusRaw) || trim((string)$statusRaw) === '') {
+            ark_wallet_log_provider_failure('status',$pg,'status_missing',['invoice_code'=>$invoiceCode,'transaction_id'=>(string)$deposit['provider_ref']]);
+            return ['ok'=>false,'status'=>'provider_invalid_response','message'=>'Status QRIS PG tidak dapat diverifikasi. Coba lagi.'];
+        }
+        $providerStatus = function_exists('shopee_status_norm') ? shopee_status_norm($statusRaw) : strtolower(trim((string)$statusRaw));
+        if (in_array($providerStatus, ['pending','paid'], true)) {
+            $currentQr = trim((string)($deposit['qr_payload'] ?? ''));
+            $currentUrl = trim((string)($deposit['payment_url'] ?? ''));
+            if ($currentQr === '' || $currentUrl === '') {
+                [$refreshQr, $refreshUrl] = ark_wallet_provider_qr_fields($sources);
+                $nextQr = $currentQr !== '' ? $currentQr : $refreshQr;
+                $nextUrl = $currentUrl !== '' ? $currentUrl : $refreshUrl;
+                if ($nextQr !== $currentQr || $nextUrl !== $currentUrl) {
+                    ark_wallet_bind_execute($conn, 'UPDATE reseller_deposits SET qr_payload=?,payment_url=?,updated_at=NOW() WHERE id=? AND status=\'pending\'', 'ssi', [$nextQr,$nextUrl,(int)$deposit['id']]);
+                    $deposit['qr_payload'] = $nextQr;
+                    $deposit['payment_url'] = $nextUrl;
+                }
+            }
+        }
         if ($providerStatus === 'paid') {
-            $reported = $data['amount'] ?? ($data['totalAmount'] ?? null);
-            if (!is_numeric($reported)) return ['ok'=>false,'status'=>'amount_unverified','message'=>'Nominal pembayaran belum dapat diverifikasi dari PG.'];
-            if (isset($deposit['total_pay']) && abs((float)$deposit['total_pay'] - (float)$reported) > 0.001) {
-                ark_log_webhook('shopee', $invoiceCode, (float)$reported, 'amount_mismatch', ['signature_valid'=>true,'http_code'=>200,'reason'=>'Nominal status PG tidak cocok dengan total invoice deposit.','payload'=>['status'=>$data['status']??'','amount'=>(float)$reported]]);
+            $reportedRaw = ark_wallet_provider_find($sources, ['totalAmount','total_amount','payAmount','pay_amount','amount']);
+            $reported = ark_wallet_provider_number($reportedRaw);
+            if ($reported === null || $reported <= 0) {
+                ark_wallet_log_provider_failure('status',$pg,'paid_amount_missing_or_invalid',['invoice_code'=>$invoiceCode,'transaction_id'=>(string)$deposit['provider_ref'],'stored_total_pay'=>(float)$deposit['total_pay']]);
+                return ['ok'=>false,'status'=>'amount_unverified','message'=>'Nominal pembayaran belum dapat diverifikasi dari PG.'];
+            }
+            if (isset($deposit['total_pay']) && abs((float)$deposit['total_pay'] - $reported) > 0.001) {
+                ark_wallet_log_provider_failure('status',$pg,'amount_mismatch',['invoice_code'=>$invoiceCode,'transaction_id'=>(string)$deposit['provider_ref'],'stored_total_pay'=>(float)$deposit['total_pay'],'reported_amount'=>$reported]);
+                ark_log_webhook('shopee', $invoiceCode, $reported, 'amount_mismatch', ['signature_valid'=>true,'http_code'=>200,'reason'=>'Nominal status PG tidak cocok dengan total invoice deposit.','payload'=>['status'=>(string)$statusRaw,'amount'=>$reported]]);
                 return ['ok'=>false,'status'=>'amount_mismatch','message'=>'Nominal pembayaran tidak cocok.','deposit'=>$deposit];
             }
-            $settle = ark_wallet_settle_deposit_paid($conn, $invoiceCode, (float)$reported, (string)$deposit['provider_ref'], 'status_poll');
+            $settle = ark_wallet_settle_deposit_paid($conn, $invoiceCode, $reported, (string)$deposit['provider_ref'], 'status_poll');
             $fresh = ark_wallet_query_one($conn, 'SELECT * FROM reseller_deposits WHERE invoice_code=? AND reseller_id=? LIMIT 1', 'si', [$invoiceCode,$resellerId]);
             $settle['deposit'] = $fresh;
             return $settle;

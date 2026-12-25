@@ -134,6 +134,15 @@ $formatWib = static function ($value): string {
 $money = static function ($value): string { return 'Rp ' . number_format((float)$value, 0, ',', '.'); };
 $expiry = $activeDeposit['expires_at'] ?? null;
 $expiryMs = $expiry ? ((int)strtotime((string)$expiry) * 1000) : 0;
+$activeServiceFee = 0.0;
+$activeProviderFee = 0.0;
+if ($activeDeposit) {
+    $activeFeeCalc = ark_wallet_calc_deposit_fee((int)$activeDeposit['amount']);
+    if (!empty($activeFeeCalc['ok'])) {
+        $activeServiceFee = (float)$activeFeeCalc['fee'];
+        $activeProviderFee = max(0.0, (float)$activeDeposit['fee'] - $activeServiceFee);
+    }
+}
 $webName = ark_setting('web_name', 'ArkPrem');
 ?>
 <!DOCTYPE html>
@@ -219,9 +228,10 @@ $webName = ark_setting('web_name', 'ArkPrem');
             <?php elseif ($activeDeposit && (string)($activeDeposit['status'] ?? '') === 'pending'): ?>
             <p class="wallet-note" style="margin-top:8px">Invoice <strong><?= htmlspecialchars((string)$activeDeposit['invoice_code'], ENT_QUOTES, 'UTF-8') ?></strong> · status menunggu pembayaran</p>
             <div class="wallet-line"><span>Nominal deposit</span><strong><?= htmlspecialchars($money($activeDeposit['amount']), ENT_QUOTES, 'UTF-8') ?></strong></div>
-            <div class="wallet-line"><span>Biaya Layanan QRIS</span><strong><?= htmlspecialchars($money($activeDeposit['fee']), ENT_QUOTES, 'UTF-8') ?></strong></div>
-            <div class="wallet-line"><span>Total bayar</span><strong><?= htmlspecialchars($money($activeDeposit['total_pay']), ENT_QUOTES, 'UTF-8') ?></strong></div>
-            <?php if (!empty($activeDeposit['qr_payload'])): ?><div class="wallet-qr"><div id="walletQr" aria-label="Kode QRIS deposit"></div></div><?php elseif (!empty($activeDeposit['payment_url'])): ?><p class="wallet-note" style="text-align:center;margin:14px 0"><a class="btn btn-primary" href="<?= htmlspecialchars((string)$activeDeposit['payment_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Buka Pembayaran QRIS</a></p><?php endif; ?>
+            <div class="wallet-line"><span>Biaya layanan ArkPrem</span><strong><?= htmlspecialchars($money($activeServiceFee), ENT_QUOTES, 'UTF-8') ?></strong></div>
+            <div class="wallet-line"><span>Fee QRIS dari PG</span><strong><?= htmlspecialchars($money($activeProviderFee), ENT_QUOTES, 'UTF-8') ?></strong></div>
+            <div class="wallet-line"><span>Total bayar akhir (dari PG)</span><strong><?= htmlspecialchars($money($activeDeposit['total_pay']), ENT_QUOTES, 'UTF-8') ?></strong></div>
+            <?php if (!empty($activeDeposit['qr_payload'])): ?><div class="wallet-qr"><div id="walletQr" aria-label="Kode QRIS deposit"></div></div><?php elseif (!empty($activeDeposit['payment_url'])): ?><p class="wallet-note" style="text-align:center;margin:14px 0"><a class="btn btn-primary" href="<?= htmlspecialchars((string)$activeDeposit['payment_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Buka Pembayaran QRIS</a></p><?php else: ?><div class="wallet-message info" role="status">Kode QR belum tersedia dari PG. Klik Cek Status untuk memeriksa ulang invoice.</div><?php endif; ?>
             <p class="wallet-note" style="text-align:center">Batas bayar: <?= htmlspecialchars($formatWib($expiry), ENT_QUOTES, 'UTF-8') ?> · <span id="walletCountdown" data-expiry="<?= (int)$expiryMs ?>">Memeriksa masa berlaku…</span></p>
             <form method="post" style="margin-top:12px;display:grid;gap:8px"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="invoice_code" value="<?= htmlspecialchars((string)$activeDeposit['invoice_code'], ENT_QUOTES, 'UTF-8') ?>"><button class="btn btn-primary" type="submit" id="walletCheckButton" name="check_deposit" value="1">Cek Status</button><p class="field-help" id="walletCheckNote" role="status" aria-live="polite" style="margin:0"></p></form>
             <?php else: ?>
@@ -234,10 +244,12 @@ $webName = ark_setting('web_name', 'ArkPrem');
                 </div>
                 <div class="wallet-calc" aria-live="polite">
                     <div class="wallet-line"><span>Nominal Deposit</span><strong id="walletPreviewAmount">Rp 0</strong></div>
-                    <div class="wallet-line"><span>Biaya Layanan QRIS</span><strong id="walletPreviewFee">Rp 0</strong></div>
-                    <div class="wallet-line"><span>Total Bayar QRIS</span><strong id="walletPreviewTotal">Rp 0</strong></div>
+                    <div class="wallet-line"><span>Estimasi biaya layanan ArkPrem</span><strong id="walletPreviewFee">Rp 0</strong></div>
+                    <div class="wallet-line"><span>Estimasi total sebelum fee PG</span><strong id="walletPreviewTotal">Rp 0</strong></div>
+                    <div class="wallet-line"><span>Total bayar akhir</span><strong>Dikonfirmasi setelah invoice dibuat</strong></div>
                     <div class="wallet-line"><span>Tier biaya</span><strong id="walletPreviewTier">Pilih nominal</strong></div>
                 </div>
+                <p class="wallet-note" style="margin-top:8px">Estimasi di atas belum termasuk fee QRIS tambahan dari PG. Total bayar akhir dapat lebih tinggi dan mengikuti nominal invoice dari ShopeePay.</p>
                 <button class="btn btn-primary btn-block" style="margin-top:12px" type="submit" name="create_deposit" value="1" <?= (!$depositReady || $activeDeposit) ? 'disabled' : '' ?>>Buat Invoice QRIS</button>
             </form>
             <?php endif; ?>
