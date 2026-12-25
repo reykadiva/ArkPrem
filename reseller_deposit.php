@@ -80,8 +80,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 if ($depositReady && isset($_GET['invoice']) && preg_match('/^DEP-[0-9]{12}-[A-F0-9]{6}$/', (string)$_GET['invoice'])) {
     $activeDeposit = ark_wallet_query_one($conn, 'SELECT * FROM reseller_deposits WHERE reseller_id=? AND invoice_code=? LIMIT 1', 'is', [$resellerId,(string)$_GET['invoice']]);
-    if (!empty($_GET['created'])) { $message='Invoice QRIS dibuat. Bayar sebelum masa berlaku berakhir.'; $messageTone='success'; }
-    elseif (isset($_GET['checked'])) { $checkStatus=(string)$_GET['checked']; $message='Status deposit: ' . $checkStatus; $messageTone=in_array($checkStatus,['credited','paid','duplicate'],true)?'success':'info'; }
+    $activeStatus = (string)($activeDeposit['status'] ?? '');
+    if (!empty($_GET['created'])) {
+        if ($activeDeposit && $activeStatus === 'pending') {
+            $message='Invoice QRIS dibuat. Bayar sebelum masa berlaku berakhir.';
+            $messageTone='success';
+        }
+    } elseif (isset($_GET['checked'])) { $checkStatus=(string)$_GET['checked']; $message='Status deposit: ' . $checkStatus; $messageTone=in_array($checkStatus,['credited','paid','duplicate'],true)?'success':'info'; }
 } elseif ($depositReady && $activeDeposit === null) {
     $recent = ark_wallet_query_one($conn, "SELECT * FROM reseller_deposits WHERE reseller_id=? AND status='pending' ORDER BY id DESC LIMIT 1", 'i', [$resellerId]);
     if ($recent) $activeDeposit = $recent;
@@ -134,15 +139,11 @@ $formatWib = static function ($value): string {
 $money = static function ($value): string { return 'Rp ' . number_format((float)$value, 0, ',', '.'); };
 $expiry = $activeDeposit['expires_at'] ?? null;
 $expiryMs = $expiry ? ((int)strtotime((string)$expiry) * 1000) : 0;
-$activeServiceFee = 0.0;
-$activeProviderFee = 0.0;
-if ($activeDeposit) {
-    $activeFeeCalc = ark_wallet_calc_deposit_fee((int)$activeDeposit['amount']);
-    if (!empty($activeFeeCalc['ok'])) {
-        $activeServiceFee = (float)$activeFeeCalc['fee'];
-        $activeProviderFee = max(0.0, (float)$activeDeposit['fee'] - $activeServiceFee);
-    }
-}
+$serviceFeeFor = static function ($amount): float {
+    $feeCalc = ark_wallet_calc_deposit_fee((int)$amount);
+    return !empty($feeCalc['ok']) ? (float)$feeCalc['fee'] : 0.0;
+};
+$activeServiceFee = $activeDeposit ? $serviceFeeFor($activeDeposit['amount']) : 0.0;
 $webName = ark_setting('web_name', 'ArkPrem');
 ?>
 <!DOCTYPE html>
@@ -228,10 +229,9 @@ $webName = ark_setting('web_name', 'ArkPrem');
             <?php elseif ($activeDeposit && (string)($activeDeposit['status'] ?? '') === 'pending'): ?>
             <p class="wallet-note" style="margin-top:8px">Invoice <strong><?= htmlspecialchars((string)$activeDeposit['invoice_code'], ENT_QUOTES, 'UTF-8') ?></strong> · status menunggu pembayaran</p>
             <div class="wallet-line"><span>Nominal deposit</span><strong><?= htmlspecialchars($money($activeDeposit['amount']), ENT_QUOTES, 'UTF-8') ?></strong></div>
-            <div class="wallet-line"><span>Biaya layanan ArkPrem</span><strong><?= htmlspecialchars($money($activeServiceFee), ENT_QUOTES, 'UTF-8') ?></strong></div>
-            <div class="wallet-line"><span>Fee QRIS dari PG</span><strong><?= htmlspecialchars($money($activeProviderFee), ENT_QUOTES, 'UTF-8') ?></strong></div>
-            <div class="wallet-line"><span>Total bayar akhir (dari PG)</span><strong><?= htmlspecialchars($money($activeDeposit['total_pay']), ENT_QUOTES, 'UTF-8') ?></strong></div>
-            <?php if (!empty($activeDeposit['qr_payload'])): ?><div class="wallet-qr"><div id="walletQr" aria-label="Kode QRIS deposit"></div></div><?php elseif (!empty($activeDeposit['payment_url'])): ?><p class="wallet-note" style="text-align:center;margin:14px 0"><a class="btn btn-primary" href="<?= htmlspecialchars((string)$activeDeposit['payment_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Buka Pembayaran QRIS</a></p><?php else: ?><div class="wallet-message info" role="status">Kode QR belum tersedia dari PG. Klik Cek Status untuk memeriksa ulang invoice.</div><?php endif; ?>
+            <div class="wallet-line"><span>Biaya layanan</span><strong><?= htmlspecialchars($money($activeServiceFee), ENT_QUOTES, 'UTF-8') ?></strong></div>
+            <div class="wallet-line"><span>Total bayar</span><strong><?= htmlspecialchars($money($activeDeposit['total_pay']), ENT_QUOTES, 'UTF-8') ?></strong></div>
+            <?php if (!empty($activeDeposit['qr_payload'])): ?><div class="wallet-qr"><div id="walletQr" aria-label="Kode QRIS deposit"></div></div><?php elseif (!empty($activeDeposit['payment_url'])): ?><p class="wallet-note" style="text-align:center;margin:14px 0"><a class="btn btn-primary" href="<?= htmlspecialchars((string)$activeDeposit['payment_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Buka Pembayaran QRIS</a></p><?php else: ?><div class="wallet-message info" role="status">Kode QR belum tersedia. Klik Cek Status untuk memeriksa ulang invoice.</div><?php endif; ?>
             <p class="wallet-note" style="text-align:center">Batas bayar: <?= htmlspecialchars($formatWib($expiry), ENT_QUOTES, 'UTF-8') ?> · <span id="walletCountdown" data-expiry="<?= (int)$expiryMs ?>">Memeriksa masa berlaku…</span></p>
             <form method="post" style="margin-top:12px;display:grid;gap:8px"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="invoice_code" value="<?= htmlspecialchars((string)$activeDeposit['invoice_code'], ENT_QUOTES, 'UTF-8') ?>"><button class="btn btn-primary" type="submit" id="walletCheckButton" name="check_deposit" value="1">Cek Status</button><p class="field-help" id="walletCheckNote" role="status" aria-live="polite" style="margin:0"></p></form>
             <?php else: ?>
@@ -243,13 +243,11 @@ $webName = ark_setting('web_name', 'ArkPrem');
                     <?php foreach ([20000,50000,100000,200000] as $quick): ?><button type="button" class="wallet-quick-btn" data-amount="<?= (int)$quick ?>" <?= (!$depositReady || $activeDeposit) ? 'disabled' : '' ?>><?= htmlspecialchars($money($quick), ENT_QUOTES, 'UTF-8') ?></button><?php endforeach; ?>
                 </div>
                 <div class="wallet-calc" aria-live="polite">
-                    <div class="wallet-line"><span>Nominal Deposit</span><strong id="walletPreviewAmount">Rp 0</strong></div>
-                    <div class="wallet-line"><span>Estimasi biaya layanan ArkPrem</span><strong id="walletPreviewFee">Rp 0</strong></div>
-                    <div class="wallet-line"><span>Estimasi total sebelum fee PG</span><strong id="walletPreviewTotal">Rp 0</strong></div>
-                    <div class="wallet-line"><span>Total bayar akhir</span><strong>Dikonfirmasi setelah invoice dibuat</strong></div>
+                    <div class="wallet-line"><span>Nominal deposit</span><strong id="walletPreviewAmount">Rp 0</strong></div>
+                    <div class="wallet-line"><span>Biaya layanan</span><strong id="walletPreviewFee">Rp 0</strong></div>
+                    <div class="wallet-line"><span>Total bayar</span><strong id="walletPreviewTotal">Rp 0</strong></div>
                     <div class="wallet-line"><span>Tier biaya</span><strong id="walletPreviewTier">Pilih nominal</strong></div>
                 </div>
-                <p class="wallet-note" style="margin-top:8px">Estimasi di atas belum termasuk fee QRIS tambahan dari PG. Total bayar akhir dapat lebih tinggi dan mengikuti nominal invoice dari ShopeePay.</p>
                 <button class="btn btn-primary btn-block" style="margin-top:12px" type="submit" name="create_deposit" value="1" <?= (!$depositReady || $activeDeposit) ? 'disabled' : '' ?>>Buat Invoice QRIS</button>
             </form>
             <?php endif; ?>
@@ -264,7 +262,7 @@ $webName = ark_setting('web_name', 'ArkPrem');
         <div class="row-between" style="margin-bottom:12px"><h2>Riwayat Deposit</h2><span class="wallet-note"><?= (int)$depositTotal ?> catatan</span></div>
         <div class="wallet-table-wrap"><table class="wallet-table"><thead><tr><th>Waktu</th><th>Invoice</th><th>Nominal Deposit</th><th>Biaya</th><th>Total Bayar</th><th class="center">Status</th><th class="center">Aksi</th></tr></thead><tbody>
         <?php foreach ($deposits as $item): ?>
-            <tr><td><?= htmlspecialchars($formatWib($item['created_at']), ENT_QUOTES, 'UTF-8') ?></td><td class="mono"><?= htmlspecialchars((string)$item['invoice_code'], ENT_QUOTES, 'UTF-8') ?></td><td class="numeric"><?= htmlspecialchars($money($item['amount']), ENT_QUOTES, 'UTF-8') ?></td><td class="numeric"><?= htmlspecialchars($money($item['fee']), ENT_QUOTES, 'UTF-8') ?></td><td class="numeric"><?= htmlspecialchars($money($item['total_pay']), ENT_QUOTES, 'UTF-8') ?></td><td class="center"><span class="wallet-status <?= htmlspecialchars((string)$item['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statusLabels[$item['status']] ?? (string)$item['status'], ENT_QUOTES, 'UTF-8') ?></span></td><td class="center"><?php if ($item['status'] === 'pending'): ?><form method="post"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="invoice_code" value="<?= htmlspecialchars((string)$item['invoice_code'], ENT_QUOTES, 'UTF-8') ?>"><button class="btn btn-ghost" type="submit" name="check_deposit" value="1">Cek</button></form><?php else: ?>—<?php endif; ?></td></tr>
+            <tr><td><?= htmlspecialchars($formatWib($item['created_at']), ENT_QUOTES, 'UTF-8') ?></td><td class="mono"><?= htmlspecialchars((string)$item['invoice_code'], ENT_QUOTES, 'UTF-8') ?></td><td class="numeric"><?= htmlspecialchars($money($item['amount']), ENT_QUOTES, 'UTF-8') ?></td><td class="numeric"><?= htmlspecialchars($money($serviceFeeFor($item['amount'])), ENT_QUOTES, 'UTF-8') ?></td><td class="numeric"><?= htmlspecialchars($money($item['total_pay']), ENT_QUOTES, 'UTF-8') ?></td><td class="center"><span class="wallet-status <?= htmlspecialchars((string)$item['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statusLabels[$item['status']] ?? (string)$item['status'], ENT_QUOTES, 'UTF-8') ?></span></td><td class="center"><?php if ($item['status'] === 'pending'): ?><form method="post"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="invoice_code" value="<?= htmlspecialchars((string)$item['invoice_code'], ENT_QUOTES, 'UTF-8') ?>"><button class="btn btn-ghost" type="submit" name="check_deposit" value="1">Cek</button></form><?php else: ?>—<?php endif; ?></td></tr>
         <?php endforeach; ?>
         <?php if (!$deposits): ?><tr><td colspan="7" style="text-align:center">Belum ada riwayat deposit.</td></tr><?php endif; ?>
         </tbody></table></div>
@@ -291,7 +289,7 @@ $webName = ark_setting('web_name', 'ArkPrem');
  if(amount){amount.addEventListener('input',update);document.querySelectorAll('.wallet-quick-btn').forEach(function(b){b.addEventListener('click',function(){amount.value=b.getAttribute('data-amount');update();});});update();}
  var qrText=<?= json_encode((string)($activeDeposit['qr_payload'] ?? ''), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
  var qrTarget=document.getElementById('walletQr');if(qrTarget&&qrText){if(typeof QRCode!=='undefined')new QRCode(qrTarget,{text:qrText,width:220,height:220,correctLevel:QRCode.CorrectLevel.M,colorDark:'#000000',colorLight:'#FFFFFF'});else qrTarget.textContent='QR tidak dapat ditampilkan. Muat ulang halaman.';}
- var countdown=document.getElementById('walletCountdown');if(countdown){var deadline=Number(countdown.getAttribute('data-expiry')||0);var tick=function(){if(!deadline){countdown.textContent='Masa berlaku QRIS dari PG.';return;}var left=deadline-Date.now();if(left<=0){countdown.textContent='Masa berlaku invoice berakhir.';return;}var m=Math.floor(left/60000),s=Math.floor(left%60000/1000);countdown.textContent='Sisa '+m+' menit '+(s<10?'0':'')+s+' detik';};tick();setInterval(tick,1000);}
+ var countdown=document.getElementById('walletCountdown');if(countdown){var deadline=Number(countdown.getAttribute('data-expiry')||0);var tick=function(){if(!deadline){countdown.textContent='Masa berlaku QRIS mengikuti batas waktu invoice.';return;}var left=deadline-Date.now();if(left<=0){countdown.textContent='Masa berlaku invoice berakhir.';return;}var m=Math.floor(left/60000),s=Math.floor(left%60000/1000);countdown.textContent='Sisa '+m+' menit '+(s<10?'0':'')+s+' detik';};tick();setInterval(tick,1000);}
 })();
 </script>
 <?php if (!empty($activeDeposit) && (string)($activeDeposit['status'] ?? '') === 'pending'): ?>

@@ -52,14 +52,12 @@ $waRows=[]; $waResellers=[]; $waCount=0; $waPages=1;
 if ($waReady && $waBalanceReady) {
     $sum=$waQuery('SELECT COALESCE(SUM(balance),0) AS total FROM resellers');
     if ($sum['ok']) $waStats['balance']=(float)($sum['rows'][0]['total'] ?? 0); else $waError=$sum['error'];
-    if ($waSub==='deposit') {
-        $stats=$waQuery("SELECT SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status='paid' AND DATE(paid_at)=CURDATE() THEN total_pay ELSE 0 END) AS today_gross, SUM(CASE WHEN status='paid' AND DATE(paid_at)=CURDATE() THEN amount ELSE 0 END) AS today_net FROM reseller_deposits");
-        if ($stats['ok']) {
-            $waStats['pending_count']=(int)($stats['rows'][0]['pending_count'] ?? 0);
-            $waStats['today_gross']=(float)($stats['rows'][0]['today_gross'] ?? 0);
-            $waStats['today_net']=(float)($stats['rows'][0]['today_net'] ?? 0);
-        } else { $waError=$waError ?: $stats['error']; }
-    }
+    $stats=$waQuery("SELECT SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status='paid' AND DATE(paid_at)=CURDATE() THEN total_pay ELSE 0 END) AS today_gross, SUM(CASE WHEN status='paid' AND DATE(paid_at)=CURDATE() THEN amount ELSE 0 END) AS today_net FROM reseller_deposits");
+    if ($stats['ok']) {
+        $waStats['pending_count']=(int)($stats['rows'][0]['pending_count'] ?? 0);
+        $waStats['today_gross']=(float)($stats['rows'][0]['today_gross'] ?? 0);
+        $waStats['today_net']=(float)($stats['rows'][0]['today_net'] ?? 0);
+    } else { $waError=$waError ?: $stats['error']; }
 
     $where=[]; $types=''; $params=[];
     $createdColumn=$waSub==='deposit'?'d.created_at':($waSub==='mutations'?'m.created_at':'resellers.created_at');
