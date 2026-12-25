@@ -35,6 +35,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string)($_GET['ajax'] ?? '
         exit;
     }
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    $currentDeposit=ark_wallet_query_one($conn,'SELECT status FROM reseller_deposits WHERE reseller_id=? AND invoice_code=? LIMIT 1','is',[$resellerId,$invoice]);
+    if (!$currentDeposit) { http_response_code(404); echo json_encode(['ok'=>false,'status'=>'invoice_not_found','message'=>'Invoice deposit tidak ditemukan.']); exit; }
     $check = ark_wallet_check_deposit_status($conn, $invoice, $resellerId);
     $freshBalance = ark_wallet_query_one($conn, 'SELECT balance FROM resellers WHERE id=? LIMIT 1', 'i', [$resellerId]);
     $currentDeposit=ark_wallet_query_one($conn,'SELECT status FROM reseller_deposits WHERE reseller_id=? AND invoice_code=? LIMIT 1','is',[$resellerId,$invoice]);
@@ -61,10 +63,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 ark_log_anomaly('rate_limit', 'reseller_deposit', 'invalid', ['reason' => 'Format nominal deposit tidak valid']);
                 $message = 'Masukkan nominal bulat antara Rp10.000 dan Rp1.000.000.';
                 $messageTone = 'error';
-            } elseif (!ark_wallet_deposit_rate_allowed($resellerId)) {
-                ark_log_anomaly('rate_limit', 'reseller_deposit', 'blocked', ['reason' => 'Batas pembuatan invoice 3 per 10 menit tercapai','hit_count'=>'3/3']);
-                $message='Terlalu banyak permintaan deposit. Coba lagi dalam beberapa menit.';
-                $messageTone='error';
             } else {
                 $result = ark_wallet_create_deposit($conn, $resellerId, (int)$rawAmount);
                 if (!empty($result['ok'])) {
@@ -212,7 +210,13 @@ $webName = ark_setting('web_name', 'ArkPrem');
         </section>
         <section class="wallet-panel" aria-labelledby="depositCreateTitle">
             <h2 id="depositCreateTitle">Buat Deposit QRIS</h2>
-            <?php if ($activeDeposit && (string)($activeDeposit['status'] ?? '') === 'pending'): ?>
+            <?php if ($activeDeposit && (string)($activeDeposit['status'] ?? '') === 'paid'): ?>
+            <p class="wallet-note" style="margin-top:8px">Invoice <strong><?= htmlspecialchars((string)$activeDeposit['invoice_code'], ENT_QUOTES, 'UTF-8') ?></strong> · pembayaran diterima</p>
+            <div class="wallet-warning" style="border-color:#115E59;color:#99F6E4;background:#10312A">Deposit sudah dikreditkan ke saldo belanja sebesar <?= htmlspecialchars($money($activeDeposit['amount']), ENT_QUOTES, 'UTF-8') ?>.</div>
+            <?php elseif ($activeDeposit && in_array((string)($activeDeposit['status'] ?? ''), ['expired','failed'], true)): ?>
+            <p class="wallet-note" style="margin-top:8px">Invoice <strong><?= htmlspecialchars((string)$activeDeposit['invoice_code'], ENT_QUOTES, 'UTF-8') ?></strong></p>
+            <div class="wallet-message error" role="status">Invoice ini sudah <?= htmlspecialchars((string)$activeDeposit['status'], ENT_QUOTES, 'UTF-8') ?>. Buat invoice baru untuk mencoba kembali.</div>
+            <?php elseif ($activeDeposit && (string)($activeDeposit['status'] ?? '') === 'pending'): ?>
             <p class="wallet-note" style="margin-top:8px">Invoice <strong><?= htmlspecialchars((string)$activeDeposit['invoice_code'], ENT_QUOTES, 'UTF-8') ?></strong> · status menunggu pembayaran</p>
             <div class="wallet-line"><span>Nominal deposit</span><strong><?= htmlspecialchars($money($activeDeposit['amount']), ENT_QUOTES, 'UTF-8') ?></strong></div>
             <div class="wallet-line"><span>Biaya Layanan QRIS</span><strong><?= htmlspecialchars($money($activeDeposit['fee']), ENT_QUOTES, 'UTF-8') ?></strong></div>

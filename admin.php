@@ -234,6 +234,11 @@ if (!isset($_SESSION['admin_logged'])) {
 </html>
 <?php exit; } }
 
+$walletFlashAlert = (string)($_GET['tab'] ?? '') === 'wallet' && !empty($_SESSION['admin_wallet_alert']) && is_array($_SESSION['admin_wallet_alert'])
+    ? $_SESSION['admin_wallet_alert']
+    : null;
+if ($walletFlashAlert !== null) unset($_SESSION['admin_wallet_alert']);
+
 // AJAX detail reseller. Admin session only. Placed after login barrier.
 if (isset($_GET['ajax_reseller_detail']) && !empty($_SESSION['admin_logged'])) {
     while (ob_get_level() > 0) ob_end_clean();
@@ -417,11 +422,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$adminCsrfOk) {
 
 if ($adminCsrfOk && (string)($_GET['tab'] ?? '') === 'wallet' && isset($_POST['wallet_adjust_balance'])) {
     require_once __DIR__ . '/includes/wallet.php';
+    $adjustTokenPosted = (string)($_POST['wallet_adjust_token'] ?? '');
+    $adjustTokenSession = (string)($_SESSION['admin_wallet_adjust_token'] ?? '');
+    unset($_SESSION['admin_wallet_adjust_token']);
+    $adjustTokenOk = $adjustTokenSession !== '' && hash_equals($adjustTokenSession, $adjustTokenPosted);
     $rId = (int)($_POST['reseller_id'] ?? 0);
     $direction = (string)($_POST['direction'] ?? '');
     $amountRaw = trim((string)($_POST['amount'] ?? ''));
     $reason = trim((string)($_POST['reason'] ?? ''));
-    if (!ark_wallet_schema_ready($conn)) {
+    if (!$adjustTokenOk) {
+        $alert = ['type'=>'error','title'=>'Koreksi ditolak','text'=>'Form koreksi sudah dipakai atau sesi kedaluwarsa. Muat ulang halaman lalu coba lagi.'];
+    } elseif (!ark_wallet_schema_ready($conn)) {
         $alert = ['type'=>'error','title'=>'Wallet belum siap','text'=>'Fitur saldo belum tersedia. Jalankan migrasi database terlebih dahulu.'];
     } elseif ($rId < 1 || !in_array($direction, ['credit','debit'], true) || !preg_match('/^[0-9]+(?:\.[0-9]{1,2})?$/', $amountRaw) || !is_finite((float)$amountRaw) || (float)$amountRaw <= 0 || (float)$amountRaw > 1000000000 || mb_strlen($reason) < 3 || mb_strlen($reason) > 400) {
         $alert = ['type'=>'error','title'=>'Koreksi ditolak','text'=>'Pilih reseller, isi nominal positif, jenis koreksi, dan alasan.'];
@@ -1728,10 +1739,7 @@ $reseller_form_text = ark_setting('wa_template_reseller_join', ARK_RESELLER_FORM
 
         <?php require __DIR__ . '/includes/admin_logs_tab.php'; ?>
         <?php
-        if ((string)($_GET['tab'] ?? '') === 'wallet' && !empty($_SESSION['admin_wallet_alert']) && is_array($_SESSION['admin_wallet_alert'])) {
-            $alert = $_SESSION['admin_wallet_alert'];
-            unset($_SESSION['admin_wallet_alert']);
-        }
+        if ($walletFlashAlert !== null) $alert = $walletFlashAlert;
         require __DIR__ . '/includes/admin_wallet_tab.php';
         ?>
 
