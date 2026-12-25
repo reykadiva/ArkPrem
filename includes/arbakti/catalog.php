@@ -143,7 +143,7 @@ if (!function_exists('arb_product_save')) {
 if (!function_exists('arb_products')) {
     function arb_products($source = null, $onlyActive = true, $limit = 500) {
         global $conn;
-        $where = [];
+        $where = ["source IN ('topup','sosmed')"];
         if ($source !== null) $where[] = "source='" . mysqli_real_escape_string($conn, $source) . "'";
         if ($onlyActive) $where[] = "status=1";
         $sql = "SELECT * FROM arbakti_products" . ($where ? ' WHERE ' . implode(' AND ', $where) : '')

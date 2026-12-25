@@ -120,6 +120,7 @@ Pesanan ditolak hanya saat Arbakti menjawab jelas bahwa ID salah (HTTP 400, 404,
 
 - Katalog hanya Top Up Game (`/api/v1/products`) dan Sosmed Booster (`/api/v1/sosmed/services`). Tidak ada request Nokos/OTP maupun `/api/v3/*` di repo ini.
 - Produk Nokos/OTP dibuang sebelum upsert. Data Nokos lama di `arbakti_products` dilaporkan dan dinonaktifkan tanpa hard-delete.
+- UI admin (`Lapis 2`, `Lapis 3`, filter Semua jenis), katalog publik, dan `price_recalc_batch` hanya memproses `source IN ('topup','sosmed')`; baris `otp`/`nokos` tetap tersimpan untuk audit dan tidak dihitung sebagai produk jual.
 - Sinkron per kategori memakai antrian batch file di `storage/` dan lock `storage/arbakti_sync.lock`; cron memakai `storage/arbakti_cron.lock`. Dua proses tidak boleh berjalan bersamaan.
 - Rekonsiliasi hanya menonaktifkan produk yang ID supplier-nya hilang bila respons HTTP 200, JSON valid, tidak kosong, semua batch selesai, dan jumlah item tidak turun lebih dari 50% dari baseline sukses. Tidak ada hard-delete.
 - Order yang menerima kegagalan pasti `Service not found` langsung menonaktifkan produk lokal, menghentikan retry, dan memakai pesan netral ArkPrem untuk pembeli.

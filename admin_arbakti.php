@@ -48,7 +48,7 @@ function a2_esc($v) {
 function a2_recalc_item($id) {
     global $conn;
     $id = (int)$id;
-    $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$id LIMIT 1");
+    $q = mysqli_query($conn, "SELECT * FROM arbakti_products WHERE id=$id AND source IN ('topup','sosmed') LIMIT 1");
     $row = $q ? mysqli_fetch_assoc($q) : null;
     if (!$row) return;
     $prices = ark_arbakti_prices((string)$row['source'], (string)$row['brand'], (float)$row['price_modal'], [
@@ -57,7 +57,7 @@ function a2_recalc_item($id) {
     ]);
     $buy = round((float)$prices['buyer']);
     $res = round((float)$prices['reseller']);
-    mysqli_query($conn, "UPDATE arbakti_products SET price_buyer=$buy, price_reseller=$res WHERE id=$id LIMIT 1");
+    mysqli_query($conn, "UPDATE arbakti_products SET price_buyer=$buy, price_reseller=$res WHERE id=$id AND source IN ('topup','sosmed') LIMIT 1");
 }
 // ============================================================
 // AKSI
@@ -181,7 +181,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $buy = trim((string)($_POST['manual_buyer'] ?? ''));
                 $resSql = $res === '' ? 'NULL' : (string)max(0, (float)$res);
                 $buySql = $buy === '' ? 'NULL' : (string)max(0, (float)$buy);
-                mysqli_query($conn, "UPDATE arbakti_products SET price_manual_reseller=$resSql, price_manual_buyer=$buySql WHERE id=$id LIMIT 1");
+                mysqli_query($conn, "UPDATE arbakti_products SET price_manual_reseller=$resSql, price_manual_buyer=$buySql WHERE id=$id AND source IN ('topup','sosmed') LIMIT 1");
                 a2_recalc_item($id);
                 $flash[] = ['ok', 'Harga item diperbarui.'];
             }
@@ -190,7 +190,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'price_item_reset') {
             $id = (int)($_POST['item_id'] ?? 0);
             if ($id > 0) {
-                mysqli_query($conn, "UPDATE arbakti_products SET price_manual_reseller=NULL, price_manual_buyer=NULL WHERE id=$id LIMIT 1");
+                mysqli_query($conn, "UPDATE arbakti_products SET price_manual_reseller=NULL, price_manual_buyer=NULL WHERE id=$id AND source IN ('topup','sosmed') LIMIT 1");
                 a2_recalc_item($id);
                 $flash[] = ['ok', 'Override item dihapus, harga kembali ke aturan brand atau global.'];
             }
@@ -305,7 +305,9 @@ if (!function_exists('a2_brand_options_html')) {
     function a2_brand_options_html($source, $selected = '') {
         global $conn;
         $rows = [];
-        $sql = "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>''";
+        $html = '<option value="">Semua brand</option>';
+        if (!in_array($source, ['', 'all', 'topup', 'sosmed'], true)) return $html;
+        $sql = "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>'' AND source IN ('topup','sosmed')";
         if ($source === 'topup' || $source === 'sosmed') {
             $src = mysqli_real_escape_string($conn, $source);
             $sql .= " AND source='$src'";
@@ -313,7 +315,6 @@ if (!function_exists('a2_brand_options_html')) {
         $sql .= " GROUP BY source, brand ORDER BY brand ASC";
         $q = mysqli_query($conn, $sql);
         if ($q) while ($r = mysqli_fetch_assoc($q)) $rows[] = $r;
-        $html = '<option value="">Semua brand</option>';
         foreach ($rows as $r) {
             $label = $r['source'] === 'sosmed' ? $r['brand'] . ' · Sosmed' : $r['brand'];
             $sel = (string)$r['brand'] === $selected ? ' selected' : '';
@@ -325,7 +326,10 @@ if (!function_exists('a2_brand_options_html')) {
 
 if (!function_exists('a2_catalog_query')) {
     function a2_catalog_query($source, $brand, $search, $page, $perPage = 30) {
-        $where = ["1=1"];
+        if (!in_array($source, ['', 'all', 'topup', 'sosmed'], true)) {
+            return ['items' => [], 'total' => 0, 'pages' => 1, 'page' => 1];
+        }
+        $where = ["source IN ('topup','sosmed')"];
         if ($source === 'topup' || $source === 'sosmed') $where[] = "source='" . a2_esc($source) . "'";
         if ($brand !== '') $where[] = "brand='" . a2_esc($brand) . "'";
         if ($search !== '') $where[] = "(name LIKE '%" . a2_esc($search) . "%' OR ext_id LIKE '%" . a2_esc($search) . "%')";
@@ -431,7 +435,7 @@ if ($tabLazy === 'katalog') {
     $totalItems = $res['total'];
     $totalPages = $res['pages'];
     $page = $res['page'];
-    $q = mysqli_query($conn, "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>'' GROUP BY source, brand ORDER BY brand ASC");
+    $q = mysqli_query($conn, "SELECT source, brand, COUNT(*) c FROM arbakti_products WHERE brand<>'' AND source IN ('topup','sosmed') GROUP BY source, brand ORDER BY brand ASC");
     if ($q) while ($r = mysqli_fetch_assoc($q)) $brandOptions[] = $r;
 }
 

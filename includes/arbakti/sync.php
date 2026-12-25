@@ -978,8 +978,11 @@ if (!function_exists('arb_price_recalc_batch')) {
         $afterId = max(0, (int)$afterId);
         $limit = max(1, min(500, (int)$limit));
         if (!$conn) return ['ok' => false, 'error' => 'Database tidak siap.', 'scanned' => 0, 'updated' => 0, 'next_id' => $afterId, 'done' => true];
-        $where = ['id > ' . $afterId];
         $source = strtolower(trim((string)$source));
+        if ($source !== '' && !in_array($source, ['topup', 'sosmed'], true)) {
+            return ['ok' => true, 'scanned' => 0, 'updated' => 0, 'next_id' => $afterId, 'done' => true];
+        }
+        $where = ['id > ' . $afterId, "source IN ('topup','sosmed')"];
         if (in_array($source, ['topup', 'sosmed'], true)) {
             $where[] = "source='" . mysqli_real_escape_string($conn, $source) . "'";
         }
